@@ -293,15 +293,15 @@ None for data. Switching later from `workers.dev` to a custom domain requires re
 
 #### Automated
 
-- [x] 2.1 Typecheck passes from a clean checkout
-- [x] 2.2 Lint passes
-- [x] 2.3 Web build succeeds and is single-page
-- [x] 2.4 No template leftovers
+- [x] 2.1 Typecheck passes from a clean checkout — 761f952
+- [x] 2.2 Lint passes — 761f952
+- [x] 2.3 Web build succeeds and is single-page — 761f952
+- [x] 2.4 No template leftovers — 761f952
 
 #### Manual
 
-- [x] 2.5 Kairos home screen with build label and chosen colours on Mac
-- [x] 2.6 Load failure shows the Retry message
+- [x] 2.5 Kairos home screen with build label and chosen colours on Mac — 761f952
+- [x] 2.6 Load failure shows the Retry message — 761f952
 
 ### Phase 3: Cloudflare Deploy and CI/CD
 
