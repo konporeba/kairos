@@ -99,9 +99,13 @@ jobs:
       - name: Create or update preview
         id: preview
         run: |
-          npx wrangler preview --name "pr-$PR" --message "PR #$PR @ ${HEAD_SHA:0:7}" --json > preview.json
+          # With --json, wrangler writes errors to stdout too: always print it before failing.
+          status=0
+          npx wrangler preview --name "pr-$PR" --message "PR #$PR @ ${HEAD_SHA:0:7}" --json > preview.json || status=$?
           cat preview.json
-          url=$(jq -r '[.. | strings | select(test("^https://"))][0] // empty' preview.json)
+          [ "$status" -eq 0 ] || exit "$status"
+          # preview.urls is the stable per-PR address; deployment.urls changes every push.
+          url=$(jq -r '.preview.urls[0] // empty' preview.json)
           [ -n "$url" ] || { echo "::error::No preview URL in wrangler output"; exit 1; }
           echo "url=$url" >> "$GITHUB_OUTPUT"
         env:

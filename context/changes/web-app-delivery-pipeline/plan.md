@@ -314,7 +314,7 @@ None for data. Switching later from `workers.dev` to a custom domain requires re
 
 #### Manual
 
-- [ ] 3.5 iPhone Add to Home Screen shows correct icon, name and standalone launch
+- [x] 3.5 iPhone Add to Home Screen shows correct icon, name and standalone launch
 - [ ] 3.6 PR preview opens on iPhone and is removed on close
 
 ### Phase 4: Offline Shell and Update Flow
