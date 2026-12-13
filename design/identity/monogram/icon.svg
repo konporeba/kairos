@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Monogram: a K whose lower leg resolves into a forward check. -->
+  <rect width="1024" height="1024" fill="#0E1318"/>
+  <path d="M330 250 V774" stroke="#E8F1F2" stroke-width="96" stroke-linecap="round"/>
+  <path d="M700 250 L392 540" stroke="#E8F1F2" stroke-width="96" stroke-linecap="round"/>
+  <path d="M470 560 L590 700 L770 470" fill="none" stroke="#2DD4BF" stroke-width="96" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

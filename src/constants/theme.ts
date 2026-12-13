@@ -1,6 +1,8 @@
 /**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
+ * Kairos palette — "Horizon" identity (design/identity/README.md): warm charcoal
+ * and paper backgrounds with a coral accent for the moment that matters.
+ * Keep `dark.background` in sync with the launch background in public/index.html
+ * and public/manifest.json.
  */
 
 import '@/global.css';
@@ -9,18 +11,20 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: '#1D1A17',
+    background: '#FAF6F1',
+    backgroundElement: '#FFFFFF',
+    backgroundSelected: '#F0E6DB',
+    textSecondary: '#6E6258',
+    accent: '#D4472A',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: '#F6EDE3',
+    background: '#1D1A17',
+    backgroundElement: '#2A2521',
+    backgroundSelected: '#3A332D',
+    textSecondary: '#B5A797',
+    accent: '#FF6B4A',
   },
 } as const;
 

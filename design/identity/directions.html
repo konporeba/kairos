@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kairos identity directions</title>
+<style>
+  :root { --page: #F4F2EE; --ink: #1B1B1F; --muted: #6B6B73; --card: #FFFFFF; --line: #E3E0DA; }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #111114; --ink: #EDEDF0; --muted: #9A9AA3; --card: #1A1A1F; --line: #2B2B32; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  header { max-width: 1180px; margin: 0 auto; padding: 32px 16px 8px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  header p { margin: 0; color: var(--muted); max-width: 70ch; }
+  main { max-width: 1180px; margin: 0 auto; padding: 16px; display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .card h2 { margin: 0; font-size: 19px; }
+  .idea { margin: 0; color: var(--muted); }
+  .hero { width: 168px; height: 168px; border-radius: 37px; display: block; margin: 4px auto; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .walls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .wall { border-radius: 14px; padding: 16px 10px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .wall.light { background: linear-gradient(160deg, #E9EEF6, #CBD6E6); color: #1B1B1F; }
+  .wall.dark { background: linear-gradient(160deg, #1F2433, #07080C); color: #F2F2F5; }
+  .wall img { width: 60px; height: 60px; border-radius: 13.4px; }
+  .wall span { font-size: 11px; }
+  .label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw { display: flex; align-items: center; gap: 6px; font-size: 12px; font-family: ui-monospace, Menlo, monospace; }
+  .sw i { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--line); display: inline-block; }
+  .phones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .phone { border-radius: 16px; padding: 14px 12px; min-height: 190px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); }
+  .phone .date { font-size: 11px; opacity: .65; }
+  .phone .title { font-size: 20px; font-weight: 700; }
+  .task { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 7px 8px; border-radius: 9px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; flex: none; }
+  .tag { margin-left: auto; font-size: 10px; padding: 2px 6px; border-radius: 6px; font-weight: 600; }
+  .pick { margin-top: auto; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Kairos — three identity directions</h1>
+  <p>Kairos is Greek for "the right moment". Each direction shows the icon at real Home Screen size on light and dark wallpapers, its palette, and the Today screen in both themes. Pick the one you'd be happy to tap every morning.</p>
+</header>
+<main>
+  <!-- Direction A -->
+  <section class="card">
+    <h2>A · Moment</h2>
+    <p class="idea">A clock ring that stops at one bright point: the app picks the moment for each task. Calm, focused, a little premium.</p>
+    <img class="hero" src="moment/icon.svg" alt="Moment icon">
+    <div class="walls">
+      <div class="wall light"><img src="moment/icon.svg" alt=""><span>Kairos</span></div>
+      <div class="wall dark"><img src="moment/icon.svg" alt=""><span>Kairos</span></div>
+    </div>
+    <div>
+      <p class="label">Palette</p>
+      <div class="swatches">
+        <span class="sw"><i style="background:#15172E"></i>#15172E</span>
+        <span class="sw"><i style="background:#F5B544"></i>#F5B544</span>
+        <span class="sw"><i style="background:#F7F5FB"></i>#F7F5FB</span>
+        <span class="sw"><i style="background:#B07A12"></i>#B07A12</span>
+      </div>
+    </div>
+    <div class="phones">
+      <div class="phone" style="background:#15172E;color:#EEEFFA">
+        <span class="date">Monday 14 Dec</span><span class="title">Today</span>
+        <div class="task" style="background:#1F2240"><span class="dot" style="color:#F5B544"></span>Call Anna re: offer<span class="tag" style="background:#F5B544;color:#15172E">09:00</span></div>
+        <div class="task" style="background:#1F2240"><span class="dot"></span>Draft Q1 plan</div>
+      </div>
+      <div class="phone" style="background:#F7F5FB;color:#1A1C33">
+        <span class="date">Monday 14 Dec</span><span class="title">Today</span>
+        <div class="task" style="background:#FFFFFF"><span class="dot" style="color:#B07A12"></span>Call Anna re: offer<span class="tag" style="background:#FCE7BE;color:#6B4A0A">09:00</span></div>
+        <div class="task" style="background:#FFFFFF"><span class="dot"></span>Draft Q1 plan</div>
+      </div>
+    </div>
+    <p class="pick">Feels like: a well-made watch. Risk: the ring reads as "loading" to some people.</p>
+  </section>
+
+  <!-- Direction B -->
+  <section class="card">
+    <h2>B · Monogram</h2>
+    <p class="idea">A bold K whose lower leg turns into a forward check: Kairos gets things done. Direct, energetic, tool-like.</p>
+    <img class="hero" src="monogram/icon.svg" alt="Monogram icon">
+    <div class="walls">
+      <div class="wall light"><img src="monogram/icon.svg" alt=""><span>Kairos</span></div>
+      <div class="wall dark"><img src="monogram/icon.svg" alt=""><span>Kairos</span></div>
+    </div>
+    <div>
+      <p class="label">Palette</p>
+      <div class="swatches">
+        <span class="sw"><i style="background:#0E1318"></i>#0E1318</span>
+        <span class="sw"><i style="background:#2DD4BF"></i>#2DD4BF</span>
+        <span class="sw"><i style="background:#F3F7F7"></i>#F3F7F7</span>
+        <span class="sw"><i style="background:#0F8F80"></i>#0F8F80</span>
+      </div>
+    </div>
+    <div class="phones">
+      <div class="phone" style="background:#0E1318;color:#E8F1F2">
+        <span class="date">Monday 14 Dec</span><span class="title">Today</span>
+        <div class="task" style="background:#162028"><span class="dot" style="color:#2DD4BF"></span>Call Anna re: offer<span class="tag" style="background:#2DD4BF;color:#0E1318">09:00</span></div>
+        <div class="task" style="background:#162028"><span class="dot"></span>Draft Q1 plan</div>
+      </div>
+      <div class="phone" style="background:#F3F7F7;color:#0E1318">
+        <span class="date">Monday 14 Dec</span><span class="title">Today</span>
+        <div class="task" style="background:#FFFFFF"><span class="dot" style="color:#0F8F80"></span>Call Anna re: offer<span class="tag" style="background:#C9F4EE;color:#0B5E55">09:00</span></div>
+        <div class="task" style="background:#FFFFFF"><span class="dot"></span>Draft Q1 plan</div>
+      </div>
+    </div>
+    <p class="pick">Feels like: a sharp productivity tool. Risk: monograms are common on Home Screens.</p>
+  </section>
+
+  <!-- Direction C -->
+  <section class="card">
+    <h2>C · Horizon</h2>
+    <p class="idea">A sun rising over the line of the day: plan in the morning, execute through the day. Warm, human, optimistic.</p>
+    <img class="hero" src="horizon/icon.svg" alt="Horizon icon">
+    <div class="walls">
+      <div class="wall light"><img src="horizon/icon.svg" alt=""><span>Kairos</span></div>
+      <div class="wall dark"><img src="horizon/icon.svg" alt=""><span>Kairos</span></div>
+    </div>
+    <div>
+      <p class="label">Palette</p>
+      <div class="swatches">
+        <span class="sw"><i style="background:#1D1A17"></i>#1D1A17</span>
+        <span class="sw"><i style="background:#FF6B4A"></i>#FF6B4A</span>
+        <span class="sw"><i style="background:#FAF6F1"></i>#FAF6F1</span>
+        <span class="sw"><i style="background:#D4472A"></i>#D4472A</span>
+      </div>
+    </div>
+    <div class="phones">
+      <div class="phone" style="background:#1D1A17;color:#F6EDE3">
+        <span class="date">Monday 14 Dec</span><span class="title">Today</span>
+        <div class="task" style="background:#2A2521"><span class="dot" style="color:#FF6B4A"></span>Call Anna re: offer<span class="tag" style="background:#FF6B4A;color:#1D1A17">09:00</span></div>
+        <div class="task" style="background:#2A2521"><span class="dot"></span>Draft Q1 plan</div>
+      </div>
+      <div class="phone" style="background:#FAF6F1;color:#1D1A17">
+        <span class="date">Monday 14 Dec</span><span class="title">Today</span>
+        <div class="task" style="background:#FFFFFF"><span class="dot" style="color:#D4472A"></span>Call Anna re: offer<span class="tag" style="background:#FFDCD2;color:#8A2A16">09:00</span></div>
+        <div class="task" style="background:#FFFFFF"><span class="dot"></span>Draft Q1 plan</div>
+      </div>
+    </div>
+    <p class="pick">Feels like: a good morning routine. Risk: sunrise motifs lean "wellness app".</p>
+  </section>
+</main>
+</body>
+</html>

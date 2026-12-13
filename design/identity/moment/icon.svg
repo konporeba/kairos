@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Moment: a clock ring that stops at one point — "the right moment". -->
+  <rect width="1024" height="1024" fill="#15172E"/>
+  <circle cx="512" cy="512" r="300" fill="none" stroke="#2A2D52" stroke-width="72"/>
+  <path d="M512 212 A300 300 0 1 1 252.2 362" fill="none" stroke="#F5B544" stroke-width="72" stroke-linecap="round"/>
+  <circle cx="252.2" cy="362" r="62" fill="#FFF4DC"/>
+</svg>
