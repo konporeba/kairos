@@ -364,11 +364,11 @@ New project — no existing data. The hosted owner user is created once via the 
 
 #### Automated
 
-- [x] 4.1 All checks pass together
-- [x] 4.2 AGENTS.md body stays within 400 words
-- [x] 4.3 No secret-bearing env vars are prefixed EXPO_PUBLIC_
+- [x] 4.1 All checks pass together — e262f7d
+- [x] 4.2 AGENTS.md body stays within 400 words — e262f7d
+- [x] 4.3 No secret-bearing env vars are prefixed EXPO_PUBLIC_ — e262f7d
 
 #### Manual
 
-- [x] 4.4 Full hosted walkthrough on iPhone and Mac
-- [x] 4.5 A second account cannot read the owner's settings
+- [x] 4.4 Full hosted walkthrough on iPhone and Mac — e262f7d
+- [x] 4.5 A second account cannot read the owner's settings — e262f7d

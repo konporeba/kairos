@@ -1,7 +1,7 @@
 ---
 change_id: owner-sign-in
 title: Owner-only sign-in with iPhone Face ID lock
-status: implementing
+status: implemented
 created: 2026-12-13
 updated: 2026-12-13
 archived_at: null
