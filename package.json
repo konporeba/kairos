@@ -31,7 +31,9 @@
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
-    "typescript": "~6.0.3"
+    "supabase": "^3.6.0",
+    "typescript": "~6.0.3",
+    "wrangler": "^4.173.1"
   },
   "scripts": {
     "start": "expo start",
@@ -40,7 +42,14 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "build:web": "sh scripts/build-web.sh"
+    "build:web": "sh scripts/build-web.sh",
+    "deploy": "wrangler deploy",
+    "db:start": "supabase start",
+    "db:reset": "supabase db reset",
+    "test:db": "supabase test db"
   },
-  "private": true
+  "private": true,
+  "engines": {
+    "node": ">=22.19"
+  }
 }

@@ -307,9 +307,9 @@ None for data. Switching later from `workers.dev` to a custom domain requires re
 
 #### Automated
 
-- [ ] 3.1 Local deploy succeeds and the live version matches
-- [ ] 3.2 Headers are applied
-- [ ] 3.3 A deep link falls back to the app
+- [x] 3.1 Local deploy succeeds and the live version matches
+- [x] 3.2 Headers are applied
+- [x] 3.3 A deep link falls back to the app
 - [ ] 3.4 CI green on a test PR and on the merge to main
 
 #### Manual

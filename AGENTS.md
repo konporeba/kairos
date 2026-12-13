@@ -20,6 +20,7 @@ Expo ships breaking changes every SDK release; never write Expo, EAS or React Na
 - `npm run web` — verify UI changes here first (web ships first); `npx expo start` serves all platforms.
 - `npx expo lint` and `npm run typecheck` — run both before declaring any task done.
 - `npm run build:web` — stamped single-page export to `dist/` (with `version.json`); keep `web.output: "single"` and edit HTML in `public/index.html`.
+- `npm run deploy` — Cloudflare Workers static assets per `wrangler.jsonc` (not Pages, not EAS); needs Node ≥ 22.19 (`nvm use`). CI deploys on merge to `main` (`.github/workflows/ci.yml`).
 
 ## Navigation & Structure
 
