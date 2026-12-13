@@ -321,8 +321,8 @@ None for data. Switching later from `workers.dev` to a custom domain requires re
 
 #### Automated
 
-- [ ] 4.1 Service worker precache includes every fingerprinted bundle
-- [ ] 4.2 Typecheck and lint pass
+- [x] 4.1 Service worker precache includes every fingerprinted bundle
+- [x] 4.2 Typecheck and lint pass
 - [ ] 4.3 CI green on the PR and on main
 
 #### Manual
