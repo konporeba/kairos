@@ -15,7 +15,9 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Per event and branch: a closed PR's event reports github.ref as the base branch
+  # (refs/heads/main), so keying on github.ref alone let PR cleanup cancel main deploys.
+  group: ci-${{ github.event_name }}-${{ github.head_ref || github.ref }}
   # Never cancel a main deploy halfway; superseded PR runs can go.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -42,7 +44,7 @@ jobs:
       - run: npm run build:web
         env:
           BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: dist
           path: dist
