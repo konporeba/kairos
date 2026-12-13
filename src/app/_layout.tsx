@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import { UpdateBanner } from '@/components/update-banner';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -37,6 +38,7 @@ export default function RootLayout() {
         },
       }}>
       <Stack screenOptions={{ headerShown: false }} />
+      <UpdateBanner />
     </ThemeProvider>
   );
 }
