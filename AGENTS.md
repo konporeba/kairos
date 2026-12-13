@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-Kairos is a single-user, AI-governed task manager (spec: @context/foundation/prd.md). Expo SDK 58 + Expo Router + TypeScript; the first release is the Home Screen web build on Cloudflare Pages, with Supabase as the planned backend (@context/foundation/tech-stack.md). Prioritize mobile-first layouts.
+Kairos is a single-user, AI-governed task manager (spec: @context/foundation/prd.md). Expo SDK 58 + Expo Router + TypeScript; the first release is the Home Screen web build on Cloudflare Workers static assets, with Supabase as the planned backend (@context/foundation/tech-stack.md, @context/foundation/infrastructure.md). Prioritize mobile-first layouts.
 
 ## Hard rules (from the PRD)
 
