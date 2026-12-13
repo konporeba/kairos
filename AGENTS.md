@@ -1,41 +1,39 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# Repository Guidelines
+
+Kairos is a single-user, AI-governed task manager (spec: @context/foundation/prd.md). Expo SDK 58 + Expo Router + TypeScript; the first release is the Home Screen web build on Cloudflare Pages, with Supabase as the planned backend (@context/foundation/tech-stack.md). Prioritize mobile-first layouts.
+
+## Hard rules (from the PRD)
+
+- Save a capture before any AI step runs; an AI failure must never drop or hide a task.
+- AI never overwrites a date, list or priority the owner set by hand.
+- Log every AI change with before/after values so it can be undone.
+- The app never sends messages, places orders or pays; it only prepares them.
+- AI provider keys never ship in the app bundle; AI calls go through backend functions.
 
 ## Expo has changed — do not trust your training data
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
-
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+Expo ships breaking changes every SDK release; never write Expo, EAS or React Native API code from memory. Check the `expo` major in @package.json, then read `https://docs.expo.dev/versions/v<major>.0.0/` and https://docs.expo.dev/llms.txt.
 
 ## Commands
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+- `npx expo install <package>` — always instead of `npm install <package>` (resolves SDK-compatible versions); `npx expo install --fix` repairs mismatches.
+- `npm run web` — verify UI changes here first (web ships first); `npx expo start` serves all platforms.
+- `npx expo lint` and `npx tsc --noEmit` — run both before declaring any task done. Typecheck shows two CSS-module errors until the first `npx expo start` creates `expo-env.d.ts`.
+- Never run `npm run reset-project`: it moves `src/` and `scripts/` into `example/`.
 
-```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
-```
+## Navigation & Structure
 
-Run lint and typecheck before declaring any task done.
+- Routes live in `src/app/` (Expo Router; `_layout.tsx` defines navigators); keep components, hooks and utils outside it.
+- Name component files in kebab-case under `src/components/`; put web-only variants beside them as `<name>.web.tsx` (see `app-tabs.web.tsx`).
+- Product docs live in `context/foundation/`; each change gets its own folder under `context/changes/` (@context/changes/README.md). Never edit `context/archive/`.
 
-## Navigation & Routing
+## Native builds (deferred)
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+- Run EAS as `npx eas-cli@latest <command>` once native work starts.
+- Never create or edit `ios/` or `android/` by hand — they are generated; configure native behavior in `app.json` and config plugins.
+- A library with native code needs a development build (`npx expo run:ios`), not Expo Go. Prefer recommended Expo modules over third-party libraries.
 
-## Building with EAS
+## Testing, CI and commits
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
-
-## Rules
-
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+- No test runner or CI workflow exists yet; lint + typecheck is the gate until a planned change adds them.
+- Use Conventional Commits (`feat:`, `fix:`, `chore:`), one logical change per commit.
