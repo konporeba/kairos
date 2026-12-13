@@ -307,15 +307,15 @@ None for data. Switching later from `workers.dev` to a custom domain requires re
 
 #### Automated
 
-- [x] 3.1 Local deploy succeeds and the live version matches
-- [x] 3.2 Headers are applied
-- [x] 3.3 A deep link falls back to the app
-- [ ] 3.4 CI green on a test PR and on the merge to main
+- [x] 3.1 Local deploy succeeds and the live version matches — 365f1ee
+- [x] 3.2 Headers are applied — 365f1ee
+- [x] 3.3 A deep link falls back to the app — 365f1ee
+- [x] 3.4 CI green on a test PR and on the merge to main — 365f1ee
 
 #### Manual
 
-- [x] 3.5 iPhone Add to Home Screen shows correct icon, name and standalone launch
-- [ ] 3.6 PR preview opens on iPhone and is removed on close
+- [x] 3.5 iPhone Add to Home Screen shows correct icon, name and standalone launch — 365f1ee
+- [x] 3.6 PR preview opens on iPhone and is removed on close — 365f1ee
 
 ### Phase 4: Offline Shell and Update Flow
 
