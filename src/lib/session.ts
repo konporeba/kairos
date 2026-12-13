@@ -3,22 +3,32 @@ import { useEffect, useState } from 'react';
 
 import { supabase } from '@/lib/supabase';
 
+type OwnerSessionState = {
+  session: Session | null;
+  loading: boolean;
+  /** Whether a stored session existed at launch (false when the owner signs in during this run). */
+  launchedSignedIn: boolean;
+};
+
 /** Session for the root gate. Reads the locally stored session; never waits on the network. */
-export function useOwnerSession(): { session: Session | null; loading: boolean } {
-  const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
+export function useOwnerSession(): OwnerSessionState {
+  const [state, setState] = useState<OwnerSessionState>({ session: null, loading: true, launchedSignedIn: false });
 
   useEffect(() => {
     let active = true;
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
-      setSession(data.session);
-      setLoading(false);
+      setState((current) =>
+        current.loading ? { session: data.session, loading: false, launchedSignedIn: data.session !== null } : current,
+      );
     });
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
       if (!active) return;
-      setSession(next);
-      setLoading(false);
+      setState((current) => ({
+        session: next,
+        loading: false,
+        launchedSignedIn: current.loading ? next !== null : current.launchedSignedIn,
+      }));
     });
     return () => {
       active = false;
@@ -26,7 +36,7 @@ export function useOwnerSession(): { session: Session | null; loading: boolean }
     };
   }, []);
 
-  return { session, loading };
+  return state;
 }
 
 export type SignInResult = { ok: true } | { ok: false; message: string };

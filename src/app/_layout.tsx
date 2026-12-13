@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import { LockGate } from '@/components/lock-gate';
 import { OwnerSignIn } from '@/components/owner-sign-in';
 import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
@@ -26,7 +27,7 @@ export default function RootLayout() {
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const palette = Colors[scheme];
   useSignalMounted();
-  const { session, loading } = useOwnerSession();
+  const { session, loading, launchedSignedIn } = useOwnerSession();
 
   return (
     <ThemeProvider
@@ -40,11 +41,14 @@ export default function RootLayout() {
           text: palette.text,
         },
       }}>
-      {/* Root gate: blank while the stored session is read, sign-in without one, app otherwise. */}
+      {/* Root gate: blank while the stored session is read, sign-in without one,
+          then the iPhone Face ID lock (enrol / locked), then the app. */}
       {loading ? (
         <ThemedView style={{ flex: 1 }} />
       ) : session ? (
-        <Stack screenOptions={{ headerShown: false }} />
+        <LockGate key={session.user.id} session={session} launchedSignedIn={launchedSignedIn}>
+          <Stack screenOptions={{ headerShown: false }} />
+        </LockGate>
       ) : (
         <OwnerSignIn />
       )}

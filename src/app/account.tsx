@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useLockGate } from '@/components/lock-gate';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -32,6 +33,7 @@ function notify(message: string) {
 export default function AccountScreen() {
   const theme = useTheme();
   const { session } = useOwnerSession();
+  const { canLock, lockNow } = useLockGate();
   const [pending, setPending] = useState(false);
 
   async function handleSignOut() {
@@ -66,6 +68,19 @@ export default function AccountScreen() {
         </ThemedView>
 
         <ThemedView style={styles.actions}>
+          {canLock ? (
+            <Pressable
+              role="button"
+              disabled={pending}
+              onPress={lockNow}
+              style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText type="smallBold">Lock now</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Face ID unlocks it again
+              </ThemedText>
+            </Pressable>
+          ) : null}
+
           <Pressable
             role="button"
             disabled={pending}

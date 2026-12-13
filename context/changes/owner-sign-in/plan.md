@@ -335,30 +335,30 @@ New project — no existing data. The hosted owner user is created once via the 
 
 #### Automated
 
-- [x] 2.1 Typecheck and lint pass
-- [x] 2.2 Database tests still pass
-- [x] 2.3 Web build succeeds with env set
+- [x] 2.1 Typecheck and lint pass — eeed167
+- [x] 2.2 Database tests still pass — eeed167
+- [x] 2.3 Web build succeeds with env set — eeed167
 
 #### Manual
 
-- [x] 2.4 Mac sign-in: generic error on wrong password, stays signed in after reload
-- [x] 2.5 Sign out and sign out everywhere behave as specified
-- [x] 2.6 Hosted project set up and sign-in against hosted works
+- [x] 2.4 Mac sign-in: generic error on wrong password, stays signed in after reload — eeed167
+- [x] 2.5 Sign out and sign out everywhere behave as specified — eeed167
+- [x] 2.6 Hosted project set up and sign-in against hosted works — eeed167
 
 ### Phase 3: iPhone Face ID Lock
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass, including lock-timing boundaries and device detection
-- [ ] 3.2 Typecheck and lint pass
-- [ ] 3.3 Web build succeeds
+- [x] 3.1 Unit tests pass, including lock-timing boundaries and device detection
+- [x] 3.2 Typecheck and lint pass
+- [x] 3.3 Web build succeeds
 
 #### Manual
 
-- [ ] 3.4 iPhone Home Screen: enrol Face ID, relaunch locks, Face ID unlocks
-- [ ] 3.5 10-second switch stays unlocked; 6-minute absence locks
-- [ ] 3.6 Passcode fallback and password re-enrolment work without sign-out
-- [ ] 3.7 Lock now works; Mac never shows the lock screen
+- [x] 3.4 iPhone Home Screen: enrol Face ID, relaunch locks, Face ID unlocks
+- [x] 3.5 10-second switch stays unlocked; 6-minute absence locks
+- [x] 3.6 Passcode fallback and password re-enrolment work without sign-out
+- [x] 3.7 Lock now works; Mac never shows the lock screen
 
 ### Phase 4: Guardrails and Walkthrough
 
