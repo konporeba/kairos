@@ -1,56 +1,33 @@
-# Welcome to your Expo app 👋
+# Kairos
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A single-user, AI-governed task manager. Expo SDK 58 + Expo Router + TypeScript; the web build runs as an iPhone Home Screen app on Cloudflare Workers, with Supabase for data and sign-in. Product spec: `context/foundation/prd.md`. Agent and contributor rules: `AGENTS.md`.
 
-## Get started
+## Local development
 
-1. Install dependencies
+Requirements: Node (see `.nvmrc`; `nvm use`) and Docker.
 
-   ```bash
-   npm install
-   ```
+1. Install dependencies: `npm install`.
+2. Start local Supabase: `npm run db:start`, then `npm run db:reset` to apply migrations and seed the owner (`owner@kairos.local` / `kairos-local-owner`). Studio: http://127.0.0.1:55323.
+3. Copy `.env.example` to `.env.local` and paste the publishable key from `npx supabase status` into `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
+4. Run the app: `npm run web`, then sign in as the local owner.
 
-2. Start the app
+`.env.local` overrides `.env`, so local development always uses the local stack. To build against the hosted project instead, load `.env` into the shell first: `set -a; . ./.env; set +a; npm run build:web`.
 
-   ```bash
-   npx expo start
-   ```
+## Checks
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npx expo lint && npm run typecheck && npm test && npm run test:db
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+`npm test` runs the unit tests (jest-expo). `npm run test:db` runs the pgTAP database tests against the local stack. They include a guard that fails if any table in `public` lacks row-level security.
 
-### Other setup steps
+## Sign-in and Face ID
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+- There are no sign-ups. The single owner signs in once per device with email and password.
+- On iPhone/iPad, Kairos asks to set up Face ID after sign-in. It then locks on every fresh launch and after more than 5 minutes away. The Mac never locks.
+- Face ID credentials are bound to the domain the app runs on. After moving to a new domain (for example from `*.workers.dev` to a custom domain), tap **Use password** on the lock screen once and set Face ID up again.
+- Hosted project setup (once): `context/changes/owner-sign-in/setup.md`.
 
-## Learn more
+## Deploy
 
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+CI (`.github/workflows/ci.yml`) runs the checks, posts a preview per pull request, and deploys `main` to Cloudflare Workers. Manual deploy: `npm run deploy` (Node ≥ 22.19).

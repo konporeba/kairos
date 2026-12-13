@@ -349,26 +349,26 @@ New project — no existing data. The hosted owner user is created once via the 
 
 #### Automated
 
-- [x] 3.1 Unit tests pass, including lock-timing boundaries and device detection
-- [x] 3.2 Typecheck and lint pass
-- [x] 3.3 Web build succeeds
+- [x] 3.1 Unit tests pass, including lock-timing boundaries and device detection — 5f62df1
+- [x] 3.2 Typecheck and lint pass — 5f62df1
+- [x] 3.3 Web build succeeds — 5f62df1
 
 #### Manual
 
-- [x] 3.4 iPhone Home Screen: enrol Face ID, relaunch locks, Face ID unlocks
-- [x] 3.5 10-second switch stays unlocked; 6-minute absence locks
-- [x] 3.6 Passcode fallback and password re-enrolment work without sign-out
-- [x] 3.7 Lock now works; Mac never shows the lock screen
+- [x] 3.4 iPhone Home Screen: enrol Face ID, relaunch locks, Face ID unlocks — 5f62df1
+- [x] 3.5 10-second switch stays unlocked; 6-minute absence locks — 5f62df1
+- [x] 3.6 Passcode fallback and password re-enrolment work without sign-out — 5f62df1
+- [x] 3.7 Lock now works; Mac never shows the lock screen — 5f62df1
 
 ### Phase 4: Guardrails and Walkthrough
 
 #### Automated
 
-- [ ] 4.1 All checks pass together
-- [ ] 4.2 AGENTS.md body stays within 400 words
-- [ ] 4.3 No secret-bearing env vars are prefixed EXPO_PUBLIC_
+- [x] 4.1 All checks pass together
+- [x] 4.2 AGENTS.md body stays within 400 words
+- [x] 4.3 No secret-bearing env vars are prefixed EXPO_PUBLIC_
 
 #### Manual
 
-- [ ] 4.4 Full hosted walkthrough on iPhone and Mac
-- [ ] 4.5 A second account cannot read the owner's settings
+- [x] 4.4 Full hosted walkthrough on iPhone and Mac
+- [x] 4.5 A second account cannot read the owner's settings

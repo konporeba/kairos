@@ -26,10 +26,26 @@ Steps a human runs once. No secrets belong in this file or in git.
    EXPO_PUBLIC_SUPABASE_ANON_KEY=<publishable key, sb_publishable_…>
    ```
    Commit `.env`: it holds only `EXPO_PUBLIC_` values, which are public by design, and CI's `npm run build:web` needs them. Never put the secret key, service-role key or database password in it.
-7. Check: build with `npm run build:web`, open it (or the preview URL) and sign in as the owner. A sign-up request should return `signup_disabled`:
+7. Check: build with `npm run build:web`, open it (or the preview URL) and sign in as the owner. Confirm sign-ups are off by reading the public auth settings (read-only; expect `"disable_signup":true`):
    ```sh
-   curl -s -X POST "https://<ref>.supabase.co/auth/v1/signup" -H "apikey: <publishable key>" \
-     -H "Content-Type: application/json" -d '{"email":"x@example.com","password":"Passw0rd!x"}'
+   curl -s "https://<ref>.supabase.co/auth/v1/settings" -H "apikey: <publishable key>"
    ```
+   Do not probe the hosted sign-up endpoint: if sign-ups are still on, it creates a real account and sends it an email. The hosted dashboard toggle only applies after **Save changes**.
 
-Until `.env` is committed, deployed builds stop at startup with a "EXPO_PUBLIC_SUPABASE_URL … must be set" error.
+Without `.env`, builds stop at startup with an "EXPO_PUBLIC_SUPABASE_URL … must be set" error.
+
+## Testing on iPhone before merging
+
+The iPhone can't reach the local stack, and Face ID needs HTTPS. Build against the hosted project and upload a preview version (needs Node ≥ 22.19 and `npx wrangler login`):
+
+```sh
+set -a; . ./.env; set +a
+npm run build:web
+npx wrangler versions upload --preview-alias <name>
+```
+
+Open `https://<name>-kairos.<account>.workers.dev` in Safari, add it to the Home Screen, and open Kairos from there. Production is untouched. Pull requests get the same kind of preview from CI.
+
+## Face ID after a domain change
+
+Face ID credentials are bound to the exact domain. A credential set up on a preview or `*.workers.dev` URL does not work on a custom domain. On the new domain, the lock screen's Face ID attempt fails: tap **Use password**, enter the Kairos password, then **Set up Face ID**. The session is kept throughout.
