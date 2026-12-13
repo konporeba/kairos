@@ -2,8 +2,11 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import { OwnerSignIn } from '@/components/owner-sign-in';
+import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useOwnerSession } from '@/lib/session';
 
 /**
  * Tells public/index.html the app mounted, so its "Kairos couldn't load" fallback
@@ -23,6 +26,7 @@ export default function RootLayout() {
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const palette = Colors[scheme];
   useSignalMounted();
+  const { session, loading } = useOwnerSession();
 
   return (
     <ThemeProvider
@@ -36,7 +40,14 @@ export default function RootLayout() {
           text: palette.text,
         },
       }}>
-      <Stack screenOptions={{ headerShown: false }} />
+      {/* Root gate: blank while the stored session is read, sign-in without one, app otherwise. */}
+      {loading ? (
+        <ThemedView style={{ flex: 1 }} />
+      ) : session ? (
+        <Stack screenOptions={{ headerShown: false }} />
+      ) : (
+        <OwnerSignIn />
+      )}
     </ThemeProvider>
   );
 }

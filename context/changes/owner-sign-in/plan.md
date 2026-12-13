@@ -322,28 +322,28 @@ New project — no existing data. The hosted owner user is created once via the 
 
 #### Automated
 
-- [x] 1.1 Local stack starts and migrations apply cleanly
-- [x] 1.2 Database tests pass (owner allowed, other user and anon blocked, RLS on every public table)
-- [x] 1.3 Sign-up is rejected by the local auth API
-- [x] 1.4 Typecheck and lint pass
+- [x] 1.1 Local stack starts and migrations apply cleanly — c175539
+- [x] 1.2 Database tests pass (owner allowed, other user and anon blocked, RLS on every public table) — c175539
+- [x] 1.3 Sign-up is rejected by the local auth API — c175539
+- [x] 1.4 Typecheck and lint pass — c175539
 
 #### Manual
 
-- [x] 1.5 Local Studio shows RLS enabled with the three owner policies
+- [x] 1.5 Local Studio shows RLS enabled with the three owner policies — c175539
 
 ### Phase 2: Sign-in and Session
 
 #### Automated
 
-- [ ] 2.1 Typecheck and lint pass
-- [ ] 2.2 Database tests still pass
-- [ ] 2.3 Web build succeeds with env set
+- [x] 2.1 Typecheck and lint pass
+- [x] 2.2 Database tests still pass
+- [x] 2.3 Web build succeeds with env set
 
 #### Manual
 
-- [ ] 2.4 Mac sign-in: generic error on wrong password, stays signed in after reload
-- [ ] 2.5 Sign out and sign out everywhere behave as specified
-- [ ] 2.6 Hosted project set up and sign-in against hosted works
+- [x] 2.4 Mac sign-in: generic error on wrong password, stays signed in after reload
+- [x] 2.5 Sign out and sign out everywhere behave as specified
+- [x] 2.6 Hosted project set up and sign-in against hosted works
 
 ### Phase 3: iPhone Face ID Lock
 

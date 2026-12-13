@@ -1,3 +1,4 @@
+import { Link } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -5,6 +6,7 @@ import { BuildVersion } from '@/components/build-version';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 const dateLabel = new Intl.DateTimeFormat(undefined, {
   weekday: 'long',
@@ -13,13 +15,21 @@ const dateLabel = new Intl.DateTimeFormat(undefined, {
 });
 
 export default function TodayScreen() {
+  const theme = useTheme();
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ThemedView style={styles.header}>
-          <ThemedText type="small" themeColor="textSecondary">
-            {dateLabel.format(new Date())}
-          </ThemedText>
+          <ThemedView style={styles.topRow}>
+            <ThemedText type="small" themeColor="textSecondary">
+              {dateLabel.format(new Date())}
+            </ThemedText>
+            <Link href="/account">
+              <ThemedText type="small" style={{ color: theme.accent }}>
+                Account
+              </ThemedText>
+            </Link>
+          </ThemedView>
           <ThemedText type="subtitle">Today</ThemedText>
         </ThemedView>
 
@@ -51,6 +61,11 @@ const styles = StyleSheet.create({
   },
   header: {
     gap: Spacing.half,
+  },
+  topRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   empty: {
     gap: Spacing.one,

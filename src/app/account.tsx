@@ -1,0 +1,122 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Alert, Platform, Pressable, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { signOutEverywhere, signOutThisDevice, useOwnerSession } from '@/lib/session';
+
+const EVERYWHERE_PROMPT =
+  'This signs Kairos out on every device, including this one. You will need your password on each device again.';
+
+function confirmEverywhere(): Promise<boolean> {
+  if (Platform.OS === 'web') {
+    return Promise.resolve(globalThis.confirm?.(`Sign out everywhere?\n\n${EVERYWHERE_PROMPT}`) ?? false);
+  }
+  return new Promise((resolve) =>
+    Alert.alert('Sign out everywhere?', EVERYWHERE_PROMPT, [
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+      { text: 'Sign out everywhere', style: 'destructive', onPress: () => resolve(true) },
+    ]),
+  );
+}
+
+function notify(message: string) {
+  if (Platform.OS === 'web') globalThis.alert?.(message);
+  else Alert.alert(message);
+}
+
+export default function AccountScreen() {
+  const theme = useTheme();
+  const { session } = useOwnerSession();
+  const [pending, setPending] = useState(false);
+
+  async function handleSignOut() {
+    setPending(true);
+    await signOutThisDevice();
+    // The root gate shows the sign-in screen once the session is gone.
+  }
+
+  async function handleSignOutEverywhere() {
+    if (!(await confirmEverywhere())) return;
+    setPending(true);
+    const revoked = await signOutEverywhere();
+    if (!revoked) {
+      notify("Signed out on this device, but Kairos couldn't reach the server, so other devices are still signed in.");
+    }
+  }
+
+  return (
+    <ThemedView style={styles.container}>
+      <SafeAreaView style={styles.safeArea}>
+        <Pressable role="link" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            ‹ Today
+          </ThemedText>
+        </Pressable>
+
+        <ThemedView style={styles.header}>
+          <ThemedText type="subtitle">Account</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Signed in as {session?.user.email ?? '…'}
+          </ThemedText>
+        </ThemedView>
+
+        <ThemedView style={styles.actions}>
+          <Pressable
+            role="button"
+            disabled={pending}
+            onPress={handleSignOut}
+            style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
+            <ThemedText type="smallBold">Sign out</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              This device only
+            </ThemedText>
+          </Pressable>
+
+          <Pressable
+            role="button"
+            disabled={pending}
+            onPress={handleSignOutEverywhere}
+            style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
+            <ThemedText type="smallBold" style={{ color: theme.accent }}>
+              Sign out everywhere
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Every device, e.g. if a phone is lost
+            </ThemedText>
+          </Pressable>
+        </ThemedView>
+      </SafeAreaView>
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
+  safeArea: {
+    flex: 1,
+    maxWidth: MaxContentWidth,
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.four,
+    gap: Spacing.four,
+  },
+  header: {
+    gap: Spacing.half,
+  },
+  actions: {
+    gap: Spacing.two,
+  },
+  button: {
+    gap: Spacing.half,
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
+  },
+});
