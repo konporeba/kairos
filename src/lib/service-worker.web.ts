@@ -51,9 +51,25 @@ export function registerServiceWorker(): ServiceWorkerControls {
   if (!enabled) return controls;
 
   const sw = navigator.serviceWorker;
+  let hadController = Boolean(sw.controller);
   sw.addEventListener('controllerchange', () => {
-    // First install also fires controllerchange (clients.claim); only reload when asked.
-    if (reloadOnControllerChange) window.location.reload();
+    if (reloadOnControllerChange) {
+      window.location.reload();
+      return;
+    }
+    // First install also fires controllerchange (clients.claim): nothing to reload.
+    if (!hadController) {
+      hadController = true;
+      return;
+    }
+    // Another copy of the app (e.g. a Safari tab) activated a new version, which
+    // deleted this build's cache: reload into it, or the next lazy chunk would 404.
+    // An unknown version (no reply) is left alone rather than risking a reload loop.
+    const controller = sw.controller;
+    if (!controller) return;
+    void askVersion(controller).then((version) => {
+      if (version && version !== RUNNING_SHA) window.location.reload();
+    });
   });
 
   const atLaunch = { done: false };
@@ -66,8 +82,7 @@ export function registerServiceWorker(): ServiceWorkerControls {
       activate(worker, false);
       return;
     }
-    if (!atLaunch.done && !sessionStorage.getItem(LAUNCH_RELOAD_KEY)) {
-      sessionStorage.setItem(LAUNCH_RELOAD_KEY, '1');
+    if (!atLaunch.done && claimLaunchReload()) {
       activate(worker, true);
       return;
     }
@@ -78,15 +93,18 @@ export function registerServiceWorker(): ServiceWorkerControls {
     try {
       const registration = await sw.register('/sw.js', { updateViaCache: 'none' });
 
-      if (registration.waiting) await evaluate(registration.waiting);
-      atLaunch.done = true;
-
-      registration.addEventListener('updatefound', () => {
-        const worker = registration.installing;
+      // Listen before any await, so an update found during start-up is not missed;
+      // a worker already installing when we register is followed too.
+      const track = (worker: ServiceWorker | null) => {
         worker?.addEventListener('statechange', () => {
           if (worker.state === 'installed') void evaluate(worker);
         });
-      });
+      };
+      registration.addEventListener('updatefound', () => track(registration.installing));
+      track(registration.installing);
+
+      if (registration.waiting) await evaluate(registration.waiting);
+      atLaunch.done = true;
 
       const check = () => void registration.update().catch(() => {});
       document.addEventListener('visibilitychange', () => {
@@ -104,10 +122,25 @@ export function registerServiceWorker(): ServiceWorkerControls {
   return controls;
 }
 
+/**
+ * True the first time it is called in this browsing session (and records that), so the
+ * launch reload can happen at most once. If storage is blocked or throws, it returns
+ * false: the update is then offered through the banner instead of reloading unguarded.
+ */
+function claimLaunchReload(): boolean {
+  try {
+    if (sessionStorage.getItem(LAUNCH_RELOAD_KEY)) return false;
+    sessionStorage.setItem(LAUNCH_RELOAD_KEY, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function askVersion(worker: ServiceWorker): Promise<string | null> {
   return new Promise((resolve) => {
     const channel = new MessageChannel();
-    const timer = setTimeout(() => resolve(null), 1000);
+    const timer = setTimeout(() => resolve(null), 3000);
     channel.port1.onmessage = (event) => {
       clearTimeout(timer);
       resolve(typeof event.data?.version === 'string' ? event.data.version : null);

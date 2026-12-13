@@ -10,9 +10,9 @@ on:
   push:
     branches: [main]
 
+# Least privilege: only the preview job may write (its PR comment).
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   # Per event and branch: a closed PR's event reports github.ref as the base branch
@@ -40,7 +40,7 @@ jobs:
       - run: npx expo lint
       - run: npm run typecheck
       - run: npm test --if-present
-      # build-web.sh stamps GITHUB_SHA into the bundle and dist/version.json.
+      # build-web.sh stamps BUILD_SHA (PR head, or the pushed commit) into the bundle and dist/version.json.
       - run: npm run build:web
         env:
           BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -89,6 +89,9 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
     needs: checks
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -122,8 +125,10 @@ jobs:
           marker='<!-- kairos-preview -->'
           body=$(printf '%s\n**Preview:** %s\n\nBuild `%s`. Open it on the iPhone to check this PR; it is deleted when the PR closes.' \
             "$marker" "$URL" "${HEAD_SHA:0:7}")
+          # Merge every page first (--jq would run per page), and only reuse the bot's own comment.
           id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
-            --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty")
+            | jq -rs --arg m "$marker" \
+              '[add[] | select(.user.login == "github-actions[bot]" and (.body | startswith($m)))][0].id // empty')
           if [ -n "$id" ]; then
             gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
           else

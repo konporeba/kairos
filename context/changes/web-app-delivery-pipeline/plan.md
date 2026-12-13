@@ -23,6 +23,7 @@ Roadmap foundation F-01. Replace the Expo template with a Kairos app shell that 
 
 - In `"single"` output Expo emits one `dist/index.html` and uses `public/index.html` as the HTML template; `+html.tsx` is documented for static/server rendering (Expo: publishing websites, static rendering). Kairos uses `public/index.html` for the Home Screen metas.
 - Workers static assets add `Cache-Control: public, max-age=0, must-revalidate` by default; a `_headers` file in the assets directory overrides it per path (Cloudflare: Workers headers). The single-page fallback serves `index.html` only for navigation requests, so a missing JS chunk returns 404 rather than HTML.
+  - **Correction (2026-12-13):** true only when the Worker has a script; static-only Workers return `index.html` for every miss. Fixed with a small 404 script — see `setup.md` → "Deviations from the plan".
 - For per-PR URLs Cloudflare recommends `wrangler preview --name pr-<n> --json` (and `wrangler preview delete`) over aliased version URLs, which run against production (Cloudflare: Workers Previews automation examples).
 - Cal Tracker's `Permissions-Policy` blocks the microphone; Kairos needs dictation and photo capture (FR-001, FR-005, FR-035), so camera and microphone must stay allowed for `self`.
 
