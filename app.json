@@ -7,9 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "kairos",
     "userInterfaceStyle": "automatic",
-    "ios": {
-      "icon": "./assets/expo.icon"
-    },
+    "ios": {},
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#1D1A17",

@@ -1,7 +1,7 @@
 ---
 change_id: web-app-delivery-pipeline
 title: Kairos Home Screen web app with CI/CD to Cloudflare Workers
-status: implementing
+status: impl_reviewed
 created: 2026-12-13
 updated: 2026-12-13
 archived_at: null
