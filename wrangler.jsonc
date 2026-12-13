@@ -1,0 +1,19 @@
+// Kairos web app: static assets plus a tiny script (worker/index.ts) that 404s missing
+// non-navigation requests. See context/foundation/infrastructure.md.
+// Do not enable Workers Cache — it makes static requests billable.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "kairos",
+  "main": "worker/index.ts",
+  // On or after 2025-04-01, navigations go straight to the single-page fallback
+  // and never invoke the script.
+  "compatibility_date": "2026-12-13",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  "workers_dev": true,
+  "preview_urls": true,
+  // Per-PR Previews (wrangler preview) require this block, even when empty.
+  "previews": {}
+}

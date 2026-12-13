@@ -1,0 +1,151 @@
+name: CI
+
+# Every PR and push to main: lint, typecheck, tests (if any), web build.
+# main: deploy to Cloudflare Workers, then smoke-check the live site.
+# PRs: one preview per PR (commented on the PR), deleted when the PR closes.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Never cancel a main deploy halfway; superseded PR runs can go.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PROD_URL: https://kairos.konporeba.workers.dev
+  WRANGLER_HIDE_BANNER: 'true'
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  checks:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx expo lint
+      - run: npm run typecheck
+      - run: npm test --if-present
+      # build-web.sh stamps GITHUB_SHA into the bundle and dist/version.json.
+      - run: npm run build:web
+        env:
+          BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - run: npm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Smoke check
+        run: |
+          set -u
+          for i in $(seq 1 12); do
+            live=$(curl -fsS "$PROD_URL/version.json?ts=$(date +%s)" | jq -r .sha || true)
+            [ "$live" = "$GITHUB_SHA" ] && break
+            echo "Live sha '$live' != $GITHUB_SHA, retrying ($i/12)"; sleep 5
+          done
+          [ "$live" = "$GITHUB_SHA" ] || { echo "::error::Live site does not serve $GITHUB_SHA"; exit 1; }
+          curl -fsS "$PROD_URL/" | grep -q 'rel="manifest"' || { echo "::error::/ is missing the manifest link"; exit 1; }
+          curl -fsS -H 'Sec-Fetch-Mode: navigate' "$PROD_URL/some/route" | grep -q 'rel="manifest"' \
+            || { echo "::error::Deep link does not fall back to the app"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Sec-Fetch-Mode: no-cors' "$PROD_URL/_expo/static/js/web/missing.js")
+          [ "$code" = "404" ] || { echo "::error::Missing bundle returned $code, expected 404"; exit 1; }
+          echo "Live site serves $GITHUB_SHA"
+
+  preview:
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: Create or update preview
+        id: preview
+        run: |
+          # With --json, wrangler writes errors to stdout too: always print it before failing.
+          status=0
+          npx wrangler preview --name "pr-$PR" --message "PR #$PR @ ${HEAD_SHA:0:7}" --json > preview.json || status=$?
+          cat preview.json
+          [ "$status" -eq 0 ] || exit "$status"
+          # preview.urls is the stable per-PR address; deployment.urls changes every push.
+          url=$(jq -r '.preview.urls[0] // empty' preview.json)
+          [ -n "$url" ] || { echo "::error::No preview URL in wrangler output"; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+        env:
+          PR: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Comment preview URL
+        run: |
+          marker='<!-- kairos-preview -->'
+          body=$(printf '%s\n**Preview:** %s\n\nBuild `%s`. Open it on the iPhone to check this PR; it is deleted when the PR closes.' \
+            "$marker" "$URL" "${HEAD_SHA:0:7}")
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty")
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$body" > /dev/null
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.number }}
+          URL: ${{ steps.preview.outputs.url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+  preview-cleanup:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx wrangler preview delete --name "pr-$PR" --skip-confirmation
+        env:
+          PR: ${{ github.event.number }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

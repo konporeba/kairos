@@ -1,0 +1,15 @@
+{
+  "name": "Kairos",
+  "short_name": "Kairos",
+  "description": "Your AI-planned day.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1D1A17",
+  "theme_color": "#1D1A17",
+  "icons": [
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

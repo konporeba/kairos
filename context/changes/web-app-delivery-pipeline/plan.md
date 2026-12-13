@@ -281,40 +281,40 @@ None for data. Switching later from `workers.dev` to a custom domain requires re
 
 #### Automated
 
-- [x] 1.1 All icon files exist at the stated pixel sizes
-- [x] 1.2 Typecheck and lint pass
+- [x] 1.1 All icon files exist at the stated pixel sizes — 3e3f170
+- [x] 1.2 Typecheck and lint pass — 3e3f170
 
 #### Manual
 
-- [x] 1.3 Owner picks a direction from the comparison page
-- [x] 1.4 Chosen icon reads clearly on light and dark wallpapers
+- [x] 1.3 Owner picks a direction from the comparison page — 3e3f170
+- [x] 1.4 Chosen icon reads clearly on light and dark wallpapers — 3e3f170
 
 ### Phase 2: App Shell and Home Screen Install
 
 #### Automated
 
-- [ ] 2.1 Typecheck passes from a clean checkout
-- [ ] 2.2 Lint passes
-- [ ] 2.3 Web build succeeds and is single-page
-- [ ] 2.4 No template leftovers
+- [x] 2.1 Typecheck passes from a clean checkout — 761f952
+- [x] 2.2 Lint passes — 761f952
+- [x] 2.3 Web build succeeds and is single-page — 761f952
+- [x] 2.4 No template leftovers — 761f952
 
 #### Manual
 
-- [ ] 2.5 Kairos home screen with build label and chosen colours on Mac
-- [ ] 2.6 Load failure shows the Retry message
+- [x] 2.5 Kairos home screen with build label and chosen colours on Mac — 761f952
+- [x] 2.6 Load failure shows the Retry message — 761f952
 
 ### Phase 3: Cloudflare Deploy and CI/CD
 
 #### Automated
 
-- [ ] 3.1 Local deploy succeeds and the live version matches
-- [ ] 3.2 Headers are applied
-- [ ] 3.3 A deep link falls back to the app
+- [x] 3.1 Local deploy succeeds and the live version matches
+- [x] 3.2 Headers are applied
+- [x] 3.3 A deep link falls back to the app
 - [ ] 3.4 CI green on a test PR and on the merge to main
 
 #### Manual
 
-- [ ] 3.5 iPhone Add to Home Screen shows correct icon, name and standalone launch
+- [x] 3.5 iPhone Add to Home Screen shows correct icon, name and standalone launch
 - [ ] 3.6 PR preview opens on iPhone and is removed on close
 
 ### Phase 4: Offline Shell and Update Flow
