@@ -18,8 +18,8 @@ Expo ships breaking changes every SDK release; never write Expo, EAS or React Na
 
 - `npx expo install <package>` — always instead of `npm install <package>` (resolves SDK-compatible versions); `npx expo install --fix` repairs mismatches.
 - `npm run web` — verify UI changes here first (web ships first); `npx expo start` serves all platforms.
-- `npx expo lint` and `npx tsc --noEmit` — run both before declaring any task done. Typecheck shows two CSS-module errors until the first `npx expo start` creates `expo-env.d.ts`.
-- Never run `npm run reset-project`: it moves `src/` and `scripts/` into `example/`.
+- `npx expo lint` and `npm run typecheck` — run both before declaring any task done.
+- `npm run build:web` — stamped single-page export to `dist/` (with `version.json`); keep `web.output: "single"` and edit HTML in `public/index.html`.
 
 ## Navigation & Structure
 

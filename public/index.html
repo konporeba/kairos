@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <!-- viewport-fit=cover paints into the iPhone safe areas; no pinch-zoom keeps the
+         Home Screen app feeling native. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, shrink-to-fit=no, viewport-fit=cover"
+    />
+    <title>Kairos</title>
+
+    <!-- Add to Home Screen. iOS reads the apple-* tags rather than the manifest's display. -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#1D1A17" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#FAF6F1" media="(prefers-color-scheme: light)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Kairos" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
+
+    <!-- Single-owner app: nothing to index. -->
+    <meta name="robots" content="noindex, nofollow" />
+
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+
+    <!-- Paint the theme background before the JS bundle boots, so a cold launch never
+         flashes white. Keep in sync with Colors.*.background in src/constants/theme.ts. -->
+    <style>
+      html, body { background-color: #FAF6F1; color: #1D1A17; }
+      @media (prefers-color-scheme: dark) {
+        html, body { background-color: #1D1A17; color: #F6EDE3; }
+      }
+      #kairos-fallback {
+        display: none;
+        position: fixed;
+        inset: 0;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 12px;
+        padding: 24px;
+        text-align: center;
+        font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      #kairos-fallback.show { display: flex; }
+      #kairos-fallback button {
+        font: inherit;
+        font-weight: 600;
+        padding: 10px 22px;
+        border: 0;
+        border-radius: 12px;
+        background: #D4472A;
+        color: #FFFFFF;
+      }
+      @media (prefers-color-scheme: dark) {
+        #kairos-fallback button { background: #FF6B4A; color: #1D1A17; }
+      }
+    </style>
+  </head>
+
+  <body>
+    <noscript>Kairos needs JavaScript to run.</noscript>
+    <div id="root"></div>
+
+    <!-- Shown only if the app hasn't mounted after 8 s (bad deploy, or first-ever launch
+         offline). The root layout sets window.__KAIROS_MOUNTED__ and removes this block.
+         Retry is a plain reload: no cache clearing, so it can't loop or wipe offline data. -->
+    <div id="kairos-fallback" role="alert">
+      <strong>Kairos couldn't load</strong>
+      <span id="kairos-fallback-detail">Check your connection, then try again.</span>
+      <button type="button" onclick="location.reload()">Retry</button>
+    </div>
+    <script>
+      setTimeout(function () {
+        if (window.__KAIROS_MOUNTED__) return;
+        var el = document.getElementById('kairos-fallback');
+        if (!el) return;
+        if (navigator.onLine === false) {
+          document.getElementById('kairos-fallback-detail').textContent =
+            "You're offline. Open Kairos once with a connection so it can work offline.";
+        }
+        el.className = 'show';
+      }, 8000);
+    </script>
+  </body>
+</html>
