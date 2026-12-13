@@ -329,5 +329,5 @@ None for data. Switching later from `workers.dev` to a custom domain requires re
 
 - [x] 4.4 Airplane-mode relaunch opens the shell — 3bffcad
 - [x] 4.5 Deploy while open shows the banner; Reload shows the new build — 3bffcad
-- [ ] 4.6 Ignored banner: next fresh launch runs the new build
-- [ ] 4.7 Offline first visit shows the Retry message
+- [x] 4.6 Ignored banner: next fresh launch runs the new build — ef224c8
+- [x] 4.7 Offline first visit shows the Retry message — ef224c8
