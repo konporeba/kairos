@@ -321,13 +321,13 @@ None for data. Switching later from `workers.dev` to a custom domain requires re
 
 #### Automated
 
-- [x] 4.1 Service worker precache includes every fingerprinted bundle
-- [x] 4.2 Typecheck and lint pass
-- [ ] 4.3 CI green on the PR and on main
+- [x] 4.1 Service worker precache includes every fingerprinted bundle — 3bffcad
+- [x] 4.2 Typecheck and lint pass — 3bffcad
+- [x] 4.3 CI green on the PR and on main — 3bffcad
 
 #### Manual
 
-- [ ] 4.4 Airplane-mode relaunch opens the shell
-- [ ] 4.5 Deploy while open shows the banner; Reload shows the new build
+- [x] 4.4 Airplane-mode relaunch opens the shell — 3bffcad
+- [x] 4.5 Deploy while open shows the banner; Reload shows the new build — 3bffcad
 - [ ] 4.6 Ignored banner: next fresh launch runs the new build
 - [ ] 4.7 Offline first visit shows the Retry message
