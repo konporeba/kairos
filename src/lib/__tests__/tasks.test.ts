@@ -1,4 +1,4 @@
-import { applyChanges, listTasks, localDay, type Task, type TaskChange, taskFromRow, todayTasks } from '@/lib/tasks';
+import { applyChanges, formatDue, listTasks, localDay, type Task, type TaskChange, taskFromRow, todayTasks } from '@/lib/tasks';
 
 // Device-local times. 2026-12-14 is a Monday.
 const at = (d: number, h = 10, min = 0, m = 12) => new Date(2026, m - 1, d, h, min).toISOString();
@@ -162,5 +162,20 @@ describe('taskFromRow and localDay', () => {
 
   it('formats the local day', () => {
     expect(localDay(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+  });
+});
+
+describe('formatDue', () => {
+  it('labels nearby days, other days and years, with the time', () => {
+    expect(formatDue(task({ dueDate: '2026-12-14', dueTime: '15:00' }), NOW)).toEqual({ label: 'Today 15:00', overdue: false });
+    expect(formatDue(task({ dueDate: '2026-12-15' }), NOW)?.label).toBe('Tomorrow');
+    expect(formatDue(task({ dueDate: '2026-12-19' }), NOW)?.label).toBe('Sat 19 Dec');
+    expect(formatDue(task({ dueDate: '2027-01-05' }), NOW)?.label).toBe('Tue 5 Jan 2027');
+    expect(formatDue(task(), NOW)).toBeNull();
+  });
+
+  it('marks open past-due tasks overdue, not completed ones', () => {
+    expect(formatDue(task({ dueDate: '2026-12-13' }), NOW)).toEqual({ label: 'Yesterday', overdue: true });
+    expect(formatDue(task({ dueDate: '2026-12-10', completedAt: at(14) }), NOW)?.overdue).toBe(false);
   });
 });

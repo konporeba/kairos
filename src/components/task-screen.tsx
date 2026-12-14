@@ -1,0 +1,60 @@
+import type { ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { CaptureBar } from '@/components/capture-bar';
+import { SyncBanner } from '@/components/sync-banner';
+import { ThemedView } from '@/components/themed-view';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+
+/**
+ * Shared frame of Today and List: header, sync banner, scrolling content and the capture
+ * field pinned to the bottom (kept above the keyboard on iPhone).
+ */
+export function TaskScreen({ header, children }: { header: ReactNode; children: ReactNode }) {
+  return (
+    <ThemedView style={styles.container}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
+        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ThemedView style={styles.top}>
+            {header}
+            <SyncBanner />
+          </ThemedView>
+          <ScrollView
+            style={styles.flex}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag">
+            {children}
+          </ScrollView>
+          <CaptureBar />
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
+  safeArea: {
+    flex: 1,
+    maxWidth: MaxContentWidth,
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.four,
+  },
+  flex: {
+    flex: 1,
+  },
+  top: {
+    gap: Spacing.three,
+    paddingBottom: Spacing.three,
+  },
+  content: {
+    flexGrow: 1,
+    paddingBottom: Spacing.three,
+  },
+});

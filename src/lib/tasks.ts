@@ -201,3 +201,25 @@ export function listTasks<T extends Task>(tasks: T[], now: Date): { open: T[]; c
     .sort((a, b) => cmpTime(b.completedAt as string, a.completedAt as string) || cmp(a.id, b.id));
   return { open, completed };
 }
+
+const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Today 15:00", "Tomorrow", "Fri 19 Dec", "Tue 5 Jan 2027"; overdue when an open task's date is past. */
+export function formatDue(task: Task, now: Date): { label: string; overdue: boolean } | null {
+  if (!task.dueDate) return null;
+  const [y, m, d] = task.dueDate.split('-').map(Number);
+  const due = new Date(y, m - 1, d);
+  const today = localDay(now);
+  const shift = (days: number) => localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days));
+  let label: string;
+  if (task.dueDate === today) label = 'Today';
+  else if (task.dueDate === shift(1)) label = 'Tomorrow';
+  else if (task.dueDate === shift(-1)) label = 'Yesterday';
+  else {
+    label = `${DAY_SHORT[due.getDay()]} ${d} ${MONTH_SHORT[m - 1]}`;
+    if (y !== now.getFullYear()) label += ` ${y}`;
+  }
+  if (task.dueTime) label += ` ${task.dueTime}`;
+  return { label, overdue: !task.completedAt && task.dueDate < today };
+}

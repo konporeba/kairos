@@ -379,30 +379,30 @@ New table only; no existing data. S-03's import should write through `apply_task
 
 #### Automated
 
-- [x] 3.1 Unit tests pass: `npm test`
-- [x] 3.2 Type checking passes: `npm run typecheck`
-- [x] 3.3 Linting passes: `npx expo lint`
-- [x] 3.4 Web build succeeds: `npm run build:web`
+- [x] 3.1 Unit tests pass: `npm test` — 747d4c0
+- [x] 3.2 Type checking passes: `npm run typecheck` — 747d4c0
+- [x] 3.3 Linting passes: `npx expo lint` — 747d4c0
+- [x] 3.4 Web build succeeds: `npm run build:web` — 747d4c0
 
 #### Manual
 
-- [x] 3.5 Offline cold launch with an expired access token opens the app, not sign-in
+- [x] 3.5 Offline cold launch with an expired access token opens the app, not sign-in — 747d4c0
 
 ### Phase 4: Today and List with Capture
 
 #### Automated
 
-- [ ] 4.1 Unit tests pass: `npm test`
-- [ ] 4.2 Type checking passes: `npm run typecheck`
-- [ ] 4.3 Linting passes: `npx expo lint`
-- [ ] 4.4 Web build succeeds: `npm run build:web`
+- [x] 4.1 Unit tests pass: `npm test`
+- [x] 4.2 Type checking passes: `npm run typecheck`
+- [x] 4.3 Linting passes: `npx expo lint`
+- [x] 4.4 Web build succeeds: `npm run build:web`
 
 #### Manual
 
-- [ ] 4.5 "dentist tomorrow 3pm !!!" shows chips and saves parsed; lands in List, not Today
-- [ ] 4.6 "buy milk" appears in Today immediately and survives reload
-- [ ] 4.7 Offline captures show mark and banner; both clear on reconnect without reload
-- [ ] 4.8 Layout works at iPhone width with the keyboard open
+- [x] 4.5 "dentist tomorrow 3pm !!!" shows chips and saves parsed; lands in List, not Today
+- [x] 4.6 "buy milk" appears in Today immediately and survives reload
+- [x] 4.7 Offline captures show mark and banner; both clear on reconnect without reload
+- [x] 4.8 Layout works at iPhone width with the keyboard open
 
 ### Phase 5: Task Actions and iPhone Check
 
