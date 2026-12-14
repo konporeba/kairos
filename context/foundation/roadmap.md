@@ -3,7 +3,7 @@ project: "Task Manager"
 version: 1
 status: draft
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 prd_version: 1
 main_goal: quality
 top_blocker: none
@@ -40,7 +40,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | ID   | Change ID                    | Outcome (user can …)                                                  | Prerequisites  | PRD refs                         | Status   |
 | ---- | ---------------------------- | --------------------------------------------------------------------- | -------------- | -------------------------------- | -------- |
 | F-01 | web-app-delivery-pipeline    | (foundation) every merge reaches the owner's iPhone Home Screen app, checked by lint + typecheck | — | NFR (offline, iPhone), infrastructure.md | in-progress |
-| F-02 | owner-sign-in                | (foundation) only the owner can sign in and reach their data          | —              | Access Control, NFR (biometric unlock) | in-progress |
+| F-02 | owner-sign-in                | (foundation) only the owner can sign in and reach their data          | —              | Access Control, NFR (biometric unlock) | done |
 | F-03 | job-heartbeat-and-backup     | (foundation) scheduled jobs report a heartbeat; nightly backup is the first one | F-02 | Guardrails (no task lost), NFR (export) | proposed |
 | S-01 | instant-quick-capture        | capture a task in one line, offline too, and see it in Today and List  | F-01, F-02     | FR-001, FR-020                   | proposed |
 | S-02 | organise-tasks               | organise tasks in folders, lists, tags, subtasks, checklists and dates | S-01           | FR-011                           | proposed |
@@ -122,7 +122,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Sequenced before any data exists so owner-only access is never retrofitted; sign-in only — no roles, no profiles.
-- **Status:** in-progress
+- **Status:** done
 
 ### F-03: Job heartbeat and nightly backup
 
@@ -556,3 +556,5 @@ Foundations below assume these are present and do NOT re-scaffold them.
 ## Milestone History
 
 ## Done
+
+- **F-02: (foundation) the owner signs in once per device with biometric unlock, and no one else can reach any data.** — Archived 2026-12-14 → `context/archive/2026-12-13-owner-sign-in/`. Lesson: —.
