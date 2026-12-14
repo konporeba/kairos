@@ -8,7 +8,7 @@ import { ThemedView } from '@/components/themed-view';
 import { UpdateBanner } from '@/components/update-banner';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { useOwnerSession } from '@/lib/session';
+import { OwnerIdContext, useOwnerSession } from '@/lib/session';
 
 /**
  * Tells public/index.html the app mounted, so its "Kairos couldn't load" fallback
@@ -48,7 +48,9 @@ export default function RootLayout() {
         <ThemedView style={{ flex: 1 }} />
       ) : session ? (
         <LockGate key={session.user.id} session={session} launchedSignedIn={launchedSignedIn}>
-          <Stack screenOptions={{ headerShown: false }} />
+          <OwnerIdContext.Provider value={session.user.id}>
+            <Stack screenOptions={{ headerShown: false }} />
+          </OwnerIdContext.Provider>
         </LockGate>
       ) : (
         <OwnerSignIn />

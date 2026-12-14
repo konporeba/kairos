@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 
 import { supabase } from '@/lib/supabase';
 
@@ -10,7 +10,27 @@ type OwnerSessionState = {
   launchedSignedIn: boolean;
 };
 
-/** Session for the root gate. Reads the locally stored session; never waits on the network. */
+/**
+ * The session Supabase keeps in storage, read directly. supabase-js keeps it when a token
+ * refresh fails for network reasons, but getSession() then reports no session; offline
+ * with an expired access token the app must still open (sync waits for a refresh).
+ */
+function storedSession(): Session | null {
+  try {
+    const key = (supabase.auth as unknown as { storageKey: string }).storageKey;
+    const raw = globalThis.localStorage?.getItem(key);
+    const parsed = raw ? (JSON.parse(raw) as Session) : null;
+    return parsed?.access_token && parsed.refresh_token && parsed.user?.id ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Session for the root gate. Reads the locally stored session; never waits on the network
+ * beyond Supabase's own refresh attempt, and keeps the stored session when that refresh
+ * could not reach the server.
+ */
 export function useOwnerSession(): OwnerSessionState {
   const [state, setState] = useState<OwnerSessionState>({ session: null, loading: true, launchedSignedIn: false });
 
@@ -18,18 +38,21 @@ export function useOwnerSession(): OwnerSessionState {
     let active = true;
     supabase.auth
       .getSession()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (!active) return;
+        const session = data.session ?? (error?.name === 'AuthRetryableFetchError' ? storedSession() : null);
         setState((current) =>
-          current.loading ? { session: data.session, loading: false, launchedSignedIn: data.session !== null } : current,
+          current.loading ? { session, loading: false, launchedSignedIn: session !== null } : current,
         );
       })
       .catch(() => {
         // Unreadable storage: show sign-in rather than an endless blank screen.
         if (active) setState((current) => (current.loading ? { ...current, loading: false } : current));
       });
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
-      if (!active) return;
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      // The initial state comes from getSession() above, which also covers the offline case
+      // where INITIAL_SESSION reports no session although one is stored.
+      if (!active || event === 'INITIAL_SESSION') return;
       setState((current) => ({
         session: next,
         loading: false,
@@ -43,6 +66,15 @@ export function useOwnerSession(): OwnerSessionState {
   }, []);
 
   return state;
+}
+
+/** The signed-in owner's id, provided by the root gate around the app's screens. */
+export const OwnerIdContext = createContext<string | null>(null);
+
+export function useOwnerId(): string {
+  const ownerId = useContext(OwnerIdContext);
+  if (!ownerId) throw new Error('useOwnerId() must be used inside the signed-in app');
+  return ownerId;
 }
 
 export type SignInFailure = 'credentials' | 'offline' | 'rate_limited' | 'server';

@@ -371,22 +371,22 @@ New table only; no existing data. S-03's import should write through `apply_task
 
 #### Automated
 
-- [x] 2.1 Unit tests pass: `npm test`
-- [x] 2.2 Type checking passes: `npm run typecheck`
-- [x] 2.3 Linting passes: `npx expo lint`
+- [x] 2.1 Unit tests pass: `npm test` — a546f4e
+- [x] 2.2 Type checking passes: `npm run typecheck` — a546f4e
+- [x] 2.3 Linting passes: `npx expo lint` — a546f4e
 
 ### Phase 3: Local Store and Sync
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass: `npm test`
-- [ ] 3.2 Type checking passes: `npm run typecheck`
-- [ ] 3.3 Linting passes: `npx expo lint`
-- [ ] 3.4 Web build succeeds: `npm run build:web`
+- [x] 3.1 Unit tests pass: `npm test`
+- [x] 3.2 Type checking passes: `npm run typecheck`
+- [x] 3.3 Linting passes: `npx expo lint`
+- [x] 3.4 Web build succeeds: `npm run build:web`
 
 #### Manual
 
-- [ ] 3.5 Offline cold launch with an expired access token opens the app, not sign-in
+- [x] 3.5 Offline cold launch with an expired access token opens the app, not sign-in
 
 ### Phase 4: Today and List with Capture
 

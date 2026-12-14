@@ -1,0 +1,166 @@
+import { applyChanges, listTasks, localDay, type Task, type TaskChange, taskFromRow, todayTasks } from '@/lib/tasks';
+
+// Device-local times. 2026-12-14 is a Monday.
+const at = (d: number, h = 10, min = 0, m = 12) => new Date(2026, m - 1, d, h, min).toISOString();
+const NOW = new Date(2026, 11, 14, 12, 0);
+
+let seq = 0;
+function task(over: Partial<Task> = {}): Task {
+  seq += 1;
+  return {
+    id: `t${String(seq).padStart(3, '0')}`,
+    title: `task ${seq}`,
+    rawInput: `task ${seq}`,
+    dueDate: null,
+    dueTime: null,
+    priority: 0,
+    completedAt: null,
+    deletedAt: null,
+    capturedAt: at(14, 9),
+    fieldEditedAt: {},
+    ...over,
+  };
+}
+
+const ids = (tasks: Task[]) => tasks.map((t) => t.title);
+
+describe('todayTasks', () => {
+  it('includes an undated task captured today and excludes one captured yesterday', () => {
+    const today = task({ title: 'today' });
+    const yesterday = task({ title: 'yesterday', capturedAt: at(13, 9) });
+    expect(ids(todayTasks([today, yesterday], NOW))).toEqual(['today']);
+  });
+
+  it('includes overdue and due-today tasks, not future ones', () => {
+    const overdue = task({ title: 'overdue', dueDate: '2026-12-10', capturedAt: at(1) });
+    const due = task({ title: 'due', dueDate: '2026-12-14', capturedAt: at(1) });
+    const future = task({ title: 'future', dueDate: '2026-12-15' });
+    expect(ids(todayTasks([future, due, overdue], NOW))).toEqual(['overdue', 'due']);
+  });
+
+  it('counts a capture at 23:50 as yesterday when viewed at 00:10', () => {
+    const late = task({ title: 'late', capturedAt: at(13, 23, 50) });
+    expect(todayTasks([late], new Date(2026, 11, 14, 0, 10))).toEqual([]);
+    expect(ids(todayTasks([late], new Date(2026, 11, 13, 23, 55)))).toEqual(['late']);
+  });
+
+  it('orders overdue first, then timed before untimed, then priority, then capture order; completed today last', () => {
+    const tasks = [
+      task({ title: 'done today', dueDate: '2026-12-14', completedAt: at(14, 11), priority: 3 }),
+      task({ title: 'untimed low', dueDate: '2026-12-14', priority: 1, capturedAt: at(14, 8) }),
+      task({ title: 'untimed high', dueDate: '2026-12-14', priority: 3, capturedAt: at(14, 9) }),
+      task({ title: 'undated high later', priority: 3, capturedAt: at(14, 10) }),
+      task({ title: 'timed 15:00', dueDate: '2026-12-14', dueTime: '15:00' }),
+      task({ title: 'timed 09:00', dueDate: '2026-12-14', dueTime: '09:00' }),
+      task({ title: 'overdue newer', dueDate: '2026-12-12' }),
+      task({ title: 'overdue older', dueDate: '2026-12-01' }),
+    ];
+    expect(ids(todayTasks(tasks, NOW))).toEqual([
+      'overdue older',
+      'overdue newer',
+      'timed 09:00',
+      'timed 15:00',
+      'untimed high',
+      'undated high later',
+      'untimed low',
+      'done today',
+    ]);
+  });
+
+  it('drops deleted tasks and tasks completed before today', () => {
+    const deleted = task({ deletedAt: at(14, 11) });
+    const doneYesterday = task({ dueDate: '2026-12-13', completedAt: at(13, 18) });
+    expect(todayTasks([deleted, doneYesterday], NOW)).toEqual([]);
+  });
+});
+
+describe('listTasks', () => {
+  it('orders open tasks by due date (undated last), priority, newest capture', () => {
+    const tasks = [
+      task({ title: 'undated old', capturedAt: at(1) }),
+      task({ title: 'undated new', capturedAt: at(13) }),
+      task({ title: 'later', dueDate: '2026-12-20' }),
+      task({ title: 'soon low', dueDate: '2026-12-15', priority: 1 }),
+      task({ title: 'soon high', dueDate: '2026-12-15', priority: 3 }),
+    ];
+    expect(ids(listTasks(tasks, NOW).open)).toEqual(['soon high', 'soon low', 'later', 'undated new', 'undated old']);
+  });
+
+  it('groups tasks completed in the last 7 days, newest first, and hides older ones', () => {
+    const tasks = [
+      task({ title: 'done 2 days ago', completedAt: at(12) }),
+      task({ title: 'done today', completedAt: at(14, 11) }),
+      task({ title: 'done 8 days ago', completedAt: at(6) }),
+      task({ title: 'deleted', completedAt: at(14, 11), deletedAt: at(14, 11) }),
+    ];
+    const { open, completed } = listTasks(tasks, NOW);
+    expect(open).toEqual([]);
+    expect(ids(completed)).toEqual(['done today', 'done 2 days ago']);
+  });
+});
+
+describe('applyChanges', () => {
+  const change = (taskId: string, editedAt: string, fields: TaskChange['fields'], id = `c-${editedAt}`): TaskChange => ({
+    id,
+    task_id: taskId,
+    edited_at: editedAt,
+    fields,
+  });
+
+  it('creates a task from a capture change and marks it pending', () => {
+    const [created] = applyChanges([], [
+      change('new', at(14, 10), { title: 'buy milk', raw_input: 'buy milk', captured_at: at(14, 10), priority: 0 }),
+    ]);
+    expect(created).toMatchObject({ id: 'new', title: 'buy milk', dueDate: null, pending: true });
+  });
+
+  it('lets a pending change win over the snapshot, and leaves other tasks untouched', () => {
+    const a = task({ title: 'a', fieldEditedAt: { title: at(14, 9) } });
+    const b = task({ title: 'b' });
+    const result = applyChanges([a, b], [change(a.id, at(14, 10), { title: 'a edited', due_date: '2026-12-20' })]);
+    expect(result.find((t) => t.id === a.id)).toMatchObject({ title: 'a edited', dueDate: '2026-12-20', pending: true });
+    expect(result.find((t) => t.id === b.id)).toMatchObject({ title: 'b', pending: false });
+  });
+
+  it('ignores a change older than the field\'s last edit, like the server', () => {
+    const a = task({ title: 'newer', fieldEditedAt: { title: at(14, 11) } });
+    const [result] = applyChanges([a], [change(a.id, at(14, 10), { title: 'older' })]);
+    expect(result).toMatchObject({ title: 'newer', pending: true });
+  });
+
+  it('applies changes in order; a later completion undo wins', () => {
+    const a = task();
+    const [result] = applyChanges([a], [
+      change(a.id, at(14, 10), { completed_at: at(14, 10) }),
+      change(a.id, at(14, 10, 1), { completed_at: null }),
+    ]);
+    expect(result.completedAt).toBeNull();
+  });
+
+  it('skips an update for a task that is not in the snapshot', () => {
+    expect(applyChanges([], [change('gone', at(14, 10), { deleted_at: null })])).toEqual([]);
+  });
+});
+
+describe('taskFromRow and localDay', () => {
+  it('trims Postgres seconds from the time', () => {
+    expect(
+      taskFromRow({
+        id: 'x',
+        title: 'x',
+        raw_input: 'x',
+        due_date: '2026-12-15',
+        due_time: '15:00:00',
+        priority: 3,
+        completed_at: null,
+        deleted_at: null,
+        captured_at: at(14),
+        field_edited_at: null,
+      }),
+    ).toMatchObject({ dueTime: '15:00', priority: 3, fieldEditedAt: {} });
+  });
+
+  it('formats the local day', () => {
+    expect(localDay(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05');
+  });
+});
