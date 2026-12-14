@@ -1,0 +1,16 @@
+# Kairos nightly backup (one run). Started by kairos-backup.timer; run by hand with
+#   sudo systemctl start kairos-backup.service && journalctl -u kairos-backup -e
+[Unit]
+Description=Kairos nightly backup
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=kairos-backup
+Group=kairos-backup
+EnvironmentFile=/etc/kairos/backup.env
+ExecStart=/opt/kairos/ops/backup/kairos-backup.sh
+TimeoutStartSec=1h
+Nice=10

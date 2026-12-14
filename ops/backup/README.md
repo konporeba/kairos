@@ -28,4 +28,4 @@ All configuration is environment variables; see [backup.env.example](backup.env.
 
 ## Raspberry Pi setup
 
-See `context/changes/job-heartbeat-and-backup/setup.md` (added in phase 4).
+One-time Pi steps: `context/changes/job-heartbeat-and-backup/setup.md` (moves to `context/archive/` when the change is archived). Units: [systemd/](systemd/).

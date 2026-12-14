@@ -328,23 +328,23 @@ Additive migration only; push with `npx supabase db push` after merge (hosted). 
 
 #### Automated
 
-- [x] 3.1 Shell lint passes: `shellcheck ops/backup/kairos-backup.sh`
-- [x] 3.2 Successful local run writes three `.age` files and one `ok` row
-- [x] 3.3 Forced failure exits non-zero and records a `failed` row naming the step
-- [x] 3.4 Retention leaves exactly 14 daily + 6 monthly folders
-- [x] 3.5 Existing checks still pass
+- [x] 3.1 Shell lint passes: `shellcheck ops/backup/kairos-backup.sh` — 795dba2
+- [x] 3.2 Successful local run writes three `.age` files and one `ok` row — 795dba2
+- [x] 3.3 Forced failure exits non-zero and records a `failed` row naming the step — 795dba2
+- [x] 3.4 Retention leaves exactly 14 daily + 6 monthly folders — 795dba2
+- [x] 3.5 Existing checks still pass — 795dba2
 
 #### Manual
 
-- [x] 3.6 An `.age` file decrypts to readable SQL
-- [x] 3.7 After a local `ok` run, Today shows no banner and Account shows the run
+- [x] 3.6 An `.age` file decrypts to readable SQL — 795dba2
+- [x] 3.7 After a local `ok` run, Today shows no banner and Account shows the run — 795dba2
 
 ### Phase 4: Pi install and live check
 
 #### Automated
 
-- [ ] 4.1 `shellcheck` and `systemd-analyze verify` pass
-- [ ] 4.2 All repo checks pass
+- [x] 4.1 `shellcheck` and `systemd-analyze verify` pass
+- [x] 4.2 All repo checks pass
 
 #### Manual
 

@@ -1,0 +1,11 @@
+# Runs the Kairos backup every night at 03:00 Warsaw time; Persistent catches up a run missed
+# while the Pi was off.
+[Unit]
+Description=Kairos nightly backup at 03:00 Europe/Warsaw
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 Europe/Warsaw
+Persistent=true
+
+[Install]
+WantedBy=timers.target
