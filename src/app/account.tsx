@@ -4,6 +4,7 @@ import { Alert, Platform, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useLockGate } from '@/components/lock-gate';
+import { ScheduledJobs } from '@/components/scheduled-jobs';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -76,6 +77,8 @@ export default function AccountScreen() {
             Signed in as {session?.user.email ?? '…'}
           </ThemedText>
         </ThemedView>
+
+        <ScheduledJobs />
 
         <ThemedView style={styles.actions}>
           {canLock ? (

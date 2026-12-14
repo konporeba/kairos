@@ -1,0 +1,77 @@
+/**
+ * Scheduled-job health (pure rules, unit-tested). Every scheduled job records each finished
+ * run in `public.job_runs` and is listed in `JOBS`; Kairos warns when a job's latest run
+ * failed or no successful run happened within its interval plus grace.
+ */
+
+const HOUR_MS = 60 * 60 * 1000;
+
+export type JobDefinition = {
+  /** `job_runs.job_name` */
+  name: string;
+  /** Shown to the owner. */
+  label: string;
+  /** How often the job is expected to succeed. */
+  intervalMs: number;
+  /** Extra slack before a missing success counts as overdue. */
+  graceMs: number;
+};
+
+/** The jobs that should be running. Add every new scheduled job here. */
+export const JOBS: readonly JobDefinition[] = [
+  { name: 'nightly-backup', label: 'Nightly backup', intervalMs: 24 * HOUR_MS, graceMs: 2 * HOUR_MS },
+];
+
+export type JobRun = {
+  jobName: string;
+  status: 'ok' | 'failed';
+  detail: string | null;
+  finishedAt: Date;
+};
+
+export type JobState = 'ok' | 'failed' | 'overdue';
+
+export type JobHealth = {
+  state: JobState;
+  /** Most recent successful run, or null if the job never succeeded. */
+  lastOkAt: Date | null;
+  /** The failing run's reason, when `state` is `failed`. */
+  detail?: string;
+};
+
+/**
+ * Failed wins: the newest run (by `finishedAt`) failed → `failed`. Otherwise no successful
+ * run, or the last one is more than `intervalMs + graceMs` old (strictly) → `overdue`.
+ * Runs of other jobs and the input order are ignored.
+ */
+export function jobHealth(job: JobDefinition, runs: readonly JobRun[], now: Date): JobHealth {
+  const own = runs
+    .filter((run) => run.jobName === job.name)
+    .sort((a, b) => b.finishedAt.getTime() - a.finishedAt.getTime());
+
+  const lastOk = own.find((run) => run.status === 'ok');
+  const lastOkAt = lastOk ? lastOk.finishedAt : null;
+  const latest = own[0];
+
+  if (latest?.status === 'failed') {
+    return { state: 'failed', lastOkAt, detail: latest.detail ?? undefined };
+  }
+  if (!lastOkAt || now.getTime() - lastOkAt.getTime() > job.intervalMs + job.graceMs) {
+    return { state: 'overdue', lastOkAt };
+  }
+  return { state: 'ok', lastOkAt };
+}
+
+const dayLabel = (date: Date, locale?: string) =>
+  new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(date);
+
+/** One-line warning for Today, or null when the job is ok. */
+export function jobWarning(job: JobDefinition, health: JobHealth, locale?: string): string | null {
+  if (health.state === 'ok') return null;
+  if (health.state === 'failed') {
+    return health.detail ? `${job.label} failed: ${health.detail}` : `${job.label} failed`;
+  }
+  return health.lastOkAt
+    ? `${job.label} hasn't run since ${dayLabel(health.lastOkAt, locale)}`
+    : `${job.label} has never run`;
+}
