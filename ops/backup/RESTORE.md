@@ -29,15 +29,26 @@ for f in roles platform schema data; do age -d -i key.txt -o "$f.sql" "$f.sql.ag
 
 ## 3. Restore
 
-Supabase's restore order: roles, schema, then data with triggers paused. `platform.sql` is only needed when the target's `auth` or `storage` structure is older than the source's (the throwaway check uses it); a running project or the local stack has its own.
+Supabase's restore order: roles, schema, then data with triggers paused. `platform.sql` is only needed when the target's `auth` or `storage` structure is older than the source's (the nightly restore check uses it); a running project or the local stack has its own.
+
+First drop the data file's empty `COPY` blocks: `COPY` needs write access even with no rows, and the `postgres` role may not write Supabase's own `storage` tables (the 2026-12-14 drill failed on `storage.buckets_vectors` until this was added):
 
 ```sh
-docker run --rm -i --network host -v "$PWD:/r:ro" public.ecr.aws/supabase/postgres:17.12.0.006 \
-  psql "$TARGET" --single-transaction -v ON_ERROR_STOP=1 \
-  -f /r/roles.sql -f /r/schema.sql -c 'SET session_replication_role = replica' -f /r/data.sql
+awk '/^COPY /{buf=$0 "\n"; n=0; inblk=1; next}
+     inblk && /^\\\.$/{ if (n>0) printf "%s%s\n", buf, $0; inblk=0; next}
+     inblk{buf=buf $0 "\n"; n++; next}
+     {print}' data.sql > data-restore.sql
 ```
 
-On a Mac with the local stack, replace `127.0.0.1` in `$TARGET` with `host.docker.internal`.
+Then load everything in one transaction:
+
+```sh
+docker run --rm -i -v "$PWD:/r:ro" public.ecr.aws/supabase/postgres:17.12.0.006 \
+  psql "$TARGET" --single-transaction -v ON_ERROR_STOP=1 \
+  -f /r/roles.sql -f /r/schema.sql -c 'SET session_replication_role = replica' -f /r/data-restore.sql
+```
+
+On a Mac with the local stack, use `host.docker.internal` instead of `127.0.0.1` in `$TARGET`. If a `storage` table ever has rows (attachments arrive with S-15) and the load fails on it, load that block as a role that owns `storage` (locally `supabase_admin`).
 
 ## 4. Check
 
