@@ -2,7 +2,7 @@
 -- another authenticated user and anon see nothing and cannot write for the owner.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(10);
 
 -- Fixtures: an owner and a second user (local seed may or may not be loaded).
 insert into auth.users (id, aud, role, email)
@@ -76,6 +76,13 @@ select set_config('request.jwt.claims', '{"role":"anon"}', true);
 select is_empty(
   $$ select 1 from public.owner_settings $$,
   'anon sees no rows'
+);
+
+select throws_ok(
+  $$ insert into public.owner_settings (owner_id) values ('11111111-1111-4111-8111-111111111111') $$,
+  '42501',
+  null,
+  'anon cannot insert a settings row'
 );
 
 select * from finish();

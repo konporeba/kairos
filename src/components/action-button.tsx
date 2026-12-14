@@ -25,7 +25,7 @@ export function ActionButton({ label, onPress, variant = 'primary', disabled = f
         styles.button,
         { backgroundColor: primary ? theme.accent : theme.backgroundElement, opacity: disabled ? 0.5 : 1 },
       ]}>
-      <ThemedText type="smallBold" style={primary ? styles.primaryText : { color: theme.text }}>
+      <ThemedText type="smallBold" style={{ color: primary ? theme.onAccent : theme.text }}>
         {label}
       </ThemedText>
     </Pressable>
@@ -37,8 +37,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: Spacing.three,
     borderRadius: Spacing.two,
-  },
-  primaryText: {
-    color: '#FFFFFF',
   },
 });

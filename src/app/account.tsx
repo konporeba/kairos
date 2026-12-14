@@ -33,21 +33,31 @@ function notify(message: string) {
 export default function AccountScreen() {
   const theme = useTheme();
   const { session } = useOwnerSession();
-  const { canLock, lockNow } = useLockGate();
+  const { canLock, lockNow, turnOff } = useLockGate();
   const [pending, setPending] = useState(false);
 
   async function handleSignOut() {
     setPending(true);
-    await signOutThisDevice();
-    // The root gate shows the sign-in screen once the session is gone.
+    try {
+      await signOutThisDevice();
+      // The root gate shows the sign-in screen once the session is gone.
+    } catch {
+      setPending(false);
+      notify("Couldn't sign out. Try again.");
+    }
   }
 
   async function handleSignOutEverywhere() {
     if (!(await confirmEverywhere())) return;
     setPending(true);
-    const revoked = await signOutEverywhere();
-    if (!revoked) {
-      notify("Signed out on this device, but Kairos couldn't reach the server, so other devices are still signed in.");
+    try {
+      const revoked = await signOutEverywhere();
+      if (!revoked) {
+        notify("Signed out on this device, but Kairos couldn't reach the server, so other devices are still signed in.");
+      }
+    } catch {
+      setPending(false);
+      notify("Couldn't sign out. Try again.");
     }
   }
 
@@ -71,6 +81,7 @@ export default function AccountScreen() {
           {canLock ? (
             <Pressable
               role="button"
+              accessibilityState={{ disabled: pending }}
               disabled={pending}
               onPress={lockNow}
               style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
@@ -81,8 +92,23 @@ export default function AccountScreen() {
             </Pressable>
           ) : null}
 
+          {canLock ? (
+            <Pressable
+              role="button"
+              accessibilityState={{ disabled: pending }}
+              disabled={pending}
+              onPress={turnOff}
+              style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText type="smallBold">Turn off Face ID lock</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                This device; Kairos offers it again next time you open it
+              </ThemedText>
+            </Pressable>
+          ) : null}
+
           <Pressable
             role="button"
+            accessibilityState={{ disabled: pending }}
             disabled={pending}
             onPress={handleSignOut}
             style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
@@ -94,6 +120,7 @@ export default function AccountScreen() {
 
           <Pressable
             role="button"
+            accessibilityState={{ disabled: pending }}
             disabled={pending}
             onPress={handleSignOutEverywhere}
             style={[styles.button, { backgroundColor: theme.backgroundElement }]}>

@@ -1,9 +1,10 @@
 import { type ComponentRef, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, type TextInput } from 'react-native';
 
+import { ActionButton } from '@/components/action-button';
+import { GateScreen } from '@/components/gate-screen';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedTextInput } from '@/components/themed-text-input';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { signInOwner } from '@/lib/session';
@@ -31,117 +32,60 @@ export function OwnerSignIn() {
     }
   }
 
-  const inputStyle = [
-    styles.input,
-    { color: theme.text, backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected },
-  ];
-
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.header}>
-          <ThemedText type="subtitle">Kairos</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Sign in once on this device.
-          </ThemedText>
-        </ThemedView>
+    <GateScreen title="Kairos" subtitle="Sign in once on this device.">
+      <ThemedText type="smallBold" nativeID="email-label">
+        Email
+      </ThemedText>
+      <ThemedTextInput
+        accessibilityLabelledBy="email-label"
+        aria-label="Email"
+        style={styles.field}
+        value={email}
+        onChangeText={setEmail}
+        autoComplete="email"
+        textContentType="username"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="next"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+        editable={!pending}
+      />
 
-        <ThemedView style={styles.form}>
-          <ThemedText type="smallBold" nativeID="email-label">
-            Email
-          </ThemedText>
-          <TextInput
-            accessibilityLabelledBy="email-label"
-            aria-label="Email"
-            style={inputStyle}
-            value={email}
-            onChangeText={setEmail}
-            autoComplete="email"
-            textContentType="username"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="next"
-            onSubmitEditing={() => passwordRef.current?.focus()}
-            editable={!pending}
-          />
+      <ThemedText type="smallBold" nativeID="password-label">
+        Password
+      </ThemedText>
+      <ThemedTextInput
+        ref={passwordRef}
+        accessibilityLabelledBy="password-label"
+        aria-label="Password"
+        style={styles.field}
+        value={password}
+        onChangeText={setPassword}
+        autoComplete="current-password"
+        textContentType="password"
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="go"
+        onSubmitEditing={submit}
+        editable={!pending}
+      />
 
-          <ThemedText type="smallBold" nativeID="password-label">
-            Password
-          </ThemedText>
-          <TextInput
-            ref={passwordRef}
-            accessibilityLabelledBy="password-label"
-            aria-label="Password"
-            style={inputStyle}
-            value={password}
-            onChangeText={setPassword}
-            autoComplete="current-password"
-            textContentType="password"
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="go"
-            onSubmitEditing={submit}
-            editable={!pending}
-          />
+      {error ? (
+        <ThemedText type="small" style={{ color: theme.accent }} role="alert">
+          {error}
+        </ThemedText>
+      ) : null}
 
-          {error ? (
-            <ThemedText type="small" style={{ color: theme.accent }} role="alert">
-              {error}
-            </ThemedText>
-          ) : null}
-
-          <Pressable
-            role="button"
-            accessibilityState={{ disabled: !canSubmit }}
-            disabled={!canSubmit}
-            onPress={submit}
-            style={[styles.button, { backgroundColor: theme.accent, opacity: canSubmit ? 1 : 0.5 }]}>
-            <ThemedText type="smallBold" style={styles.buttonText}>
-              {pending ? 'Signing in…' : 'Sign in'}
-            </ThemedText>
-          </Pressable>
-        </ThemedView>
-      </SafeAreaView>
-    </ThemedView>
+      <ActionButton label={pending ? 'Signing in…' : 'Sign in'} onPress={submit} disabled={!canSubmit} />
+    </GateScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'center',
-  },
-  safeArea: {
-    flex: 1,
-    maxWidth: 420,
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.six,
-    gap: Spacing.four,
-  },
-  header: {
-    gap: Spacing.one,
-  },
-  form: {
-    gap: Spacing.two,
-  },
-  input: {
-    fontSize: 16,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + Spacing.one,
-    borderRadius: Spacing.two,
-    borderWidth: 1,
+  field: {
     marginBottom: Spacing.two,
-  },
-  button: {
-    alignItems: 'center',
-    paddingVertical: Spacing.three,
-    borderRadius: Spacing.two,
-    marginTop: Spacing.two,
-  },
-  buttonText: {
-    color: '#FFFFFF',
   },
 });

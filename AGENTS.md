@@ -22,7 +22,7 @@ Never write Expo, EAS or React Native API code from memory. Check the `expo` maj
 - `npx expo lint`, `npm run typecheck`, `npm test`, `npm run test:db` (pgTAP, Docker) — all pass before a task is done.
 - `npm run db:start` / `db:reset` — local Supabase (ports 553xx, seeded owner); schema changes go in `supabase/migrations/`.
 - `npm run build:web` — stamped single-page export to `dist/`; keep `web.output: "single"`, edit HTML in `public/index.html`.
-- `npm run deploy` — Workers static assets per `wrangler.jsonc` (not Pages/EAS); Node ≥ 22.19 (`nvm use`). CI deploys on merge to `main`. Face ID credentials bind to the domain; after a domain change, re-enrol via "Use password".
+- `npm run deploy` — Workers static assets per `wrangler.jsonc` (not Pages/EAS); Node ≥ 22.19 (`nvm use`). CI deploys on merge to `main`. A new domain starts signed out (sessions and Face ID are per domain).
 
 ## Navigation & Structure
 

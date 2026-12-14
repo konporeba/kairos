@@ -25,7 +25,7 @@ npx expo lint && npm run typecheck && npm test && npm run test:db
 
 - There are no sign-ups. The single owner signs in once per device with email and password.
 - On iPhone/iPad, Kairos asks to set up Face ID after sign-in. It then locks on every fresh launch and after more than 5 minutes away. The Mac never locks.
-- Face ID credentials are bound to the domain the app runs on. After moving to a new domain (for example from `*.workers.dev` to a custom domain), tap **Use password** on the lock screen once and set Face ID up again.
+- The session and Face ID are tied to the domain the app runs on. A new domain (for example moving from `*.workers.dev` to a custom domain) starts signed out: sign in once there and turn Face ID on again. Remove the app from the Home Screen and add it again from the new domain.
 - Hosted project setup (once): `context/changes/owner-sign-in/setup.md`.
 
 ## Deploy

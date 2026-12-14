@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { type ComponentRef, createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
 
 import { EnrollUnlock } from '@/components/enroll-unlock';
 import { LockScreen } from '@/components/lock-screen';
@@ -14,11 +14,19 @@ onSignOut(clearEnrollment);
 
 type Phase = 'checking' | 'enroll' | 'locked' | 'unlocked';
 
-type LockGateValue = { locked: boolean; canLock: boolean; lockNow: () => void };
+type LockGateValue = { locked: boolean; canLock: boolean; lockNow: () => void; turnOff: () => void };
 
-const LockGateContext = createContext<LockGateValue>({ locked: false, canLock: false, lockNow: () => {} });
+const LockGateContext = createContext<LockGateValue>({
+  locked: false,
+  canLock: false,
+  lockNow: () => {},
+  turnOff: () => {},
+});
 
-/** `canLock` is true on an iPhone/iPad with Face ID enrolled; `lockNow` locks immediately. */
+/**
+ * `canLock` is true on an iPhone/iPad with Face ID enrolled; `lockNow` locks immediately;
+ * `turnOff` forgets this device's Face ID enrolment (re-offered on the next launch).
+ */
 export function useLockGate(): LockGateValue {
   return useContext(LockGateContext);
 }
@@ -95,11 +103,25 @@ export function LockGate({
     return () => subscription.remove();
   }, [ownerId]);
 
+  // Web: make the hidden app inert so focused inputs blur and keyboard focus can't reach it.
+  const appRef = useRef<ComponentRef<typeof View>>(null);
+  const isLocked = phase === 'locked';
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const node = appRef.current as unknown as { inert?: boolean } | null;
+    if (node) node.inert = isLocked;
+  }, [isLocked]);
+
   const lockNow = useCallback(() => {
     if (canLock) setPhase('locked');
   }, [canLock]);
 
-  const value: LockGateValue = { locked: phase === 'locked', canLock, lockNow };
+  const turnOff = useCallback(() => {
+    clearEnrollment();
+    setEnrolled(false);
+  }, []);
+
+  const value: LockGateValue = { locked: phase === 'locked', canLock, lockNow, turnOff };
 
   let content: ReactNode;
   if (phase === 'checking') {
@@ -115,20 +137,45 @@ export function LockGate({
         }}
       />
     );
-  } else if (phase === 'locked') {
-    content = (
-      <LockScreen
-        ownerId={ownerId}
-        email={email}
-        onUnlocked={() => {
-          setEnrolled(getEnrollment(ownerId) !== null);
-          setPhase('unlocked');
-        }}
-      />
-    );
   } else {
-    content = children;
+    // The app stays mounted while locked so drafts and navigation survive a lock
+    // (PRD: a capture is never silently lost). The lock covers it; the app underneath
+    // is hidden from view, touch, screen readers and (on web) focus.
+    const locked = phase === 'locked';
+    content = (
+      <View style={styles.fill}>
+        <View
+          ref={appRef}
+          style={[styles.fill, locked && styles.hidden]}
+          pointerEvents={locked ? 'none' : 'auto'}
+          aria-hidden={locked}
+          importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}>
+          {children}
+        </View>
+        {locked ? (
+          <View style={StyleSheet.absoluteFill}>
+            <LockScreen
+              ownerId={ownerId}
+              email={email}
+              onUnlocked={() => {
+                setEnrolled(getEnrollment(ownerId) !== null);
+                setPhase('unlocked');
+              }}
+            />
+          </View>
+        ) : null}
+      </View>
+    );
   }
 
   return <LockGateContext.Provider value={value}>{content}</LockGateContext.Provider>;
 }
+
+const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
+  hidden: {
+    opacity: 0,
+  },
+});

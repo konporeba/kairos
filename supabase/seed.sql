@@ -1,6 +1,16 @@
 -- Local-only seed: the single Kairos owner. Never run against the hosted project
 -- (there the owner is created once from the dashboard). Credentials match .env.example.
 
+-- Guard: refuse to run anywhere that already has users. After a local `db reset`,
+-- auth.users is always empty; the hosted project always holds the owner.
+do $$
+begin
+  if exists (select 1 from auth.users) then
+    raise exception 'supabase/seed.sql is local-only: auth.users already has rows, refusing to seed';
+  end if;
+end
+$$;
+
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password,
   email_confirmed_at, created_at, updated_at,

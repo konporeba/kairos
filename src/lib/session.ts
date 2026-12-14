@@ -16,12 +16,18 @@ export function useOwnerSession(): OwnerSessionState {
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      setState((current) =>
-        current.loading ? { session: data.session, loading: false, launchedSignedIn: data.session !== null } : current,
-      );
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return;
+        setState((current) =>
+          current.loading ? { session: data.session, loading: false, launchedSignedIn: data.session !== null } : current,
+        );
+      })
+      .catch(() => {
+        // Unreadable storage: show sign-in rather than an endless blank screen.
+        if (active) setState((current) => (current.loading ? { ...current, loading: false } : current));
+      });
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
       if (!active) return;
       setState((current) => ({
@@ -39,22 +45,33 @@ export function useOwnerSession(): OwnerSessionState {
   return state;
 }
 
-export type SignInResult = { ok: true } | { ok: false; message: string };
+export type SignInFailure = 'credentials' | 'offline' | 'rate_limited' | 'server';
 
-const WRONG_CREDENTIALS = 'Email or password is incorrect';
-const OFFLINE = "Can't reach Kairos. Check your connection and try again.";
+/** `message` is the default text; screens may choose their own wording by `reason`. */
+export type SignInResult = { ok: true } | { ok: false; reason: SignInFailure; message: string };
+
+const FAILURE_MESSAGES: Record<SignInFailure, string> = {
+  credentials: 'Email or password is incorrect',
+  offline: "Can't reach Kairos. Check your connection and try again.",
+  rate_limited: 'Too many attempts. Wait a minute and try again.',
+  server: 'Kairos is having trouble signing in. Try again in a moment.',
+};
+
+function failure(reason: SignInFailure): SignInResult {
+  return { ok: false, reason, message: FAILURE_MESSAGES[reason] };
+}
 
 async function passwordSignIn(email: string, password: string): Promise<SignInResult> {
   try {
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (!error) return { ok: true };
-    // Network/server trouble gets its own message; everything else stays generic.
-    if (error.name === 'AuthRetryableFetchError' || error.status === 0) {
-      return { ok: false, message: OFFLINE };
-    }
-    return { ok: false, message: WRONG_CREDENTIALS };
+    // Only a rejected email/password gets the generic credentials message.
+    if (error.status === 429) return failure('rate_limited');
+    if (error.status !== undefined && error.status >= 500) return failure('server');
+    if (error.name === 'AuthRetryableFetchError' || !error.status) return failure('offline');
+    return failure('credentials');
   } catch {
-    return { ok: false, message: OFFLINE };
+    return failure('offline');
   }
 }
 
@@ -67,9 +84,14 @@ export function signInOwner(email: string, password: string): Promise<SignInResu
  * current account mints a fresh session in place. Used by the lock screen fallback.
  */
 export async function reproveOwner(password: string): Promise<SignInResult> {
-  const { data } = await supabase.auth.getSession();
-  const email = data.session?.user.email;
-  if (!email) return { ok: false, message: WRONG_CREDENTIALS };
+  let email: string | undefined;
+  try {
+    const { data } = await supabase.auth.getSession();
+    email = data.session?.user.email;
+  } catch {
+    return failure('offline');
+  }
+  if (!email) return failure('credentials');
   return passwordSignIn(email, password);
 }
 
@@ -84,6 +106,13 @@ export function onSignOut(cleanup: () => void | Promise<void>): () => void {
 async function runSignOutCleanups() {
   await Promise.allSettled([...signOutCleanups].map((cleanup) => cleanup()));
 }
+
+// Also clean up when the session ends for another reason, e.g. "Sign out everywhere" on
+// another device revokes this one. Cleanups are device-local (no Supabase calls), so
+// running them inside the auth callback is safe.
+supabase.auth.onAuthStateChange((event) => {
+  if (event === 'SIGNED_OUT') void runSignOutCleanups();
+});
 
 /** Ends the session on this device only. */
 export async function signOutThisDevice(): Promise<void> {

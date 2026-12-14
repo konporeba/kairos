@@ -48,4 +48,4 @@ Open `https://<name>-kairos.<account>.workers.dev` in Safari, add it to the Home
 
 ## Face ID after a domain change
 
-Face ID credentials are bound to the exact domain. A credential set up on a preview or `*.workers.dev` URL does not work on a custom domain. On the new domain, the lock screen's Face ID attempt fails: tap **Use password**, enter the Kairos password, then **Set up Face ID**. The session is kept throughout.
+The session and the Face ID credential are both tied to the exact domain (browser storage is per domain, and the credential is registered for that hostname). A new domain, such as a custom domain replacing `*.workers.dev`, therefore starts signed out. Add the app to the Home Screen from the new domain, sign in once, and tap **Turn on Face ID**. The old domain's passkey stays in the Passwords app and can be deleted.

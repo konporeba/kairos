@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput } from 'react-native';
 
 import { ActionButton } from '@/components/action-button';
 import { GateScreen } from '@/components/gate-screen';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { ThemedTextInput } from '@/components/themed-text-input';
 import { useTheme } from '@/hooks/use-theme';
-import { enroll, verify } from '@/lib/device-unlock';
+import { clearEnrollment, enroll, verify } from '@/lib/device-unlock';
 import { reproveOwner } from '@/lib/session';
 
 type Mode = 'faceId' | 'password' | 'reenroll';
@@ -56,10 +55,13 @@ export function LockScreen({
     const result = await reproveOwner(password);
     setPending(false);
     if (!result.ok) {
-      setMessage(result.message === 'Email or password is incorrect' ? 'Password is incorrect' : result.message);
+      setMessage(result.reason === 'credentials' ? 'Password is incorrect' : result.message);
       return;
     }
     setPassword('');
+    // The stored credential may be dead (e.g. deleted from the device): forget it, so
+    // skipping or a failed setup leaves this device unenrolled instead of locked forever.
+    clearEnrollment();
     setMode('reenroll');
   }
 
@@ -91,13 +93,9 @@ export function LockScreen({
         <ThemedText type="smallBold" nativeID="lock-password-label">
           Password
         </ThemedText>
-        <TextInput
+        <ThemedTextInput
           accessibilityLabelledBy="lock-password-label"
           aria-label="Password"
-          style={[
-            styles.input,
-            { color: theme.text, backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected },
-          ]}
           value={password}
           onChangeText={setPassword}
           autoComplete="current-password"
@@ -149,13 +147,3 @@ export function LockScreen({
     </GateScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  input: {
-    fontSize: 16,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + Spacing.one,
-    borderRadius: Spacing.two,
-    borderWidth: 1,
-  },
-});
