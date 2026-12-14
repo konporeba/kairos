@@ -348,8 +348,8 @@ Additive migration only; push with `npx supabase db push` after merge (hosted). 
 
 #### Manual
 
-- [ ] 4.3 First Pi run succeeds; dated `.age` folder on the Pi and in Google Drive
-- [ ] 4.4 iPhone Account shows the backup ok; Today banner gone
+- [x] 4.3 First Pi run succeeds; dated `.age` folder on the Pi and in Google Drive
+- [x] 4.4 iPhone Account shows the backup ok; Today banner gone
 - [ ] 4.5 Next night's timed run appears without intervention
-- [ ] 4.6 Restore drill into the local stack succeeds and the owner can sign in
-- [ ] 4.7 Broken mirror shows the failure banner; fixing it clears the banner
+- [x] 4.6 Restore drill into the local stack succeeds and the owner can sign in
+- [x] 4.7 Broken mirror shows the failure banner; fixing it clears the banner
