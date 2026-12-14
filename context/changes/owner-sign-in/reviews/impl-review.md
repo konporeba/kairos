@@ -41,7 +41,7 @@ Approved deviations (not findings): `config.jsonc` instead of `config.toml`; por
   - Tradeoff: Every future screen with transient state has to remember the rule, and navigation history is still lost.
   - Confidence: HIGH — narrow and testable.
   - Blind spot: Screens other than capture.
-- **Decision**: FIXED (Fix A) — lock is an overlay; app stays mounted, hidden, untouchable and inert (web) underneath. Needs an iPhone re-check.
+- **Decision**: FIXED (Fix A) — lock is an overlay; app stays mounted, hidden, untouchable and inert (web) underneath. iPhone and Mac re-check passed (2026-12-14).
 
 ### F2 — No way out when the Face ID credential goes stale
 
