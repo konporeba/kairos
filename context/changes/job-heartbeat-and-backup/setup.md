@@ -6,8 +6,11 @@ Steps a human runs once. No secrets belong in this file or in git.
 
 The `job_runs` table must exist in the hosted project before the Pi's first run:
 
+Run from the repo root on a checkout that has `supabase/migrations/20261214180000_job_runs.sql` (this branch, or `main` after merging). Supabase CLI v3 targets the local database unless `--remote` is given:
+
 ```sh
-npx supabase db push
+npx supabase db push --remote --dry-run   # should list only 20261214180000_job_runs.sql
+npx supabase db push --remote             # asks for the database password (password manager)
 ```
 
 Check in the dashboard (Table Editor) that `job_runs` exists with RLS enabled and one select policy. Until the first backup succeeds, Kairos on the iPhone shows "Nightly backup has never run" — expected.
