@@ -1,0 +1,189 @@
+import { parseCapture } from '@/lib/capture-parser';
+
+// Device-local times. 2026-12-14 is a Monday; 2026-12-18 a Friday; 2026-12-19 a Saturday.
+const at = (y: number, m: number, d: number, h = 10, min = 0) => new Date(y, m - 1, d, h, min);
+const MONDAY = at(2026, 12, 14);
+const FRIDAY = at(2026, 12, 18);
+const SATURDAY = at(2026, 12, 19);
+
+describe('parseCapture — dates', () => {
+  it('reads a weekday on that weekday as today', () => {
+    const p = parseCapture('pay rent fri', FRIDAY);
+    expect(p).toMatchObject({ title: 'pay rent', dueDate: '2026-12-18', dueTime: null, priority: 0 });
+    expect(p.tokens).toEqual([{ kind: 'date', start: 9, end: 12, text: 'fri', label: 'Today' }]);
+  });
+
+  it('reads "next fri" on a Friday as a week later', () => {
+    expect(parseCapture('review next fri', FRIDAY)).toMatchObject({ title: 'review', dueDate: '2026-12-25' });
+  });
+
+  it('reads "fri" on a Saturday as six days later', () => {
+    expect(parseCapture('pay rent fri', SATURDAY).dueDate).toBe('2026-12-25');
+  });
+
+  it('accepts weekday spellings', () => {
+    expect(parseCapture('a tues', MONDAY).dueDate).toBe('2026-12-15');
+    expect(parseCapture('a Thurs', MONDAY).dueDate).toBe('2026-12-17');
+    expect(parseCapture('a wednesday', MONDAY).dueDate).toBe('2026-12-16');
+    expect(parseCapture('a mon', MONDAY).dueDate).toBe('2026-12-14');
+  });
+
+  it('reads today/tomorrow and their short forms', () => {
+    expect(parseCapture('a tod', MONDAY).dueDate).toBe('2026-12-14');
+    expect(parseCapture('a today', MONDAY).dueDate).toBe('2026-12-14');
+    expect(parseCapture('a Tomorrow', MONDAY).dueDate).toBe('2026-12-15');
+    expect(parseCapture('a tmr', MONDAY).dueDate).toBe('2026-12-15');
+    expect(parseCapture('a tmrw', MONDAY).dueDate).toBe('2026-12-15');
+  });
+
+  it('reads "next week" as Monday of next week', () => {
+    expect(parseCapture('plan next week', MONDAY)).toMatchObject({ title: 'plan', dueDate: '2026-12-21' });
+    expect(parseCapture('plan next week', at(2026, 12, 20)).dueDate).toBe('2026-12-21'); // Sunday
+  });
+
+  it('reads "in N days/weeks"', () => {
+    expect(parseCapture('call in 3 days', MONDAY)).toMatchObject({ title: 'call', dueDate: '2026-12-17' });
+    expect(parseCapture('call in 1 day', MONDAY).dueDate).toBe('2026-12-15');
+    expect(parseCapture('call in 2 weeks', MONDAY).dueDate).toBe('2026-12-28');
+  });
+
+  it('reads day-month and month-day with an optional year', () => {
+    expect(parseCapture('party 20 dec', MONDAY)).toMatchObject({ title: 'party', dueDate: '2026-12-20' });
+    expect(parseCapture('party dec 20', MONDAY).dueDate).toBe('2026-12-20');
+    expect(parseCapture('party 20 December', MONDAY).dueDate).toBe('2026-12-20');
+    expect(parseCapture('party 3 mar 2028', MONDAY).dueDate).toBe('2028-03-03');
+  });
+
+  it('rolls a past date without a year to next year', () => {
+    const p = parseCapture('renew 15 jan', MONDAY);
+    expect(p.dueDate).toBe('2027-01-15');
+    expect(p.tokens[0].label).toBe('Fri 15 Jan 2027');
+  });
+
+  it('reads numeric dates day first', () => {
+    expect(parseCapture('invoice 15/12', MONDAY)).toMatchObject({ title: 'invoice', dueDate: '2026-12-15' });
+    expect(parseCapture('invoice 20.12', MONDAY).dueDate).toBe('2026-12-20');
+    expect(parseCapture('invoice 1/2/2027', MONDAY).dueDate).toBe('2027-02-01');
+    expect(parseCapture('invoice 3/12', MONDAY).dueDate).toBe('2027-12-03');
+  });
+
+  it('ignores impossible dates', () => {
+    expect(parseCapture('x 31/2', MONDAY)).toMatchObject({ title: 'x 31/2', dueDate: null });
+    expect(parseCapture('x 32 dec', MONDAY).dueDate).toBeNull();
+  });
+
+  it('keeps a month name that is not next to a day number', () => {
+    expect(parseCapture('may report', MONDAY)).toMatchObject({ title: 'may report', dueDate: null, tokens: [] });
+  });
+
+  it('only matches whole words', () => {
+    expect(parseCapture('fridge todo sunday', MONDAY).tokens.map((t) => t.text)).toEqual(['sunday']);
+    expect(parseCapture('monthly report', MONDAY).dueDate).toBeNull();
+  });
+
+  it('parses "sun" in "buy sun cream", and dismissing date keeps it in the title', () => {
+    expect(parseCapture('buy sun cream', MONDAY)).toMatchObject({ title: 'buy cream', dueDate: '2026-12-20' });
+    expect(parseCapture('buy sun cream', MONDAY, ['date'])).toMatchObject({
+      title: 'buy sun cream',
+      dueDate: null,
+      tokens: [],
+    });
+  });
+
+  it('lets the first of two dates win; the second stays in the title', () => {
+    expect(parseCapture('call tomorrow or fri', MONDAY)).toMatchObject({
+      title: 'call or fri',
+      dueDate: '2026-12-15',
+    });
+  });
+
+  it('keeps the raw text as the title when only understood words were typed', () => {
+    expect(parseCapture('tomorrow', MONDAY)).toMatchObject({
+      title: 'tomorrow',
+      rawInput: 'tomorrow',
+      dueDate: '2026-12-15',
+    });
+  });
+
+  it('rolls month and year over on Dec 31', () => {
+    const nye = at(2026, 12, 31);
+    expect(parseCapture('a tomorrow', nye).dueDate).toBe('2027-01-01');
+    expect(parseCapture('a 1 jan', nye).dueDate).toBe('2027-01-01');
+    expect(parseCapture('a 31 dec', nye).dueDate).toBe('2026-12-31');
+    expect(parseCapture('a in 1 week', nye).dueDate).toBe('2027-01-07');
+    expect(parseCapture('a fri', nye).dueDate).toBe('2027-01-01'); // Dec 31 2026 is a Thursday
+  });
+});
+
+describe('parseCapture — times', () => {
+  it('reads am/pm and 24-hour times', () => {
+    expect(parseCapture('a 3pm tomorrow', MONDAY)).toMatchObject({ title: 'a', dueDate: '2026-12-15', dueTime: '15:00' });
+    expect(parseCapture('a tomorrow 3:30pm', MONDAY).dueTime).toBe('15:30');
+    expect(parseCapture('a tomorrow 12am', MONDAY).dueTime).toBe('00:00');
+    expect(parseCapture('a tomorrow 12pm', MONDAY).dueTime).toBe('12:00');
+    expect(parseCapture('a tomorrow 15:00', MONDAY).dueTime).toBe('15:00');
+    expect(parseCapture('a tomorrow at 9', MONDAY)).toMatchObject({ title: 'a', dueTime: '09:00' });
+    expect(parseCapture('a tomorrow at 21', MONDAY).dueTime).toBe('21:00');
+  });
+
+  it('reads a time without a date as today when still ahead, else tomorrow', () => {
+    expect(parseCapture('call at 9', at(2026, 12, 14, 22))).toMatchObject({
+      title: 'call',
+      dueDate: '2026-12-15',
+      dueTime: '09:00',
+    });
+    expect(parseCapture('call at 23', at(2026, 12, 14, 22)).dueDate).toBe('2026-12-14');
+  });
+
+  it('ignores impossible times', () => {
+    expect(parseCapture('a at 25', MONDAY).dueTime).toBeNull();
+    expect(parseCapture('a 13pm', MONDAY).dueTime).toBeNull();
+    expect(parseCapture('a 10:75', MONDAY).dueTime).toBeNull();
+  });
+
+  it('labels the time chip', () => {
+    const p = parseCapture('dentist tomorrow 3pm !!!', MONDAY);
+    expect(p.tokens.map((t) => [t.kind, t.label])).toEqual([
+      ['date', 'Tomorrow'],
+      ['time', '15:00'],
+      ['priority', 'High'],
+    ]);
+  });
+});
+
+describe('parseCapture — priority', () => {
+  it('reads ! marks', () => {
+    expect(parseCapture('a !', MONDAY)).toMatchObject({ title: 'a', priority: 1 });
+    expect(parseCapture('a !!', MONDAY).priority).toBe(2);
+    expect(parseCapture('a !!!', MONDAY).priority).toBe(3);
+    expect(parseCapture('a !!!!', MONDAY).priority).toBe(0);
+  });
+
+  it('reads numbered and named priorities', () => {
+    expect(parseCapture('a !1', MONDAY).priority).toBe(1);
+    expect(parseCapture('a !2', MONDAY).priority).toBe(2);
+    expect(parseCapture('a !3', MONDAY).priority).toBe(3);
+    expect(parseCapture('a !low', MONDAY).priority).toBe(1);
+    expect(parseCapture('a !med', MONDAY).priority).toBe(2);
+    expect(parseCapture('a !Medium', MONDAY).priority).toBe(2);
+    expect(parseCapture('a !high', MONDAY)).toMatchObject({ title: 'a', priority: 3 });
+  });
+
+  it('does not read an exclamation at the end of a word', () => {
+    expect(parseCapture('wow!', MONDAY)).toMatchObject({ title: 'wow!', priority: 0 });
+  });
+
+  it('parses a full line and removes every understood word', () => {
+    expect(parseCapture('dentist tomorrow 3pm !!!', MONDAY)).toMatchObject({
+      title: 'dentist',
+      rawInput: 'dentist tomorrow 3pm !!!',
+      dueDate: '2026-12-15',
+      dueTime: '15:00',
+      priority: 3,
+    });
+  });
+
+  it('keeps list words like #work in the title', () => {
+    expect(parseCapture('report #work fri', MONDAY).title).toBe('report #work');
+  });
+});

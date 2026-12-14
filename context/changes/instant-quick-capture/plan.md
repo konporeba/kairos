@@ -358,22 +358,22 @@ New table only; no existing data. S-03's import should write through `apply_task
 
 #### Automated
 
-- [x] 1.1 Migration applies cleanly: `npm run db:reset`
-- [x] 1.2 DB tests pass, including the RLS guard: `npm run test:db`
-- [x] 1.3 Type checking passes: `npm run typecheck`
-- [x] 1.4 Linting passes: `npx expo lint`
+- [x] 1.1 Migration applies cleanly: `npm run db:reset` — 02e602a
+- [x] 1.2 DB tests pass, including the RLS guard: `npm run test:db` — 02e602a
+- [x] 1.3 Type checking passes: `npm run typecheck` — 02e602a
+- [x] 1.4 Linting passes: `npx expo lint` — 02e602a
 
 #### Manual
 
-- [x] 1.5 In local Studio, `tasks` shows RLS enabled with select/insert/update policies and no delete policy
+- [x] 1.5 In local Studio, `tasks` shows RLS enabled with select/insert/update policies and no delete policy — 02e602a
 
 ### Phase 2: Capture Parser
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass: `npm test`
-- [ ] 2.2 Type checking passes: `npm run typecheck`
-- [ ] 2.3 Linting passes: `npx expo lint`
+- [x] 2.1 Unit tests pass: `npm test`
+- [x] 2.2 Type checking passes: `npm run typecheck`
+- [x] 2.3 Linting passes: `npx expo lint`
 
 ### Phase 3: Local Store and Sync
 
