@@ -392,30 +392,30 @@ New table only; no existing data. S-03's import should write through `apply_task
 
 #### Automated
 
-- [x] 4.1 Unit tests pass: `npm test`
-- [x] 4.2 Type checking passes: `npm run typecheck`
-- [x] 4.3 Linting passes: `npx expo lint`
-- [x] 4.4 Web build succeeds: `npm run build:web`
+- [x] 4.1 Unit tests pass: `npm test` — b1786b0
+- [x] 4.2 Type checking passes: `npm run typecheck` — b1786b0
+- [x] 4.3 Linting passes: `npx expo lint` — b1786b0
+- [x] 4.4 Web build succeeds: `npm run build:web` — b1786b0
 
 #### Manual
 
-- [x] 4.5 "dentist tomorrow 3pm !!!" shows chips and saves parsed; lands in List, not Today
-- [x] 4.6 "buy milk" appears in Today immediately and survives reload
-- [x] 4.7 Offline captures show mark and banner; both clear on reconnect without reload
-- [x] 4.8 Layout works at iPhone width with the keyboard open
+- [x] 4.5 "dentist tomorrow 3pm !!!" shows chips and saves parsed; lands in List, not Today — b1786b0
+- [x] 4.6 "buy milk" appears in Today immediately and survives reload — b1786b0
+- [x] 4.7 Offline captures show mark and banner; both clear on reconnect without reload — b1786b0
+- [x] 4.8 Layout works at iPhone width with the keyboard open — b1786b0
 
 ### Phase 5: Task Actions and iPhone Check
 
 #### Automated
 
-- [ ] 5.1 Unit tests pass: `npm test`
-- [ ] 5.2 Type checking passes: `npm run typecheck`
-- [ ] 5.3 Linting passes: `npx expo lint`
-- [ ] 5.4 Web build succeeds: `npm run build:web`
+- [x] 5.1 Unit tests pass: `npm test`
+- [x] 5.2 Type checking passes: `npm run typecheck`
+- [x] 5.3 Linting passes: `npx expo lint`
+- [x] 5.4 Web build succeeds: `npm run build:web`
 
 #### Manual
 
-- [ ] 5.5 Complete, un-complete, edit and delete with Undo work and survive reload
-- [ ] 5.6 Sign-out with pending changes warns; they sync after signing back in
-- [ ] 5.7 iPhone airplane-mode capture (typed + dictated) survives force-quit and syncs on reconnect
-- [ ] 5.8 Edits to different fields on two devices both survive
+- [x] 5.5 Complete, un-complete, edit and delete with Undo work and survive reload
+- [x] 5.6 Sign-out with pending changes warns; they sync after signing back in
+- [x] 5.7 iPhone airplane-mode capture (typed + dictated) survives force-quit and syncs on reconnect
+- [x] 5.8 Edits to different fields on two devices both survive

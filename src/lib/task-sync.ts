@@ -13,7 +13,7 @@ export type SyncApi = {
   /** True when a usable (unexpired) session for this owner exists; false waits like offline. */
   hasSession(ownerId: string): Promise<boolean>;
   applyChanges(changes: TaskChange[]): Promise<ApiResult<unknown>>;
-  /** Open tasks plus those completed in the last 7 days, not deleted. */
+  /** Open tasks plus those completed in the last 7 days; deleted ones only from the last 7 days. */
   fetchTasks(now: Date): Promise<ApiResult<Task[]>>;
 };
 

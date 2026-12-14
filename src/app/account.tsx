@@ -9,7 +9,8 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { signOutEverywhere, signOutThisDevice, useOwnerSession } from '@/lib/session';
+import { hasPending } from '@/hooks/use-tasks';
+import { signOutEverywhere, signOutThisDevice, useOwnerId, useOwnerSession } from '@/lib/session';
 
 const EVERYWHERE_PROMPT =
   'This signs Kairos out on every device, including this one. You will need your password on each device again.';
@@ -26,6 +27,31 @@ function confirmEverywhere(): Promise<boolean> {
   );
 }
 
+function unsyncedPrompt(count: number): string {
+  return `${count} ${count === 1 ? "change hasn't" : "changes haven't"} synced yet. They stay on this device and sync when you sign in again.`;
+}
+
+/** Asks before signing out while changes wait to sync; true when there are none. */
+async function confirmUnsynced(ownerId: string): Promise<boolean> {
+  let count = 0;
+  try {
+    count = await hasPending(ownerId);
+  } catch {
+    count = 0;
+  }
+  if (count === 0) return true;
+  const prompt = unsyncedPrompt(count);
+  if (Platform.OS === 'web') {
+    return globalThis.confirm?.(`Sign out with unsynced changes?\n\n${prompt}`) ?? false;
+  }
+  return new Promise((resolve) =>
+    Alert.alert('Sign out with unsynced changes?', prompt, [
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+      { text: 'Sign out', style: 'destructive', onPress: () => resolve(true) },
+    ]),
+  );
+}
+
 function notify(message: string) {
   if (Platform.OS === 'web') globalThis.alert?.(message);
   else Alert.alert(message);
@@ -34,10 +60,12 @@ function notify(message: string) {
 export default function AccountScreen() {
   const theme = useTheme();
   const { session } = useOwnerSession();
+  const ownerId = useOwnerId();
   const { canLock, lockNow, turnOff } = useLockGate();
   const [pending, setPending] = useState(false);
 
   async function handleSignOut() {
+    if (!(await confirmUnsynced(ownerId))) return;
     setPending(true);
     try {
       await signOutThisDevice();
@@ -49,6 +77,7 @@ export default function AccountScreen() {
   }
 
   async function handleSignOutEverywhere() {
+    if (!(await confirmUnsynced(ownerId))) return;
     if (!(await confirmEverywhere())) return;
     setPending(true);
     try {

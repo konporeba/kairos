@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CaptureBar } from '@/components/capture-bar';
 import { SyncBanner } from '@/components/sync-banner';
 import { ThemedView } from '@/components/themed-view';
+import { UndoToast } from '@/components/undo-toast';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 
 /**
@@ -27,6 +28,7 @@ export function TaskScreen({ header, children }: { header: ReactNode; children: 
             keyboardDismissMode="on-drag">
             {children}
           </ScrollView>
+          <UndoToast />
           <CaptureBar />
         </KeyboardAvoidingView>
       </SafeAreaView>

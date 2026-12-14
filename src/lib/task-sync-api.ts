@@ -46,7 +46,9 @@ export const supabaseSyncApi: SyncApi = {
       supabase
         .from('tasks')
         .select(COLUMNS)
-        .is('deleted_at', null)
+        // Deleted in the last 7 days stay in the snapshot (screens hide them) so an Undo
+        // overlays them even after the delete has synced.
+        .or(`deleted_at.is.null,deleted_at.gte.${since}`)
         .or(`completed_at.is.null,completed_at.gte.${since}`)
         .abortSignal(signal),
     );
