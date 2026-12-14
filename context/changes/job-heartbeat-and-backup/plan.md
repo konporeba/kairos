@@ -343,8 +343,8 @@ Additive migration only; push with `npx supabase db push` after merge (hosted). 
 
 #### Automated
 
-- [x] 4.1 `shellcheck` and `systemd-analyze verify` pass
-- [x] 4.2 All repo checks pass
+- [x] 4.1 `shellcheck` and `systemd-analyze verify` pass — 3ccc6cd
+- [x] 4.2 All repo checks pass — 3ccc6cd
 
 #### Manual
 
