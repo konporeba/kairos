@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { LockGate } from '@/components/lock-gate';
 import { OwnerSignIn } from '@/components/owner-sign-in';
 import { ThemedView } from '@/components/themed-view';
+import { UpdateBanner } from '@/components/update-banner';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useOwnerSession } from '@/lib/session';
@@ -52,6 +53,8 @@ export default function RootLayout() {
       ) : (
         <OwnerSignIn />
       )}
+      {/* Update prompt stays reachable on every screen, including sign-in and lock. */}
+      <UpdateBanner />
     </ThemeProvider>
   );
 }

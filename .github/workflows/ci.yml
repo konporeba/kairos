@@ -10,12 +10,14 @@ on:
   push:
     branches: [main]
 
+# Least privilege: only the preview job may write (its PR comment).
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Per event and branch: a closed PR's event reports github.ref as the base branch
+  # (refs/heads/main), so keying on github.ref alone let PR cleanup cancel main deploys.
+  group: ci-${{ github.event_name }}-${{ github.head_ref || github.ref }}
   # Never cancel a main deploy halfway; superseded PR runs can go.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -29,8 +31,8 @@ jobs:
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -38,11 +40,11 @@ jobs:
       - run: npx expo lint
       - run: npm run typecheck
       - run: npm test --if-present
-      # build-web.sh stamps GITHUB_SHA into the bundle and dist/version.json.
+      # build-web.sh stamps BUILD_SHA (PR head, or the pushed commit) into the bundle and dist/version.json.
       - run: npm run build:web
         env:
           BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: dist
           path: dist
@@ -53,13 +55,13 @@ jobs:
     needs: checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         with:
           name: dist
           path: dist
@@ -87,14 +89,17 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
     needs: checks
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         with:
           name: dist
           path: dist
@@ -120,8 +125,10 @@ jobs:
           marker='<!-- kairos-preview -->'
           body=$(printf '%s\n**Preview:** %s\n\nBuild `%s`. Open it on the iPhone to check this PR; it is deleted when the PR closes.' \
             "$marker" "$URL" "${HEAD_SHA:0:7}")
+          # Merge every page first (--jq would run per page), and only reuse the bot's own comment.
           id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
-            --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty")
+            | jq -rs --arg m "$marker" \
+              '[add[] | select(.user.login == "github-actions[bot]" and (.body | startswith($m)))][0].id // empty')
           if [ -n "$id" ]; then
             gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
           else
@@ -138,8 +145,8 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm

@@ -23,6 +23,7 @@ Roadmap foundation F-01. Replace the Expo template with a Kairos app shell that 
 
 - In `"single"` output Expo emits one `dist/index.html` and uses `public/index.html` as the HTML template; `+html.tsx` is documented for static/server rendering (Expo: publishing websites, static rendering). Kairos uses `public/index.html` for the Home Screen metas.
 - Workers static assets add `Cache-Control: public, max-age=0, must-revalidate` by default; a `_headers` file in the assets directory overrides it per path (Cloudflare: Workers headers). The single-page fallback serves `index.html` only for navigation requests, so a missing JS chunk returns 404 rather than HTML.
+  - **Correction (2026-12-13):** true only when the Worker has a script; static-only Workers return `index.html` for every miss. Fixed with a small 404 script — see `setup.md` → "Deviations from the plan".
 - For per-PR URLs Cloudflare recommends `wrangler preview --name pr-<n> --json` (and `wrangler preview delete`) over aliased version URLs, which run against production (Cloudflare: Workers Previews automation examples).
 - Cal Tracker's `Permissions-Policy` blocks the microphone; Kairos needs dictation and photo capture (FR-001, FR-005, FR-035), so camera and microphone must stay allowed for `self`.
 
@@ -321,13 +322,13 @@ None for data. Switching later from `workers.dev` to a custom domain requires re
 
 #### Automated
 
-- [ ] 4.1 Service worker precache includes every fingerprinted bundle
-- [ ] 4.2 Typecheck and lint pass
-- [ ] 4.3 CI green on the PR and on main
+- [x] 4.1 Service worker precache includes every fingerprinted bundle — 3bffcad
+- [x] 4.2 Typecheck and lint pass — 3bffcad
+- [x] 4.3 CI green on the PR and on main — 3bffcad
 
 #### Manual
 
-- [ ] 4.4 Airplane-mode relaunch opens the shell
-- [ ] 4.5 Deploy while open shows the banner; Reload shows the new build
-- [ ] 4.6 Ignored banner: next fresh launch runs the new build
-- [ ] 4.7 Offline first visit shows the Retry message
+- [x] 4.4 Airplane-mode relaunch opens the shell — 3bffcad
+- [x] 4.5 Deploy while open shows the banner; Reload shows the new build — 3bffcad
+- [x] 4.6 Ignored banner: next fresh launch runs the new build — ef224c8
+- [x] 4.7 Offline first visit shows the Retry message — ef224c8
