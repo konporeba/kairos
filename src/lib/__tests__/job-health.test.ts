@@ -1,4 +1,4 @@
-import { JOBS, jobHealth, type JobDefinition, type JobRun } from '@/lib/job-health';
+import { JOBS, jobHealth, jobWarning, type JobDefinition, type JobRun } from '@/lib/job-health';
 
 const HOUR_MS = 60 * 60 * 1000;
 const job: JobDefinition = { name: 'nightly-backup', label: 'Nightly backup', intervalMs: 24 * HOUR_MS, graceMs: 2 * HOUR_MS };
@@ -73,5 +73,31 @@ describe('jobHealth', () => {
       state: 'overdue',
       lastOkAt: null,
     });
+  });
+});
+
+describe('jobWarning', () => {
+  it('says nothing when the job is ok', () => {
+    expect(jobWarning(job, { state: 'ok', lastOkAt: ago(HOUR_MS) }, 'en-GB')).toBeNull();
+  });
+
+  it('names the failing step', () => {
+    expect(jobWarning(job, { state: 'failed', lastOkAt: null, detail: 'restore check' }, 'en-GB')).toBe(
+      'Nightly backup failed: restore check',
+    );
+  });
+
+  it('handles a failure without a reason', () => {
+    expect(jobWarning(job, { state: 'failed', lastOkAt: null }, 'en-GB')).toBe('Nightly backup failed');
+  });
+
+  it('gives the day of the last success when overdue', () => {
+    expect(jobWarning(job, { state: 'overdue', lastOkAt: new Date('2026-12-12T02:10:00Z') }, 'en-GB')).toBe(
+      "Nightly backup hasn't run since 12 Dec",
+    );
+  });
+
+  it('says when the job has never run', () => {
+    expect(jobWarning(job, { state: 'overdue', lastOkAt: null }, 'en-GB')).toBe('Nightly backup has never run');
   });
 });

@@ -61,3 +61,17 @@ export function jobHealth(job: JobDefinition, runs: readonly JobRun[], now: Date
   }
   return { state: 'ok', lastOkAt };
 }
+
+const dayLabel = (date: Date, locale?: string) =>
+  new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(date);
+
+/** One-line warning for Today, or null when the job is ok. */
+export function jobWarning(job: JobDefinition, health: JobHealth, locale?: string): string | null {
+  if (health.state === 'ok') return null;
+  if (health.state === 'failed') {
+    return health.detail ? `${job.label} failed: ${health.detail}` : `${job.label} failed`;
+  }
+  return health.lastOkAt
+    ? `${job.label} hasn't run since ${dayLabel(health.lastOkAt, locale)}`
+    : `${job.label} has never run`;
+}
