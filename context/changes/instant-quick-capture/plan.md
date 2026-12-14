@@ -408,14 +408,14 @@ New table only; no existing data. S-03's import should write through `apply_task
 
 #### Automated
 
-- [x] 5.1 Unit tests pass: `npm test`
-- [x] 5.2 Type checking passes: `npm run typecheck`
-- [x] 5.3 Linting passes: `npx expo lint`
-- [x] 5.4 Web build succeeds: `npm run build:web`
+- [x] 5.1 Unit tests pass: `npm test` — c98a0c6
+- [x] 5.2 Type checking passes: `npm run typecheck` — c98a0c6
+- [x] 5.3 Linting passes: `npx expo lint` — c98a0c6
+- [x] 5.4 Web build succeeds: `npm run build:web` — c98a0c6
 
 #### Manual
 
-- [x] 5.5 Complete, un-complete, edit and delete with Undo work and survive reload
-- [x] 5.6 Sign-out with pending changes warns; they sync after signing back in
-- [x] 5.7 iPhone airplane-mode capture (typed + dictated) survives force-quit and syncs on reconnect
-- [x] 5.8 Edits to different fields on two devices both survive
+- [x] 5.5 Complete, un-complete, edit and delete with Undo work and survive reload — c98a0c6
+- [x] 5.6 Sign-out with pending changes warns; they sync after signing back in — c98a0c6
+- [x] 5.7 iPhone airplane-mode capture (typed + dictated) survives force-quit and syncs on reconnect — c98a0c6
+- [x] 5.8 Edits to different fields on two devices both survive — c98a0c6
