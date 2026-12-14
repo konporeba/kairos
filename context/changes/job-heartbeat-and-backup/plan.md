@@ -312,32 +312,32 @@ Additive migration only; push with `npx supabase db push` after merge (hosted). 
 
 #### Automated
 
-- [x] 2.1 Unit tests pass: `npm test`
-- [x] 2.2 Type checking passes: `npm run typecheck`
-- [x] 2.3 Linting passes: `npx expo lint`
-- [x] 2.4 Web build succeeds: `npm run build:web`
+- [x] 2.1 Unit tests pass: `npm test` — 9003ba8
+- [x] 2.2 Type checking passes: `npm run typecheck` — 9003ba8
+- [x] 2.3 Linting passes: `npx expo lint` — 9003ba8
+- [x] 2.4 Web build succeeds: `npm run build:web` — 9003ba8
 
 #### Manual
 
-- [x] 2.5 With no runs, Today shows the overdue banner and Account shows "never"
-- [x] 2.6 ok run clears the banner; newer failed run shows the failure reason
-- [x] 2.7 Offline: no banner, Account shows the couldn't-check message
-- [x] 2.8 Layout checked on a phone-width viewport
+- [x] 2.5 With no runs, Today shows the overdue banner and Account shows "never" — 9003ba8
+- [x] 2.6 ok run clears the banner; newer failed run shows the failure reason — 9003ba8
+- [x] 2.7 Offline: no banner, Account shows the couldn't-check message — 9003ba8
+- [x] 2.8 Layout checked on a phone-width viewport — 9003ba8
 
 ### Phase 3: Backup job
 
 #### Automated
 
-- [ ] 3.1 Shell lint passes: `shellcheck ops/backup/kairos-backup.sh`
-- [ ] 3.2 Successful local run writes three `.age` files and one `ok` row
-- [ ] 3.3 Forced failure exits non-zero and records a `failed` row naming the step
-- [ ] 3.4 Retention leaves exactly 14 daily + 6 monthly folders
-- [ ] 3.5 Existing checks still pass
+- [x] 3.1 Shell lint passes: `shellcheck ops/backup/kairos-backup.sh`
+- [x] 3.2 Successful local run writes three `.age` files and one `ok` row
+- [x] 3.3 Forced failure exits non-zero and records a `failed` row naming the step
+- [x] 3.4 Retention leaves exactly 14 daily + 6 monthly folders
+- [x] 3.5 Existing checks still pass
 
 #### Manual
 
-- [ ] 3.6 An `.age` file decrypts to readable SQL
-- [ ] 3.7 After a local `ok` run, Today shows no banner and Account shows the run
+- [x] 3.6 An `.age` file decrypts to readable SQL
+- [x] 3.7 After a local `ok` run, Today shows no banner and Account shows the run
 
 ### Phase 4: Pi install and live check
 

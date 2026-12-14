@@ -90,7 +90,8 @@ select is(
 );
 
 select is(
-  (select count(*)::int from public.job_runs),
+  (select count(*)::int from public.job_runs
+   where owner_id in ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222')),
   2,
   'no run was deleted through the API'
 );
