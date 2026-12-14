@@ -41,7 +41,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | ---- | ---------------------------- | --------------------------------------------------------------------- | -------------- | -------------------------------- | -------- |
 | F-01 | web-app-delivery-pipeline    | (foundation) every merge reaches the owner's iPhone Home Screen app, checked by lint + typecheck | — | NFR (offline, iPhone), infrastructure.md | done |
 | F-02 | owner-sign-in                | (foundation) only the owner can sign in and reach their data          | —              | Access Control, NFR (biometric unlock) | done |
-| F-03 | job-heartbeat-and-backup     | (foundation) scheduled jobs report a heartbeat; nightly backup is the first one | F-02 | Guardrails (no task lost), NFR (export) | proposed |
+| F-03 | job-heartbeat-and-backup     | (foundation) scheduled jobs report a heartbeat; nightly backup is the first one | F-02 | Guardrails (no task lost), NFR (export) | in-progress |
 | S-01 | instant-quick-capture        | capture a task in one line, offline too, and see it in Today and List  | F-01, F-02     | FR-001, FR-020                   | proposed |
 | S-02 | organise-tasks               | organise tasks in folders, lists, tags, subtasks, checklists and dates | S-01           | FR-011                           | proposed |
 | S-03 | import-active-tasks          | import lists, tags and active tasks from the current task app          | S-02, F-03     | FR-019                           | proposed |
@@ -135,7 +135,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** The pre-mortem in infrastructure.md traces silent failures to unmonitored jobs and untested backups; one heartbeat contract and one backup job — not a monitoring platform.
-- **Status:** proposed
+- **Status:** in-progress
 
 ## Slices
 

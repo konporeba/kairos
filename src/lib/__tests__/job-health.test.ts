@@ -1,0 +1,77 @@
+import { JOBS, jobHealth, type JobDefinition, type JobRun } from '@/lib/job-health';
+
+const HOUR_MS = 60 * 60 * 1000;
+const job: JobDefinition = { name: 'nightly-backup', label: 'Nightly backup', intervalMs: 24 * HOUR_MS, graceMs: 2 * HOUR_MS };
+const now = new Date('2026-12-14T08:00:00Z');
+const ago = (ms: number) => new Date(now.getTime() - ms);
+const run = (status: JobRun['status'], finishedAt: Date, detail: string | null = null, jobName = job.name): JobRun => ({
+  jobName,
+  status,
+  detail,
+  finishedAt,
+});
+
+describe('JOBS', () => {
+  it('registers the nightly backup: every 24 h with 2 h grace', () => {
+    expect(JOBS).toContainEqual(job);
+  });
+
+  it('has unique job names', () => {
+    expect(new Set(JOBS.map((j) => j.name)).size).toBe(JOBS.length);
+  });
+});
+
+describe('jobHealth', () => {
+  it('is overdue when the job never ran', () => {
+    expect(jobHealth(job, [], now)).toEqual({ state: 'overdue', lastOkAt: null });
+  });
+
+  it('is ok when the last success is within interval + grace', () => {
+    const at = ago(5 * HOUR_MS);
+    expect(jobHealth(job, [run('ok', at)], now)).toEqual({ state: 'ok', lastOkAt: at });
+  });
+
+  it('is still ok at exactly interval + grace', () => {
+    expect(jobHealth(job, [run('ok', ago(26 * HOUR_MS))], now).state).toBe('ok');
+  });
+
+  it('is overdue 1 ms after interval + grace', () => {
+    expect(jobHealth(job, [run('ok', ago(26 * HOUR_MS + 1))], now).state).toBe('overdue');
+  });
+
+  it('is failed when the newest run failed after an earlier success, with its reason', () => {
+    const okAt = ago(20 * HOUR_MS);
+    expect(jobHealth(job, [run('ok', okAt), run('failed', ago(HOUR_MS), 'restore check')], now)).toEqual({
+      state: 'failed',
+      lastOkAt: okAt,
+      detail: 'restore check',
+    });
+  });
+
+  it('is ok when a newer success follows a failure', () => {
+    expect(jobHealth(job, [run('failed', ago(3 * HOUR_MS), 'dump'), run('ok', ago(HOUR_MS))], now).state).toBe('ok');
+  });
+
+  it('reports failed rather than overdue when both apply', () => {
+    const health = jobHealth(job, [run('ok', ago(50 * HOUR_MS)), run('failed', ago(30 * HOUR_MS), 'offsite copy')], now);
+    expect(health.state).toBe('failed');
+    expect(health.detail).toBe('offsite copy');
+  });
+
+  it('reports failed when the job only ever failed', () => {
+    expect(jobHealth(job, [run('failed', ago(HOUR_MS))], now)).toEqual({ state: 'failed', lastOkAt: null, detail: undefined });
+  });
+
+  it('decides by finishedAt, not input order', () => {
+    const runs = [run('ok', ago(HOUR_MS)), run('failed', ago(10 * HOUR_MS), 'dump')];
+    expect(jobHealth(job, runs, now).state).toBe('ok');
+    expect(jobHealth(job, [...runs].reverse(), now).state).toBe('ok');
+  });
+
+  it('ignores runs of other jobs', () => {
+    expect(jobHealth(job, [run('failed', ago(HOUR_MS), 'boom', 'morning-plan')], now)).toEqual({
+      state: 'overdue',
+      lastOkAt: null,
+    });
+  });
+});
