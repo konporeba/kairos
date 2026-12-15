@@ -1,7 +1,9 @@
-// Client task model and pure selectors. The screens render the server snapshot with the
-// device's pending changes (the outbox) applied on top, so offline and online look the same.
-// No storage or network here: everything is unit-testable. Dates are device-local.
+// Client task model, the task entity for the sync engine, and pure selectors. The screens
+// render the server rows with the device's pending changes (the outbox) applied on top, so
+// offline and online look the same. No storage or network here: everything is unit-testable.
+// Dates are device-local.
 import type { Priority } from '@/lib/capture-parser';
+import { type Change, type EntityDef, overlay, type Pending, type ServerRow, type Source } from '@/lib/sync-model';
 
 export type Task = {
   id: string;
@@ -18,11 +20,13 @@ export type Task = {
   capturedAt: string;
   /** Per field (server field names), the time of the edit that set it (ISO). */
   fieldEditedAt: Record<string, string>;
+  /** Per field (server field names), who set it. */
+  fieldSource: Record<string, Source>;
 };
 
-export type PendingTask = Task & { pending: boolean };
+export type PendingTask = Pending<Task>;
 
-/** Field names as the server's apply_task_changes accepts them. */
+/** Task field names as the server's apply_changes accepts them. */
 export type TaskFields = Partial<{
   title: string;
   raw_input: string;
@@ -33,14 +37,6 @@ export type TaskFields = Partial<{
   deleted_at: string | null;
   captured_at: string;
 }>;
-
-/** One queued change; mirrors the RPC change shape. `id` identifies the change itself. */
-export type TaskChange = {
-  id: string;
-  task_id: string;
-  edited_at: string;
-  fields: TaskFields;
-};
 
 export type TaskRow = {
   id: string;
@@ -53,6 +49,7 @@ export type TaskRow = {
   deleted_at: string | null;
   captured_at: string;
   field_edited_at: Record<string, string> | null;
+  field_source?: Record<string, Source> | null;
 };
 
 export function taskFromRow(row: TaskRow): Task {
@@ -67,6 +64,7 @@ export function taskFromRow(row: TaskRow): Task {
     deletedAt: row.deleted_at,
     capturedAt: row.captured_at,
     fieldEditedAt: row.field_edited_at ?? {},
+    fieldSource: row.field_source ?? {},
   };
 }
 
@@ -85,51 +83,47 @@ const FIELD_TO_KEY = {
   captured_at: 'capturedAt',
 } as const satisfies Record<keyof TaskFields, keyof Task>;
 
-/**
- * Snapshot with the outbox applied in order, by the server's rule: a field is written only
- * when the change is later than that field's last edit. A change for a task not in the
- * snapshot creates it when it carries what an insert needs. Every task with a queued
- * change is `pending`.
- */
-export function applyChanges(snapshot: Task[], outbox: TaskChange[]): PendingTask[] {
-  const byId = new Map<string, PendingTask>(snapshot.map((t) => [t.id, { ...t, pending: false }]));
+const COMPLETED_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 
-  for (const change of outbox) {
-    const editedAt = Date.parse(change.edited_at);
-    const existing = byId.get(change.task_id);
-    const { fields } = change;
+/** Tasks as the sync engine sees them. Rules here match the server's sync.apply_task_change. */
+export const taskEntity: EntityDef<Task> = {
+  name: 'task',
+  table: 'tasks',
+  columns:
+    'id, title, raw_input, due_date, due_time, priority, completed_at, deleted_at, captured_at, field_edited_at, field_source, updated_at',
+  fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
+  fieldToKey: FIELD_TO_KEY,
+  create(id, fields) {
+    const f = fields as TaskFields;
+    if (f.title === undefined || f.raw_input === undefined || f.captured_at === undefined) return null;
+    return {
+      id,
+      title: f.title,
+      rawInput: f.raw_input,
+      dueDate: f.due_date ?? null,
+      dueTime: f.due_time ?? null,
+      priority: f.priority ?? 0,
+      completedAt: f.completed_at ?? null,
+      deletedAt: f.deleted_at ?? null,
+      capturedAt: f.captured_at,
+    };
+  },
+  // Like the server: a time only exists with a date.
+  normalise: (task) => (task.dueDate === null && task.dueTime !== null ? { ...task, dueTime: null } : task),
+  // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them).
+  keep(task, now) {
+    const recent = (iso: string | null) => iso === null || now.getTime() - Date.parse(iso) <= COMPLETED_KEPT_MS;
+    return recent(task.completedAt) && recent(task.deletedAt);
+  },
+  fullFetchFilters(now) {
+    const since = new Date(now.getTime() - COMPLETED_KEPT_MS).toISOString();
+    return [`deleted_at.is.null,deleted_at.gte.${since}`, `completed_at.is.null,completed_at.gte.${since}`];
+  },
+};
 
-    if (!existing) {
-      if (fields.title === undefined || fields.raw_input === undefined || fields.captured_at === undefined) continue;
-      const created: PendingTask = {
-        id: change.task_id,
-        title: fields.title,
-        rawInput: fields.raw_input,
-        dueDate: fields.due_date ?? null,
-        dueTime: fields.due_date ? (fields.due_time ?? null) : null,
-        priority: fields.priority ?? 0,
-        completedAt: fields.completed_at ?? null,
-        deletedAt: fields.deleted_at ?? null,
-        capturedAt: fields.captured_at,
-        fieldEditedAt: Object.fromEntries(Object.keys(fields).map((k) => [k, change.edited_at])),
-        pending: true,
-      };
-      byId.set(change.task_id, created);
-      continue;
-    }
-
-    const next: PendingTask = { ...existing, fieldEditedAt: { ...existing.fieldEditedAt }, pending: true };
-    for (const field of Object.keys(fields) as (keyof TaskFields)[]) {
-      const stamp = next.fieldEditedAt[field];
-      if (stamp !== undefined && !(editedAt > Date.parse(stamp))) continue;
-      (next as Record<string, unknown>)[FIELD_TO_KEY[field]] = fields[field] ?? null;
-      next.fieldEditedAt[field] = change.edited_at;
-    }
-    if (next.dueDate === null) next.dueTime = null; // like the server: a time only exists with a date
-    byId.set(change.task_id, next);
-  }
-
-  return [...byId.values()];
+/** Tasks with the queued changes applied (see `overlay`). */
+export function applyChanges(tasks: Task[], outbox: Change[]): PendingTask[] {
+  return overlay(taskEntity, tasks, outbox);
 }
 
 /** YYYY-MM-DD of a moment in the device's time zone. */
@@ -141,8 +135,6 @@ export function localDay(at: Date): string {
 function dayOf(iso: string | null): string | null {
   return iso ? localDay(new Date(iso)) : null;
 }
-
-const COMPLETED_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 
 function cmp(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;

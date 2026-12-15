@@ -1,11 +1,11 @@
-// Web task store: IndexedDB via idb-keyval, which survives reloads and holds far more than
+// Web sync store: IndexedDB via idb-keyval, which survives reloads and holds far more than
 // localStorage. Asks the browser once to keep it from eviction. A Safari tab and the Home
 // Screen app have separate storage, so each keeps its own queue.
-import { createStore, get, set, update } from 'idb-keyval';
+import { createStore, del, get, set, update } from 'idb-keyval';
 
-import { createTaskStore } from '@/lib/task-store-core';
+import { createLocalStore } from '@/lib/local-store-core';
 
-export type { StoredState, TaskStore } from '@/lib/task-store-core';
+export type { LocalStore, StoredState } from '@/lib/local-store-core';
 
 let idb: ReturnType<typeof createStore> | null = null;
 let persistRequested = false;
@@ -19,9 +19,10 @@ function db() {
   return idb;
 }
 
-export const taskStore = createTaskStore({
+export const localStore = createLocalStore({
   get: (key) => get(key, db()),
   set: (key, value) => set(key, value, db()),
   // One readwrite transaction: another tab's write can't slip between the read and the write.
   update: (key, fn) => update(key, fn, db()),
+  del: (key) => del(key, db()),
 });

@@ -1,0 +1,96 @@
+// The sync engine's server side: Supabase calls with a 10 s timeout. A request that never
+// reached the server (offline, timeout) is `network` and retried quietly; anything else is
+// reported as an error and also retried.
+import { ENTITIES, ENTITY_NAMES, type EntityRows } from '@/lib/entities';
+import { supabase } from '@/lib/supabase';
+import type { ApiResult, Fetched, SyncApi } from '@/lib/sync-engine';
+import type { ServerRow } from '@/lib/sync-model';
+
+const TIMEOUT_MS = 10_000;
+/** At or below the server's max_rows (1000 on hosted and local Supabase), so a short page means the end. */
+const PAGE_SIZE = 500;
+/**
+ * Incremental fetches re-read this far before the cursor: updated_at is the writing
+ * transaction's start time, so a row committed just after a fetch can carry an earlier stamp
+ * than rows that fetch already saw.
+ */
+export const CURSOR_OVERLAP_MS = 5 * 60 * 1000;
+
+type PostgrestLike<T> = PromiseLike<{ data: T | null; error: { message: string } | null; status: number }>;
+
+async function withTimeout<T>(request: (signal: AbortSignal) => PostgrestLike<T>): Promise<ApiResult<T>> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const { data, error, status } = await request(controller.signal);
+    if (error) return { ok: false, network: status === 0, status, message: error.message };
+    return { ok: true, data: data as T };
+  } catch (error) {
+    return { ok: false, network: true, message: error instanceof Error ? error.message : String(error) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function newestOf(rows: ServerRow[]): string | null {
+  let newest: string | null = null;
+  for (const row of rows) {
+    const at = row.updated_at;
+    if (typeof at === 'string' && (newest === null || Date.parse(at) > Date.parse(newest))) newest = at;
+  }
+  return newest;
+}
+
+export const supabaseSyncApi: SyncApi = {
+  async hasSession(ownerId) {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const session = data.session;
+      // An expired access token offline yields no session: wait until a refresh succeeds,
+      // so nothing is sent (or fetched) as anon.
+      return !!session && session.user.id === ownerId && (session.expires_at ?? 0) * 1000 > Date.now();
+    } catch {
+      return false;
+    }
+  },
+
+  async applyChanges(changes) {
+    const result = await withTimeout<Record<string, ServerRow[]>>((signal) =>
+      supabase.rpc('apply_changes', { changes }).abortSignal(signal),
+    );
+    if (!result.ok) return result;
+    const data: Partial<EntityRows> = {};
+    for (const entity of ENTITY_NAMES) {
+      const raw = result.data?.[entity] ?? [];
+      data[entity] = raw.map((row) => ENTITIES[entity].fromRow(row));
+    }
+    return { ok: true, data };
+  },
+
+  async fetchRows(entity, since, now) {
+    const def = ENTITIES[entity];
+    const from = since === null ? null : new Date(Date.parse(since) - CURSOR_OVERLAP_MS).toISOString();
+    const raw: ServerRow[] = [];
+    // Paged in a stable order: the server caps each response (max_rows), and an unpaged
+    // read past the cap would silently drop rows.
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const page = await withTimeout<ServerRow[]>((signal) => {
+        let query = supabase.from(def.table).select(def.columns);
+        if (from === null) {
+          for (const filter of def.fullFetchFilters(now)) query = query.or(filter);
+          query = query.order('id');
+        } else {
+          query = query.gte('updated_at', from).order('updated_at').order('id');
+        }
+        return query.range(offset, offset + PAGE_SIZE - 1).abortSignal(signal) as unknown as PostgrestLike<ServerRow[]>;
+      });
+      if (!page.ok) return page;
+      const rows = page.data ?? [];
+      raw.push(...rows);
+      if (rows.length < PAGE_SIZE) {
+        const fetched: Fetched<EntityRows[typeof entity][number]> = { rows: raw.map((r) => def.fromRow(r)), newest: newestOf(raw) };
+        return { ok: true, data: fetched };
+      }
+    }
+  },
+};

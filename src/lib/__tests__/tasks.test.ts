@@ -1,4 +1,5 @@
-import { applyChanges, formatDue, listTasks, localDay, type Task, type TaskChange, taskFromRow, todayTasks } from '@/lib/tasks';
+import type { Change, Source } from '@/lib/sync-model';
+import { applyChanges, formatDue, listTasks, localDay, type Task, taskEntity, taskFromRow, todayTasks } from '@/lib/tasks';
 
 // Device-local times. 2026-12-14 is a Monday.
 const at = (d: number, h = 10, min = 0, m = 12) => new Date(2026, m - 1, d, h, min).toISOString();
@@ -18,6 +19,7 @@ function task(over: Partial<Task> = {}): Task {
     deletedAt: null,
     capturedAt: at(14, 9),
     fieldEditedAt: {},
+    fieldSource: {},
     ...over,
   };
 }
@@ -100,12 +102,13 @@ describe('listTasks', () => {
 });
 
 describe('applyChanges', () => {
-  const change = (taskId: string, editedAt: string, fields: TaskChange['fields'], id = `c-${editedAt}`): TaskChange => ({
-    id,
-    task_id: taskId,
-    edited_at: editedAt,
-    fields,
-  });
+  const change = (
+    taskId: string,
+    editedAt: string,
+    fields: Change['fields'],
+    source: Source = 'owner',
+    id = `c-${editedAt}`,
+  ): Change => ({ id, entity: 'task', row_id: taskId, edited_at: editedAt, source, fields });
 
   it('creates a task from a capture change and marks it pending', () => {
     const [created] = applyChanges([], [
@@ -149,6 +152,45 @@ describe('applyChanges', () => {
   it('skips an update for a task that is not in the snapshot', () => {
     expect(applyChanges([], [change('gone', at(14, 10), { deleted_at: null })])).toEqual([]);
   });
+
+  it('records who set each field, on create and on update', () => {
+    const [created] = applyChanges([], [
+      change('new', at(14, 10), { title: 'buy milk', raw_input: 'buy milk', captured_at: at(14, 10) }),
+      change('new', at(14, 11), { due_date: '2026-12-15' }, 'ai'),
+    ]);
+    expect(created.fieldSource).toEqual({ title: 'owner', raw_input: 'owner', captured_at: 'owner', due_date: 'ai' });
+  });
+
+  it('never lets an ai change overwrite a field the owner set, like the server', () => {
+    const a = task({ title: 'mine', fieldEditedAt: { title: at(14, 9) }, fieldSource: { title: 'owner' } });
+    const [result] = applyChanges([a], [change(a.id, at(14, 10), { title: 'theirs', due_date: '2026-12-16' }, 'ai')]);
+    expect(result).toMatchObject({ title: 'mine', dueDate: '2026-12-16', fieldSource: { title: 'owner', due_date: 'ai' } });
+  });
+
+  it('lets the ai overwrite its own field, and the owner overwrite the ai', () => {
+    const a = task({
+      dueDate: '2026-12-15',
+      priority: 1,
+      fieldEditedAt: { due_date: at(14, 9), priority: at(14, 9) },
+      fieldSource: { due_date: 'ai', priority: 'ai' },
+    });
+    const [result] = applyChanges([a], [
+      change(a.id, at(14, 10), { due_date: '2026-12-16' }, 'ai'),
+      change(a.id, at(14, 11), { priority: 3 }, 'owner'),
+    ]);
+    expect(result).toMatchObject({ dueDate: '2026-12-16', priority: 3, fieldSource: { due_date: 'ai', priority: 'owner' } });
+  });
+});
+
+describe('task retention on the device', () => {
+  it('keeps open tasks and those completed or deleted in the last 7 days', () => {
+    const keep = (over: Partial<Task>) => taskEntity.keep(task(over), NOW);
+    expect(keep({})).toBe(true);
+    expect(keep({ completedAt: at(8, 12) })).toBe(true); // exactly 6 days ago
+    expect(keep({ completedAt: at(6, 11) })).toBe(false);
+    expect(keep({ deletedAt: at(10) })).toBe(true);
+    expect(keep({ deletedAt: at(1) })).toBe(false);
+  });
 });
 
 describe('taskFromRow and localDay', () => {
@@ -166,7 +208,7 @@ describe('taskFromRow and localDay', () => {
         captured_at: at(14),
         field_edited_at: null,
       }),
-    ).toMatchObject({ dueTime: '15:00', priority: 3, fieldEditedAt: {} });
+    ).toMatchObject({ dueTime: '15:00', priority: 3, fieldEditedAt: {}, fieldSource: {} });
   });
 
   it('formats the local day', () => {

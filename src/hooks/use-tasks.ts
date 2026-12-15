@@ -2,14 +2,14 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { onSignOut, useOwnerId } from '@/lib/session';
-import { taskStore } from '@/lib/task-store';
-import { createTaskSync, type TaskSync } from '@/lib/task-sync';
-import { supabaseSyncApi } from '@/lib/task-sync-api';
+import { localStore } from '@/lib/local-store';
+import { supabaseSyncApi } from '@/lib/sync-api';
+import { createSyncEngine, type SyncEngine } from '@/lib/sync-engine';
 
 // One sync engine per signed-in owner for the whole app run. It syncs on open, when the
 // app returns to the foreground and when the browser comes back online; the engine itself
 // syncs after every write and retries with back-off while changes are pending.
-const engines = new Map<string, TaskSync>();
+const engines = new Map<string, SyncEngine>();
 let triggersInstalled = false;
 
 function syncAll() {
@@ -25,11 +25,11 @@ function installTriggers() {
   globalThis.window?.addEventListener?.('online', syncAll);
 }
 
-function engineFor(ownerId: string): TaskSync {
+function engineFor(ownerId: string): SyncEngine {
   let engine = engines.get(ownerId);
   if (!engine) {
     installTriggers();
-    engine = createTaskSync({ ownerId, store: taskStore, api: supabaseSyncApi });
+    engine = createSyncEngine({ ownerId, store: localStore, api: supabaseSyncApi });
     engines.set(ownerId, engine);
     void engine.sync();
   }
@@ -62,5 +62,5 @@ export function useTasks() {
 
 /** Number of this owner's changes still waiting to sync (for the sign-out warning). */
 export function hasPending(ownerId: string): Promise<number> {
-  return taskStore.hasPending(ownerId);
+  return localStore.hasPending(ownerId);
 }

@@ -1,18 +1,24 @@
-import { createTaskStore, type KeyValue } from '@/lib/task-store-core';
-import { type ApiResult, createTaskSync, RETRY_DELAYS_MS, type SyncApi } from '@/lib/task-sync';
-import type { Task, TaskChange } from '@/lib/tasks';
+import type { EntityRows } from '@/lib/entities';
+import { createLocalStore, type KeyValue } from '@/lib/local-store-core';
+import { type ApiResult, createSyncEngine, type Fetched, RETRY_DELAYS_MS, type SyncApi } from '@/lib/sync-engine';
+import type { Change } from '@/lib/sync-model';
+import type { Task } from '@/lib/tasks';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
 
-function memoryKeyValue(): KeyValue {
+function memoryKeyValue(): KeyValue & { data: Map<string, unknown> } {
   const data = new Map<string, unknown>();
   return {
+    data,
     get: async (k) => structuredClone(data.get(k)),
     set: async (k, v) => {
       data.set(k, structuredClone(v));
     },
     update: async (k, fn) => {
       data.set(k, structuredClone(fn(structuredClone(data.get(k)))));
+    },
+    del: async (k) => {
+      data.delete(k);
     },
   };
 }
@@ -24,18 +30,27 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve };
 }
 
+type Failed = { ok: false; network: boolean; message: string; status?: number };
+type Sent = ApiResult<Partial<EntityRows>>;
+type FetchedTasks = ApiResult<Fetched<Task>>;
+
 /** A fake server: applies changes into `rows`, unless a scripted result is queued. */
 function fakeApi() {
   const rows = new Map<string, Task>();
+  /** Server-side updated_at per task, increasing with every write. */
+  const updatedAt = new Map<string, string>();
+  let clock = Date.parse('2026-12-14T08:00:00.000Z');
   const sent: string[][] = [];
-  const scripted: (ApiResult<Task[]> | Deferred<ApiResult<Task[]>>)[] = [];
+  const scripted: (Sent | Failed | Deferred<Sent>)[] = [];
   /** Change ids the server refuses (like a constraint error): the whole batch rolls back. */
   const rejected = new Map<string, string>();
-  const fetchScript: ApiResult<Task[]>[] = [];
+  const fetchScript: (FetchedTasks | Failed)[] = [];
+  /** `since` of every fetch, in order (null = full fetch). */
+  const fetches: (string | null)[] = [];
   let session = true;
   const api: SyncApi = {
     hasSession: async () => session,
-    async applyChanges(changes: TaskChange[]) {
+    async applyChanges(changes: Change[]) {
       sent.push(changes.map((c) => c.id));
       const next = scripted.shift();
       const result = next && 'promise' in next ? await next.promise : next;
@@ -43,30 +58,38 @@ function fakeApi() {
       const refused = changes.find((c) => rejected.has(c.id));
       if (refused) return { ok: false, network: false, status: 400, message: rejected.get(refused.id) as string };
       for (const c of changes) {
-        const existing = rows.get(c.task_id);
-        rows.set(c.task_id, {
-          id: c.task_id,
-          title: c.fields.title ?? existing?.title ?? '',
-          rawInput: c.fields.raw_input ?? existing?.rawInput ?? '',
-          dueDate: c.fields.due_date !== undefined ? c.fields.due_date : (existing?.dueDate ?? null),
-          dueTime: c.fields.due_time !== undefined ? c.fields.due_time : (existing?.dueTime ?? null),
-          priority: c.fields.priority ?? existing?.priority ?? 0,
-          completedAt: c.fields.completed_at !== undefined ? c.fields.completed_at : (existing?.completedAt ?? null),
-          deletedAt: c.fields.deleted_at !== undefined ? c.fields.deleted_at : (existing?.deletedAt ?? null),
-          capturedAt: c.fields.captured_at ?? existing?.capturedAt ?? '',
-          fieldEditedAt: {
-            ...existing?.fieldEditedAt,
-            ...Object.fromEntries(Object.keys(c.fields).map((f) => [f, c.edited_at])),
-          },
+        const f = c.fields as Record<string, never>;
+        const existing = rows.get(c.row_id);
+        const pick = <K extends keyof Task>(field: string, key: K, fallback: Task[K]): Task[K] =>
+          f[field] !== undefined ? f[field] : (existing?.[key] ?? fallback);
+        rows.set(c.row_id, {
+          id: c.row_id,
+          title: pick('title', 'title', ''),
+          rawInput: pick('raw_input', 'rawInput', ''),
+          dueDate: pick('due_date', 'dueDate', null),
+          dueTime: pick('due_time', 'dueTime', null),
+          priority: pick('priority', 'priority', 0),
+          completedAt: pick('completed_at', 'completedAt', null),
+          deletedAt: pick('deleted_at', 'deletedAt', null),
+          capturedAt: pick('captured_at', 'capturedAt', ''),
+          fieldEditedAt: { ...existing?.fieldEditedAt, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.edited_at])) },
+          fieldSource: { ...existing?.fieldSource, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.source])) },
         });
+        clock += 1000;
+        updatedAt.set(c.row_id, new Date(clock).toISOString());
       }
-      const ids = new Set(changes.map((c) => c.task_id));
-      return { ok: true, data: [...rows.values()].filter((t) => ids.has(t.id)) };
+      const ids = new Set(changes.map((c) => c.row_id));
+      return { ok: true, data: { task: [...rows.values()].filter((t) => ids.has(t.id)) } };
     },
-    async fetchTasks() {
+    async fetchRows(_entity, since) {
+      fetches.push(since);
       const next = fetchScript.shift();
-      if (next) return next;
-      return { ok: true, data: [...rows.values()].filter((t) => !t.deletedAt) };
+      if (next) return next as never;
+      const picked = [...rows.values()].filter((t) =>
+        since === null ? !t.deletedAt : Date.parse(updatedAt.get(t.id) as string) > Date.parse(since),
+      );
+      const stamps = picked.map((t) => updatedAt.get(t.id) as string).sort();
+      return { ok: true, data: { rows: picked, newest: stamps.at(-1) ?? null } } as never;
     },
   };
   return {
@@ -76,29 +99,25 @@ function fakeApi() {
     scripted,
     rejected,
     fetchScript,
+    fetches,
     setSession: (v: boolean) => {
       session = v;
     },
   };
 }
 
-function setup() {
+function setup(now: () => Date = () => new Date(2026, 11, 14, 10, 0)) {
   const kv = memoryKeyValue();
-  const store = createTaskStore(kv);
+  const store = createLocalStore(kv);
   const server = fakeApi();
   let n = 0;
-  const sync = createTaskSync({
-    ownerId: OWNER,
-    store,
-    api: server.api,
-    now: () => new Date(2026, 11, 14, 10, 0),
-    newId: () => `id-${++n}`,
-  });
-  return { store, server, sync };
+  const sync = createSyncEngine({ ownerId: OWNER, store, api: server.api, now, newId: () => `id-${++n}` });
+  return { kv, store, server, sync };
 }
 
-const NETWORK_DOWN: ApiResult<Task[]> = { ok: false, network: true, message: 'TypeError: Failed to fetch' };
-const SERVER_ERROR: ApiResult<Task[]> = { ok: false, network: false, message: 'permission denied' };
+const NETWORK_DOWN: Failed = { ok: false, network: true, message: 'TypeError: Failed to fetch' };
+const SERVER_ERROR: Failed = { ok: false, network: false, message: 'permission denied' };
+const NO_ROWS: FetchedTasks = { ok: true, data: { rows: [], newest: null } };
 
 afterEach(() => {
   jest.useRealTimers();
@@ -107,7 +126,7 @@ afterEach(() => {
 describe('task sync', () => {
   it('stores a capture on the device before syncing, then syncs and clears it', async () => {
     const { store, server, sync } = setup();
-    const send = deferred<ApiResult<Task[]>>();
+    const send = deferred<Sent>();
     server.scripted.push(send);
 
     const taskId = await sync.capture('dentist tomorrow 3pm !!!');
@@ -118,18 +137,18 @@ describe('task sync', () => {
     ]);
     expect(sync.getState().pendingCount).toBe(1);
 
-    send.resolve({ ok: true, data: [] });
+    send.resolve({ ok: true, data: {} });
     await sync.sync();
     expect(sync.getState()).toMatchObject({ pendingCount: 0, syncState: 'idle', lastError: null });
     expect(sync.getState().tasks).toEqual([expect.objectContaining({ id: taskId, title: 'dentist', pending: false })]);
     expect((await store.loadState(OWNER)).outbox).toEqual([]);
-    expect((await store.loadState(OWNER)).snapshot).toHaveLength(1);
+    expect((await store.loadState(OWNER)).rows.task).toHaveLength(1);
   });
 
   it('keeps a synced capture visible when the refetch fails, and retries the refetch', async () => {
     jest.useFakeTimers();
     const { store, server, sync } = setup();
-    server.fetchScript.push(NETWORK_DOWN as ApiResult<Task[]>);
+    server.fetchScript.push(NETWORK_DOWN);
     await sync.ready;
     const states: number[] = [];
     sync.subscribe(() => states.push(sync.getState().tasks.length));
@@ -141,10 +160,10 @@ describe('task sync', () => {
     expect(states.every((n) => n === 1)).toBe(true);
     expect(sync.getState()).toMatchObject({ pendingCount: 0, syncState: 'offline' });
     expect(sync.getState().tasks).toEqual([expect.objectContaining({ title: 'buy milk', pending: false })]);
-    expect((await store.loadState(OWNER)).snapshot).toEqual([expect.objectContaining({ title: 'buy milk' })]);
+    expect((await store.loadState(OWNER)).rows.task).toEqual([expect.objectContaining({ title: 'buy milk' })]);
 
     // The failed refetch is retried even though nothing is queued.
-    const fetch = jest.spyOn(server.api, 'fetchTasks');
+    const fetch = jest.spyOn(server.api, 'fetchRows');
     await jest.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(sync.getState().syncState).toBe('idle');
@@ -155,18 +174,18 @@ describe('task sync', () => {
     const { store, server, sync } = setup();
     await sync.capture('keep me');
     await sync.sync();
-    expect((await store.loadState(OWNER)).snapshot).toHaveLength(1);
+    expect((await store.loadState(OWNER)).rows.task).toHaveLength(1);
 
-    const reply = deferred<ApiResult<Task[]>>();
-    const fetchSpy = jest.spyOn(server.api, 'fetchTasks').mockReturnValueOnce(reply.promise);
+    const reply = deferred<FetchedTasks>();
+    const fetchSpy = jest.spyOn(server.api, 'fetchRows').mockReturnValueOnce(reply.promise as never);
     const running = sync.sync();
     while (fetchSpy.mock.calls.length === 0) await Promise.resolve(); // the fetch is now in flight
     sync.stop(); // signed out while the fetch is in flight
     server.setSession(false);
-    reply.resolve({ ok: true, data: [] }); // anon sees nothing under RLS
+    reply.resolve(NO_ROWS); // anon sees nothing under RLS
     await running;
 
-    expect((await store.loadState(OWNER)).snapshot).toEqual([expect.objectContaining({ title: 'keep me' })]);
+    expect((await store.loadState(OWNER)).rows.task).toEqual([expect.objectContaining({ title: 'keep me' })]);
   });
 
   it('does not save an empty snapshot when the session ends during the fetch', async () => {
@@ -174,13 +193,13 @@ describe('task sync', () => {
     await sync.capture('keep me');
     await sync.sync();
 
-    jest.spyOn(server.api, 'fetchTasks').mockImplementationOnce(async () => {
+    jest.spyOn(server.api, 'fetchRows').mockImplementationOnce(async () => {
       server.setSession(false); // e.g. "Sign out everywhere" from another device
-      return { ok: true, data: [] };
+      return NO_ROWS as never;
     });
     await sync.sync();
 
-    expect((await store.loadState(OWNER)).snapshot).toHaveLength(1);
+    expect((await store.loadState(OWNER)).rows.task).toHaveLength(1);
     expect(sync.getState().tasks).toHaveLength(1);
     expect(sync.getState().syncState).toBe('offline');
     sync.stop();
@@ -188,9 +207,11 @@ describe('task sync', () => {
 
   it('two stores sharing the device storage (two tabs) never drop each other\'s changes', async () => {
     const kv = memoryKeyValue();
-    const tabA = createTaskStore(kv);
-    const tabB = createTaskStore(kv);
-    const change = (id: string): TaskChange => ({ id, task_id: id, edited_at: '2026-12-14T09:00:00.000Z', fields: { title: id } });
+    const tabA = createLocalStore(kv);
+    const tabB = createLocalStore(kv);
+    const change = (id: string): Change => ({
+      id, entity: 'task', row_id: id, edited_at: '2026-12-14T09:00:00.000Z', source: 'owner', fields: { title: id },
+    });
     await Promise.all([
       tabA.appendChange(OWNER, change('a1')),
       tabB.appendChange(OWNER, change('b1')),
@@ -207,21 +228,21 @@ describe('task sync', () => {
       server.setSession(false);
       let n = 0;
       const newId = () => `id-${++n}`;
-      const first = createTaskSync({
-        ownerId: OWNER, store: createTaskStore(kv), api: server.api, newId,
+      const first = createSyncEngine({
+        ownerId: OWNER, store: createLocalStore(kv), api: server.api, newId,
         now: () => new Date('2026-12-14T10:00:00.000Z'),
       });
       const taskId = (await first.capture('buy milk')) as string;
       await first.update(taskId, { title: 'buy oat milk' });
       first.stop();
 
-      const second = createTaskSync({
-        ownerId: OWNER, store: createTaskStore(kv), api: server.api, newId,
+      const second = createSyncEngine({
+        ownerId: OWNER, store: createLocalStore(kv), api: server.api, newId,
         now: () => new Date('2026-12-14T09:00:00.000Z'), // clock set back an hour
       });
       await second.update(taskId, { title: 'buy soy milk' });
       expect(second.getState().tasks[0].title).toBe('buy soy milk');
-      const outbox = (await createTaskStore(kv).loadState(OWNER)).outbox;
+      const outbox = (await createLocalStore(kv).loadState(OWNER)).outbox;
       expect(Date.parse(outbox[2].edited_at)).toBeGreaterThan(Date.parse(outbox[1].edited_at));
       second.stop();
     });
@@ -231,8 +252,8 @@ describe('task sync', () => {
       const server = fakeApi();
       let clock = new Date('2026-12-14T10:00:00.000Z');
       let n = 0;
-      const sync = createTaskSync({
-        ownerId: OWNER, store: createTaskStore(kv), api: server.api,
+      const sync = createSyncEngine({
+        ownerId: OWNER, store: createLocalStore(kv), api: server.api,
         now: () => clock, newId: () => `id-${++n}`,
       });
       const taskId = (await sync.capture('buy milk')) as string;
@@ -242,8 +263,8 @@ describe('task sync', () => {
 
       // Relaunch with the clock behind the server's stamp: only the snapshot knows the stamp.
       clock = new Date('2026-12-14T08:00:00.000Z');
-      const relaunched = createTaskSync({
-        ownerId: OWNER, store: createTaskStore(kv), api: server.api,
+      const relaunched = createSyncEngine({
+        ownerId: OWNER, store: createLocalStore(kv), api: server.api,
         now: () => clock, newId: () => `id-${++n}`,
       });
       await relaunched.complete(taskId, false); // un-complete, with the clock behind the stamp
@@ -286,14 +307,14 @@ describe('task sync', () => {
 
   it('keeps changes appended during an in-flight sync and removes only the sent ids', async () => {
     const { store, server, sync } = setup();
-    const send = deferred<ApiResult<Task[]>>();
+    const send = deferred<Sent>();
     server.scripted.push(send);
 
     await sync.capture('first');
     const running = sync.sync();
     await sync.capture('second'); // appended while the first batch is being sent
 
-    send.resolve({ ok: true, data: [] });
+    send.resolve({ ok: true, data: {} });
     await running;
 
     expect(server.sent[0]).toEqual(['id-2']);
@@ -316,11 +337,11 @@ describe('task sync', () => {
     const kv = memoryKeyValue();
     const server = fakeApi();
     server.setSession(false);
-    const first = createTaskSync({ ownerId: OWNER, store: createTaskStore(kv), api: server.api });
+    const first = createSyncEngine({ ownerId: OWNER, store: createLocalStore(kv), api: server.api });
     await first.capture('offline capture');
     first.stop();
 
-    const second = createTaskSync({ ownerId: OWNER, store: createTaskStore(kv), api: server.api });
+    const second = createSyncEngine({ ownerId: OWNER, store: createLocalStore(kv), api: server.api });
     await second.ready;
     expect(second.getState().tasks).toEqual([expect.objectContaining({ title: 'offline capture', pending: true })]);
 
@@ -458,13 +479,147 @@ describe('task sync', () => {
       const server = fakeApi();
       server.rejected.set('id-2', 'refused');
       let n = 0;
-      const first = createTaskSync({ ownerId: OWNER, store: createTaskStore(kv), api: server.api, newId: () => `id-${++n}` });
+      const first = createSyncEngine({ ownerId: OWNER, store: createLocalStore(kv), api: server.api, newId: () => `id-${++n}` });
       await first.capture('bad');
       await first.sync();
       first.stop();
-      const second = createTaskSync({ ownerId: OWNER, store: createTaskStore(kv), api: server.api });
+      const second = createSyncEngine({ ownerId: OWNER, store: createLocalStore(kv), api: server.api });
       await second.ready;
       expect(second.getState().quarantined).toEqual([expect.objectContaining({ title: 'bad' })]);
     });
+  });
+});
+
+describe('device store upgrade from S-01', () => {
+  const v1 = (name: string) => `kairos.tasks.${OWNER}.${name}`;
+  function seedV1(kv: ReturnType<typeof memoryKeyValue>) {
+    kv.data.set(v1('snapshot'), [
+      {
+        id: 't-old', title: 'old title', rawInput: 'old title', dueDate: null, dueTime: null, priority: 0,
+        completedAt: null, deletedAt: null, capturedAt: '2026-12-13T09:00:00.000Z',
+        fieldEditedAt: { title: '2026-12-13T09:00:00.000Z' },
+      },
+    ]);
+    kv.data.set(v1('outbox'), [
+      { id: 'c1', task_id: 't-old', edited_at: '2026-12-14T09:00:00.000Z', fields: { title: 'renamed offline' } },
+    ]);
+    kv.data.set(v1('quarantine'), [
+      {
+        change: { id: 'c2', task_id: 't-bad', edited_at: '2026-12-14T09:01:00.000Z', fields: { title: 'bad', raw_input: 'bad', captured_at: '2026-12-14T09:01:00.000Z' } },
+        error: 'refused', at: '2026-12-14T09:02:00.000Z',
+      },
+    ]);
+    kv.data.set(v1('meta'), { lastSyncedAt: '2026-12-14T08:00:00.000Z', lastError: null });
+  }
+
+  it('keeps the tasks, queued and refused changes, then removes the old keys', async () => {
+    const kv = memoryKeyValue();
+    seedV1(kv);
+    const server = fakeApi();
+    server.setSession(false);
+    const sync = createSyncEngine({ ownerId: OWNER, store: createLocalStore(kv), api: server.api });
+    await sync.ready;
+
+    expect(sync.getState().tasks).toEqual([
+      expect.objectContaining({ id: 't-old', title: 'renamed offline', pending: true, fieldSource: { title: 'owner' } }),
+    ]);
+    expect(sync.getState().quarantined).toEqual([expect.objectContaining({ changeId: 'c2', title: 'bad', isCapture: true })]);
+    expect(sync.getState().lastSyncedAt).toBe('2026-12-14T08:00:00.000Z');
+    expect([...kv.data.keys()].filter((k) => k.startsWith('kairos.tasks.'))).toEqual([]);
+
+    server.setSession(true);
+    await sync.sync();
+    expect(server.sent[0]).toEqual(['c1']); // the same change id: a replay stays idempotent
+    expect(server.rows.get('t-old')).toMatchObject({ title: 'renamed offline', fieldSource: { title: 'owner' } });
+    expect(server.fetches[0]).toBeNull(); // no cursor yet: a full fetch
+    sync.stop();
+  });
+
+  it('reruns from the old keys after a crash mid-upgrade, without duplicating changes', async () => {
+    const kv = memoryKeyValue();
+    seedV1(kv);
+    const crashing: KeyValue = {
+      ...kv,
+      set: async (k, v) => {
+        if (k === `kairos.sync.${OWNER}.meta`) throw new Error('crash before the upgrade finished');
+        return kv.set(k, v);
+      },
+    };
+    await expect(createLocalStore(crashing).loadState(OWNER)).rejects.toThrow('crash');
+    expect(kv.data.has(v1('outbox'))).toBe(true); // old state untouched
+
+    const state = await createLocalStore(kv).loadState(OWNER);
+    expect(state.outbox.map((c) => c.id)).toEqual(['c1']);
+    expect(state.quarantine.map((q) => q.change.id)).toEqual(['c2']);
+    expect(state.rows.task.map((t) => t.id)).toEqual(['t-old']);
+    expect(kv.data.has(v1('outbox'))).toBe(false);
+  });
+
+  it('counts pending changes for the sign-out warning before any engine ran', async () => {
+    const kv = memoryKeyValue();
+    seedV1(kv);
+    expect(await createLocalStore(kv).hasPending(OWNER)).toBe(2);
+  });
+});
+
+describe('incremental fetch', () => {
+  it('fetches everything once, then only rows changed since the newest one seen', async () => {
+    const { server, sync } = setup();
+    await sync.capture('first');
+    await sync.sync();
+    await sync.capture('second');
+    await sync.sync();
+
+    // Captures start syncs of their own: only the very first fetch is a full one.
+    const [first, ...later] = server.fetches;
+    expect(first).toBeNull();
+    expect(later.length).toBeGreaterThan(0);
+    expect(later.every((since) => typeof since === 'string')).toBe(true);
+    // Each fetch starts from the newest server stamp seen so far.
+    expect(later.at(-1)).toBe('2026-12-14T08:00:02.000Z'); // the second task's stamp
+    expect(sync.getState().tasks.map((t) => t.title).sort()).toEqual(['first', 'second']);
+    sync.stop();
+  });
+
+  it('merges a change made on another device and keeps the unchanged tasks', async () => {
+    const { server, sync } = setup();
+    const a = (await sync.capture('a')) as string;
+    await sync.capture('b');
+    await sync.sync();
+
+    await server.api.applyChanges([
+      { id: 'other', entity: 'task', row_id: a, edited_at: '2026-12-14T11:00:00.000Z', source: 'owner', fields: { title: 'a (edited elsewhere)' } },
+    ]);
+    await sync.sync();
+    expect(server.fetches.at(-1)).not.toBeNull();
+    expect(sync.getState().tasks.map((t) => t.title).sort()).toEqual(['a (edited elsewhere)', 'b']);
+    sync.stop();
+  });
+
+  it('keeps the cursor when nothing changed', async () => {
+    const { server, sync } = setup();
+    await sync.capture('a');
+    await sync.sync();
+    await sync.sync();
+    const [, second] = server.fetches;
+    await sync.sync();
+    expect(server.fetches[2]).toBe(second);
+    sync.stop();
+  });
+
+  it('runs a full fetch again a day after the last one, and prunes old completed tasks', async () => {
+    let clock = new Date(2026, 11, 14, 10, 0);
+    const { server, sync } = setup(() => clock);
+    const done = (await sync.capture('done long ago')) as string;
+    await sync.capture('still open');
+    await sync.complete(done, true);
+    await sync.sync();
+    expect(sync.getState().tasks).toHaveLength(2);
+
+    clock = new Date(2026, 11, 22, 10, 0); // 8 days later
+    await sync.sync();
+    expect(server.fetches.at(-1)).toBeNull();
+    expect(sync.getState().tasks.map((t) => t.title)).toEqual(['still open']);
+    sync.stop();
   });
 });
