@@ -6,6 +6,7 @@
 // its data is moved to a quarantine the owner sees (never dropped), so it cannot block the
 // rest of the queue. No network or storage code here: both are injected, so the guarantees
 // are unit-tested.
+import { type AiChange, canUndo } from '@/lib/ai-changes';
 import { type Ignore, parseCapture } from '@/lib/capture-parser';
 import { emptyRows, ENTITIES, ENTITY_NAMES, type EntityRows } from '@/lib/entities';
 import type { FetchState, LocalStore, QuarantinedChange } from '@/lib/local-store-core';
@@ -70,6 +71,8 @@ export type SyncEngineState = {
   folders: Pending<Folder>[];
   lists: Pending<List>[];
   tags: Pending<Tag>[];
+  /** The AI change log (S-04): applied changes and suggestions. */
+  aiChanges: Pending<AiChange>[];
   pendingCount: number;
   /** Edit time of the oldest unsynced change. */
   oldestPendingAt: string | null;
@@ -146,6 +149,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       folders: visible.folder,
       lists: visible.list,
       tags: visible.tag,
+      aiChanges: visible.ai_change,
       pendingCount: outbox.length,
       oldestPendingAt: outbox[0]?.edited_at ?? null,
       syncState,
@@ -424,6 +428,8 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
   const tag = (id: string, fields: TagFields | ((editedAt: string) => TagFields), names?: string[]) =>
     enqueue('tag', id, fields, names);
 
+  const aiChange = (id: string, status: AiChange['status']) => enqueue('ai_change', id, { status });
+
   /** Open and recently completed tasks pointing at a list (deleted tasks are left alone). */
   const taskIdsIn = (listId: string) => visible.task.filter((t) => t.listId === listId && !t.deletedAt).map((t) => t.id);
 
@@ -573,6 +579,42 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     /** Deletes a tag: it stops showing on every task (their tag sets are left as they are), so Undo is one change. */
     removeTag: (id: string) => tag(id, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']),
     restoreTag: (id: string) => tag(id, { deleted_at: null }),
+
+    /**
+     * Undoes AI changes: each field goes back to its before value as the owner's edit (so the AI
+     * leaves it alone from then on), and the log row is marked undone. A field changed since
+     * (the task no longer shows the AI's value) is left as it is and reported in `changedSince`.
+     */
+    async undoAi(changeIds: string[]): Promise<{ undone: string[]; changedSince: string[] }> {
+      await ready;
+      const undone: string[] = [];
+      const changedSince: string[] = [];
+      const byTask = new Map<string, Record<string, unknown>>();
+      for (const id of changeIds) {
+        const change = visible.ai_change.find((c) => c.id === id);
+        if (!change || change.kind !== 'applied' || change.status !== 'active') continue;
+        const target = visible.task.find((t) => t.id === change.rowId);
+        if (!canUndo(change, target)) {
+          changedSince.push(id);
+          continue;
+        }
+        byTask.set(change.rowId, { ...byTask.get(change.rowId), [change.field]: change.before });
+        undone.push(id);
+      }
+      for (const [taskId, fields] of byTask) await task(taskId, fields as TaskFields);
+      for (const id of undone) await aiChange(id, 'undone');
+      return { undone, changedSince };
+    },
+    /** Accepts a suggestion: its value becomes the owner's own. False when it is no longer open. */
+    async acceptSuggestion(changeId: string): Promise<boolean> {
+      await ready;
+      const change = visible.ai_change.find((c) => c.id === changeId);
+      if (!change || change.kind !== 'suggested' || change.status !== 'active') return false;
+      await task(change.rowId, { [change.field]: change.after } as TaskFields);
+      await aiChange(changeId, 'accepted');
+      return true;
+    },
+    dismissSuggestion: (changeId: string) => aiChange(changeId, 'dismissed'),
   };
 }
 

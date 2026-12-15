@@ -4,11 +4,11 @@
 // field the owner set. An entity describes its table, its fields and its own small rules;
 // adding one (lists, tags, …) means declaring it, not writing another sync engine.
 
-/** Who made a change. Everything the owner does in the app is 'owner'; 'ai' arrives in S-04. */
+/** Who made a change. Everything the owner does in the app is 'owner'; the AI's (S-04) is 'ai'. */
 export type Source = 'owner' | 'ai';
 
 /** Kinds of data that sync. */
-export type EntityName = 'task' | 'folder' | 'list' | 'tag';
+export type EntityName = 'task' | 'folder' | 'list' | 'tag' | 'ai_change';
 
 /** One queued change; mirrors the apply_changes change shape. `id` identifies the change itself. */
 export type Change = {
@@ -51,6 +51,11 @@ export type EntityDef<T extends SyncRow> = {
    * queued by an older release). `isNew`: the row does not exist yet.
    */
   expand?(fields: Record<string, unknown>, isNew: boolean): Record<string, unknown>;
+  /**
+   * Whether `change` may set `field` on `row`, when the entity has rules beyond `wins` (the
+   * server's merge has the same rules). Default: `wins` on the field's stamp and source.
+   */
+  mayApply?(row: T, field: string, change: Change, fields: Record<string, unknown>): boolean;
   /** Rules spanning fields, applied after every merge, the same as the server applies them. */
   normalise(row: T): T;
   /** Rows the device keeps between full fetches (the rest are pruned after a sync). */
@@ -98,7 +103,10 @@ export function overlay<T extends SyncRow>(def: EntityDef<T>, rows: T[], outbox:
     for (const field of names) {
       const key = def.fieldToKey[field];
       if (!key) continue;
-      if (!wins(change.edited_at, change.source, next.fieldEditedAt[field], next.fieldSource[field])) continue;
+      const allowed = def.mayApply
+        ? def.mayApply(next, field, change, fields)
+        : wins(change.edited_at, change.source, next.fieldEditedAt[field], next.fieldSource[field]);
+      if (!allowed) continue;
       (next as Record<string, unknown>)[key] = fields[field] ?? null;
       next.fieldEditedAt[field] = change.edited_at;
       next.fieldSource[field] = change.source;

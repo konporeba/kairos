@@ -42,16 +42,16 @@ select lives_ok(
        "id": "c1000000-0000-4000-8000-000000000002", "entity": "task",
        "row_id": "a1000000-0000-4000-8000-000000000001",
        "edited_at": "2026-12-15T11:00:00Z", "source": "ai",
-       "fields": {"title": "Call the bank", "due_date": "2026-12-16"}
+       "fields": {"raw_input": "Call the bank", "due_date": "2026-12-16"}
      }]'::jsonb) $$,
   'an ai change runs'
 );
 
 select results_eq(
-  $$ select title, due_date::text, field_source ->> 'title', field_source ->> 'due_date'
+  $$ select raw_input, due_date::text, field_source ->> 'raw_input', field_source ->> 'due_date'
      from public.tasks where id = 'a1000000-0000-4000-8000-000000000001' $$,
   $$ values ('call bank', '2026-12-16', 'owner', 'ai') $$,
-  'the ai cannot overwrite an owner field but can fill an empty one'
+  'the ai cannot overwrite an owner field but can fill an empty one (titles: see ai_change_log.test.sql)'
 );
 
 select lives_ok(

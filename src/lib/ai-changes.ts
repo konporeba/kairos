@@ -1,0 +1,174 @@
+// The AI change log on the device: every field the AI changed (kind 'applied', undoable from
+// its before value) or proposes (kind 'suggested', one tap to accept). Rows are written only
+// by the server (public.apply_ai_sort); the owner changes only their status, which syncs like
+// any field. Pure selectors here; the engine turns undo/accept into owner changes.
+import type { EntityDef, ServerRow, Source } from '@/lib/sync-model';
+import { type Task, taskEntity } from '@/lib/tasks';
+
+export type AiChangeKind = 'applied' | 'suggested';
+export type AiChangeStatus = 'active' | 'undone' | 'accepted' | 'dismissed' | 'superseded';
+
+/** Task fields the AI may set (server field names). */
+export type AiField = 'title' | 'list_id' | 'tag_ids' | 'important' | 'urgent' | 'keywords';
+
+export type AiChange = {
+  id: string;
+  /** The task it changed. */
+  rowId: string;
+  field: string;
+  /** Server values (JSON) before and after: for a suggestion, the current and proposed value. */
+  before: unknown;
+  after: unknown;
+  confidence: number | null;
+  model: string | null;
+  kind: AiChangeKind;
+  status: AiChangeStatus;
+  /** One AI run on one task (fields changed together). */
+  batchId: string | null;
+  createdAt: string;
+  fieldEditedAt: Record<string, string>;
+  fieldSource: Record<string, Source>;
+};
+
+type AiChangeRow = {
+  id: string;
+  row_id: string;
+  field: string;
+  before: unknown;
+  after: unknown;
+  confidence: number | string | null;
+  model: string | null;
+  kind: AiChangeKind;
+  status: AiChangeStatus;
+  batch_id: string | null;
+  created_at: string;
+  field_edited_at: Record<string, string> | null;
+  field_source: Record<string, Source> | null;
+};
+
+const KEPT_MS = 30 * 24 * 60 * 60 * 1000;
+
+export const aiChangeEntity: EntityDef<AiChange> = {
+  name: 'ai_change',
+  table: 'ai_changes',
+  columns:
+    'id, row_id, field, before, after, confidence, model, kind, status, batch_id, created_at, field_edited_at, field_source, updated_at',
+  fromRow(raw: ServerRow) {
+    const row = raw as AiChangeRow;
+    return {
+      id: row.id,
+      rowId: row.row_id,
+      field: row.field,
+      before: row.before ?? null,
+      after: row.after ?? null,
+      confidence: row.confidence === null || row.confidence === undefined ? null : Number(row.confidence),
+      model: row.model ?? null,
+      kind: row.kind,
+      status: row.status,
+      batchId: row.batch_id ?? null,
+      createdAt: row.created_at,
+      fieldEditedAt: row.field_edited_at ?? {},
+      fieldSource: row.field_source ?? {},
+    };
+  },
+  fieldToKey: { status: 'status' },
+  // Only the server creates log rows.
+  create: () => null,
+  normalise: (row) => row,
+  // Open ones (pending suggestions, undoable changes), plus anything from the last 30 days.
+  keep: (row, now) => row.status === 'active' || now.getTime() - Date.parse(row.createdAt) <= KEPT_MS,
+  fullFetchFilters(now) {
+    const since = new Date(now.getTime() - KEPT_MS).toISOString();
+    return [`status.eq.active,created_at.gte.${since}`];
+  },
+};
+
+const FIELD_LABELS: Record<string, string> = {
+  title: 'Title',
+  list_id: 'List',
+  tag_ids: 'Tags',
+  important: 'Importance',
+  urgent: 'Urgency',
+  keywords: 'Keywords',
+};
+
+export function fieldLabel(field: string): string {
+  return FIELD_LABELS[field] ?? field;
+}
+
+/** A logged value as the owner reads it: list and tag names, not ids. */
+export function describeValue(
+  field: string,
+  value: unknown,
+  lists: { id: string; name: string }[],
+  tags: { id: string; name: string }[],
+): string {
+  switch (field) {
+    case 'list_id':
+      return typeof value === 'string' ? (lists.find((l) => l.id === value)?.name ?? 'A deleted list') : 'Inbox';
+    case 'tag_ids': {
+      const names = (Array.isArray(value) ? value : [])
+        .map((id) => tags.find((t) => t.id === id)?.name)
+        .filter((n): n is string => n !== undefined);
+      return names.length > 0 ? names.map((n) => `#${n}`).join(' ') : 'No tags';
+    }
+    case 'important':
+      return value === true ? 'Important' : value === false ? 'Not important' : 'Not marked';
+    case 'urgent':
+      return value === true ? 'Urgent' : value === false ? 'Not urgent' : 'By due date';
+    case 'keywords':
+      return Array.isArray(value) && value.length > 0 ? value.join(', ') : 'None';
+    default:
+      return typeof value === 'string' ? `“${value}”` : value == null ? 'None' : JSON.stringify(value);
+  }
+}
+
+/** A task field's value as the server writes it (JSON), for comparing with logged values. */
+export function taskValue(task: Task, field: string): unknown {
+  const key = taskEntity.fieldToKey[field];
+  return key === undefined ? undefined : ((task as Record<string, unknown>)[key] ?? null);
+}
+
+/** Whether two logged/current values are the same (JSON equality; null and undefined alike). */
+export function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+/** Whether an applied change can still be undone: active, and the field still shows the AI's value. */
+export function canUndo(change: AiChange, task: Task | undefined): boolean {
+  return (
+    change.kind === 'applied' && change.status === 'active' && task !== undefined && sameValue(taskValue(task, change.field), change.after)
+  );
+}
+
+/** Per field, the AI change whose value the task still shows (for an "AI · Undo" mark). */
+export function aiFieldsOf(task: Task, changes: AiChange[]): Map<string, AiChange> {
+  const byField = new Map<string, AiChange>();
+  for (const c of changes) {
+    if (c.rowId !== task.id || !canUndo(c, task)) continue;
+    const seen = byField.get(c.field);
+    if (!seen || Date.parse(c.createdAt) > Date.parse(seen.createdAt)) byField.set(c.field, c);
+  }
+  return byField;
+}
+
+/** Open suggestions on live tasks, newest first. */
+export function pendingSuggestions(changes: AiChange[], tasks: Task[]): AiChange[] {
+  const live = new Set(tasks.filter((t) => !t.deletedAt).map((t) => t.id));
+  return changes
+    .filter((c) => c.kind === 'suggested' && c.status === 'active' && live.has(c.rowId))
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || (a.id < b.id ? -1 : 1));
+}
+
+/** Applied changes, newest first, grouped by AI run (batch). */
+export function recentApplied(changes: AiChange[]): AiChange[][] {
+  const applied = changes
+    .filter((c) => c.kind === 'applied')
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || (a.id < b.id ? -1 : 1));
+  const groups = new Map<string, AiChange[]>();
+  for (const c of applied) {
+    const key = c.batchId ?? c.id;
+    groups.set(key, [...(groups.get(key) ?? []), c]);
+  }
+  return [...groups.values()];
+}

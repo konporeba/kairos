@@ -3,7 +3,7 @@
 // offline and online look the same. No storage or network here: everything is unit-testable.
 // Dates are device-local.
 import { quadrantOf } from '@/lib/priority';
-import { type Change, type EntityDef, overlay, type Pending, type ServerRow, type Source } from '@/lib/sync-model';
+import { type Change, type EntityDef, overlay, type Pending, type ServerRow, type Source, wins } from '@/lib/sync-model';
 
 export type Task = {
   id: string;
@@ -30,6 +30,8 @@ export type Task = {
   /** Parent task (one level); null, unknown or deleted = top-level (see `liveParent`). */
   parentId: string | null;
   checklist: ChecklistItem[];
+  /** Keywords (mostly written by the AI): trimmed, unique ignoring case (see `textSet`). */
+  keywords: string[];
   completedAt: string | null;
   deletedAt: string | null;
   /** Device time of capture (ISO). */
@@ -57,6 +59,7 @@ export type TaskFields = Partial<{
   tag_ids: string[];
   parent_id: string | null;
   checklist: ChecklistItem[];
+  keywords: string[];
   completed_at: string | null;
   deleted_at: string | null;
   captured_at: string;
@@ -77,6 +80,7 @@ export type TaskRow = {
   tag_ids?: string[] | null;
   parent_id?: string | null;
   checklist?: unknown;
+  keywords?: string[] | null;
   completed_at: string | null;
   deleted_at: string | null;
   captured_at: string;
@@ -100,6 +104,7 @@ export function taskFromRow(row: TaskRow): Task {
     tagIds: row.tag_ids ?? [],
     parentId: row.parent_id ?? null,
     checklist: checklistOf(row.checklist),
+    keywords: row.keywords ?? [],
     completedAt: row.completed_at,
     deletedAt: row.deleted_at,
     capturedAt: row.captured_at,
@@ -142,11 +147,32 @@ export function idSet(ids: unknown): string[] {
   return [...new Set(ids.filter((id): id is string => typeof id === 'string' && UUID.test(id)).map((id) => id.toLowerCase()))];
 }
 
+/** Like the server's sync.text_set: trimmed strings, blanks dropped, unique ignoring case (first spelling), in order. */
+export function textSet(values: unknown): string[] {
+  if (!Array.isArray(values)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const value of values) {
+    if (typeof value !== 'string') continue;
+    const text = value.trim();
+    const key = text.toLowerCase();
+    if (text === '' || seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+  }
+  return out;
+}
+
 /** Like the server's sync.duration: whole positive minutes, else none. */
 export function wholeMinutes(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   const minutes = Math.round(value);
   return minutes >= 1 && minutes <= 2147483647 ? minutes : null;
+}
+
+/** Two ISO stamps for the same instant (the server and the device may format them differently). */
+function sameInstant(a: string | undefined, b: string | undefined): boolean {
+  return a !== undefined && b !== undefined && Date.parse(a) === Date.parse(b);
 }
 
 function hhmm(time: string | null): string | null {
@@ -167,6 +193,7 @@ const FIELD_TO_KEY = {
   tag_ids: 'tagIds',
   parent_id: 'parentId',
   checklist: 'checklist',
+  keywords: 'keywords',
   completed_at: 'completedAt',
   deleted_at: 'deletedAt',
   captured_at: 'capturedAt',
@@ -179,7 +206,7 @@ export const taskEntity: EntityDef<Task> = {
   name: 'task',
   table: 'tasks',
   columns:
-    'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, ' +
+    'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, keywords, ' +
     'completed_at, deleted_at, captured_at, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
@@ -201,10 +228,26 @@ export const taskEntity: EntityDef<Task> = {
       tagIds: f.tag_ids ?? [],
       parentId: f.parent_id ?? null,
       checklist: f.checklist ?? [],
+      keywords: f.keywords ?? [],
       completedAt: f.completed_at ?? null,
       deletedAt: f.deleted_at ?? null,
       capturedAt: f.captured_at,
     };
+  },
+  // Like the server: the AI may correct a title still exactly as captured (and nothing else the
+  // owner set); the AI never empties a date whose time the owner set (review finding F5).
+  mayApply(task, field, change, fields) {
+    const stamp = task.fieldEditedAt[field];
+    const source = task.fieldSource[field];
+    if (field === 'title' && change.source === 'ai' && source === 'owner' && sameInstant(stamp, task.fieldEditedAt.captured_at)) {
+      return stamp === undefined || Date.parse(change.edited_at) > Date.parse(stamp);
+    }
+    if (!wins(change.edited_at, change.source, stamp, source)) return false;
+    if (change.source === 'ai' && fields[field] == null) {
+      if (field === 'due_date' && task.dueTime !== null && task.fieldSource.due_time === 'owner') return false;
+      if (field === 'start_date' && task.startTime !== null && task.fieldSource.start_time === 'owner') return false;
+    }
+    return true;
   },
   // Like the server: a time only exists with a date; a duration is whole positive minutes;
   // tags are a set of uuids;
@@ -214,6 +257,7 @@ export const taskEntity: EntityDef<Task> = {
     const startTime = task.startDate == null ? null : task.startTime;
     const durationMinutes = wholeMinutes(task.durationMinutes);
     const tagIds = idSet(task.tagIds);
+    const keywords = textSet(task.keywords);
     const parentId = task.parentId == null || task.parentId === task.id ? null : task.parentId;
     const checklist = Array.isArray(task.checklist) ? task.checklist : [];
     return dueTime === task.dueTime &&
@@ -222,9 +266,11 @@ export const taskEntity: EntityDef<Task> = {
       tagIds.length === task.tagIds?.length &&
       tagIds.every((id, i) => id === task.tagIds[i]) &&
       parentId === task.parentId &&
-      checklist === task.checklist
+      checklist === task.checklist &&
+      keywords.length === task.keywords?.length &&
+      keywords.every((k, i) => k === task.keywords[i])
       ? task
-      : { ...task, dueTime, startTime, durationMinutes, tagIds, parentId, checklist };
+      : { ...task, dueTime, startTime, durationMinutes, tagIds, parentId, checklist, keywords };
   },
   // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them).
   keep(task, now) {

@@ -34,6 +34,7 @@ function task(over: Partial<Task> = {}): Task {
     tagIds: [],
     parentId: null,
     checklist: [],
+    keywords: [],
     completedAt: null,
     deletedAt: null,
     capturedAt: at(14, 9),
@@ -229,6 +230,50 @@ describe('applyChanges', () => {
       change(a.id, at(14, 11), { important: true }, 'owner'),
     ]);
     expect(result).toMatchObject({ dueDate: '2026-12-16', important: true, fieldSource: { due_date: 'ai', important: 'owner' } });
+  });
+  it('lets the ai correct a title still exactly as captured, but not one the owner edited (S-04)', () => {
+    const captured = task({
+      title: 'call bob re invoce',
+      fieldEditedAt: { title: at(14, 9), captured_at: at(14, 9) },
+      fieldSource: { title: 'owner', captured_at: 'owner' },
+    });
+    const [fixed] = applyChanges([captured], [change(captured.id, at(14, 10), { title: 'Call Bob about the invoice' }, 'ai')]);
+    expect(fixed).toMatchObject({ title: 'Call Bob about the invoice', fieldSource: { title: 'ai' } });
+
+    const [kept] = applyChanges([captured], [
+      change(captured.id, at(14, 10), { title: 'call bob about the invoice' }, 'owner'),
+      change(captured.id, at(14, 11), { title: 'Call Bob about the invoice' }, 'ai'),
+    ]);
+    expect(kept).toMatchObject({ title: 'call bob about the invoice', fieldSource: { title: 'owner' } });
+  });
+
+  it('never lets an ai change empty a date whose time the owner set (review F5), like the server', () => {
+    const a = task({
+      dueDate: '2026-12-20',
+      dueTime: '10:00',
+      startDate: '2026-12-19',
+      startTime: '08:00',
+      fieldEditedAt: { due_date: at(14, 9), due_time: at(14, 9), start_date: at(14, 9), start_time: at(14, 9) },
+      fieldSource: { due_date: 'ai', due_time: 'owner', start_date: 'ai', start_time: 'owner' },
+    });
+    const [result] = applyChanges([a], [change(a.id, at(14, 10), { due_date: null, start_date: null }, 'ai')]);
+    expect(result).toMatchObject({ dueDate: '2026-12-20', dueTime: '10:00', startDate: '2026-12-19', startTime: '08:00' });
+
+    const aiTime = task({ ...a, id: 'ai-time', fieldSource: { due_date: 'ai', due_time: 'ai' } });
+    const [cleared] = applyChanges([aiTime], [change(aiTime.id, at(14, 10), { due_date: null }, 'ai')]);
+    expect(cleared).toMatchObject({ dueDate: null, dueTime: null });
+  });
+
+  it('keeps keywords as a set: trimmed, unique ignoring case, strings only, like the server', () => {
+    const [created] = applyChanges([], [
+      change('kw', at(14, 10), {
+        title: 'x',
+        raw_input: 'x',
+        captured_at: at(14, 10),
+        keywords: [' Invoice ', 'invoice', '', 5, 'Bob'] as never,
+      }),
+    ]);
+    expect(created.keywords).toEqual(['Invoice', 'Bob']);
   });
 });
 

@@ -1,0 +1,200 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTasks } from '@/hooks/use-tasks';
+import { useTheme } from '@/hooks/use-theme';
+import {
+  type AiChange,
+  canUndo,
+  describeValue,
+  fieldLabel,
+  pendingSuggestions,
+  recentApplied,
+} from '@/lib/ai-changes';
+
+function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/account');
+}
+
+function when(iso: string): string {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+const STATUS_LABEL: Partial<Record<AiChange['status'], string>> = { undone: 'Undone' };
+
+/** Every change the AI made (with Undo) and every suggestion waiting for one tap (FR-007, FR-008). */
+export default function AiActivityScreen() {
+  const theme = useTheme();
+  const { tasks, lists, tags, aiChanges, taskById, undoAi, acceptSuggestion, dismissSuggestion } = useTasks();
+  const [note, setNote] = useState<string | null>(null);
+
+  const suggestions = pendingSuggestions(aiChanges, tasks);
+  const groups = recentApplied(aiChanges);
+  const value = (c: AiChange, v: unknown) => describeValue(c.field, v, lists, tags);
+  const titleOf = (c: AiChange) => taskById.get(c.rowId)?.title ?? 'A task no longer on this device';
+
+  async function undo(ids: string[]) {
+    const { changedSince } = await undoAi(ids);
+    setNote(
+      changedSince.length > 0
+        ? `${changedSince.length === 1 ? 'One field was' : `${changedSince.length} fields were`} changed since, so ${changedSince.length === 1 ? 'it was' : 'they were'} left as ${changedSince.length === 1 ? 'it is' : 'they are'}.`
+        : null,
+    );
+  }
+
+  return (
+    <ThemedView style={styles.container}>
+      <SafeAreaView style={styles.safeArea}>
+        <Pressable role="link" onPress={goBack}>
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            ‹ Back
+          </ThemedText>
+        </Pressable>
+        <ThemedView style={styles.header}>
+          <ThemedText type="subtitle">AI activity</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            What the AI changed and suggests. Undo puts a field back and keeps the AI away from it.
+          </ThemedText>
+        </ThemedView>
+
+        {note ? (
+          <ThemedText type="small" role="status" themeColor="textSecondary">
+            {note}
+          </ThemedText>
+        ) : null}
+
+        <ScrollView contentContainerStyle={styles.content}>
+          <ThemedText type="smallBold">Suggestions</ThemedText>
+          {suggestions.length === 0 ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              Nothing waiting.
+            </ThemedText>
+          ) : (
+            suggestions.map((c) => (
+              <View key={c.id} style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+                <Pressable role="link" onPress={() => router.push(`/task/${c.rowId}`)}>
+                  <ThemedText type="smallBold">{titleOf(c)}</ThemedText>
+                </Pressable>
+                <ThemedText type="small">
+                  {fieldLabel(c.field)}: {value(c, c.before)} → {value(c, c.after)}
+                  {c.confidence !== null ? ` (${Math.round(c.confidence * 100)}% sure)` : ''}
+                </ThemedText>
+                <View style={styles.row}>
+                  <Pressable role="button" onPress={() => void acceptSuggestion(c.id)}>
+                    <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                      Accept
+                    </ThemedText>
+                  </Pressable>
+                  <Pressable role="button" onPress={() => void dismissSuggestion(c.id)}>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      Dismiss
+                    </ThemedText>
+                  </Pressable>
+                </View>
+              </View>
+            ))
+          )}
+
+          <ThemedText type="smallBold" style={styles.section}>
+            Recent changes
+          </ThemedText>
+          {groups.length === 0 ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              The AI hasn&apos;t changed anything yet.
+            </ThemedText>
+          ) : (
+            groups.map((group) => {
+              const undoable = group.filter((c) => canUndo(c, taskById.get(c.rowId)));
+              return (
+                <View key={group[0].batchId ?? group[0].id} style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+                  <View style={styles.row}>
+                    <Pressable role="link" style={styles.grow} onPress={() => router.push(`/task/${group[0].rowId}`)}>
+                      <ThemedText type="smallBold">{titleOf(group[0])}</ThemedText>
+                    </Pressable>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {when(group[0].createdAt)}
+                    </ThemedText>
+                  </View>
+                  {group.map((c) => {
+                    const target = taskById.get(c.rowId);
+                    const status = canUndo(c, target) ? null : (STATUS_LABEL[c.status] ?? 'Changed since');
+                    return (
+                      <View key={c.id} style={styles.row}>
+                        <ThemedText type="small" style={styles.grow}>
+                          {fieldLabel(c.field)}: {value(c, c.before)} → {value(c, c.after)}
+                        </ThemedText>
+                        {status ? (
+                          <ThemedText type="small" themeColor="textSecondary">
+                            {status}
+                          </ThemedText>
+                        ) : (
+                          <Pressable role="button" accessibilityLabel={`Undo ${fieldLabel(c.field)}`} onPress={() => void undo([c.id])}>
+                            <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                              Undo
+                            </ThemedText>
+                          </Pressable>
+                        )}
+                      </View>
+                    );
+                  })}
+                  {undoable.length > 1 ? (
+                    <Pressable role="button" onPress={() => void undo(undoable.map((c) => c.id))}>
+                      <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                        Undo all {undoable.length}
+                      </ThemedText>
+                    </Pressable>
+                  ) : null}
+                </View>
+              );
+            })
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
+  safeArea: {
+    flex: 1,
+    maxWidth: MaxContentWidth,
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.four,
+    gap: Spacing.three,
+  },
+  header: {
+    gap: Spacing.half,
+  },
+  content: {
+    gap: Spacing.two,
+    paddingBottom: Spacing.four,
+  },
+  section: {
+    marginTop: Spacing.three,
+  },
+  card: {
+    gap: Spacing.one,
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  grow: {
+    flex: 1,
+  },
+});

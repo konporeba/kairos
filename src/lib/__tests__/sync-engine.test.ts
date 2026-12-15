@@ -1,3 +1,4 @@
+import type { AiChange } from '@/lib/ai-changes';
 import type { EntityRows } from '@/lib/entities';
 import { createLocalStore, type KeyValue } from '@/lib/local-store-core';
 import { type ApiResult, createSyncEngine, type Fetched, RETRY_DELAYS_MS, SEND_BATCH, type SyncApi } from '@/lib/sync-engine';
@@ -77,6 +78,7 @@ function fakeApi() {
           tagIds: pick('tag_ids', 'tagIds', []),
           parentId: pick('parent_id', 'parentId', null),
           checklist: pick('checklist', 'checklist', []),
+          keywords: pick('keywords', 'keywords', []),
           completedAt: pick('completed_at', 'completedAt', null),
           deletedAt: pick('deleted_at', 'deletedAt', null),
           capturedAt: pick('captured_at', 'capturedAt', ''),
@@ -179,7 +181,7 @@ describe('task sync', () => {
     // The failed refetch is retried even though nothing is queued.
     const fetch = jest.spyOn(server.api, 'fetchRows');
     await jest.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
-    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'task']); // one retry run
+    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'task', 'ai_change']); // one retry run
     expect(sync.getState().syncState).toBe('idle');
     sync.stop();
   });
@@ -902,6 +904,72 @@ describe('subtasks', () => {
     await sync.update(id, { checklist: [{ id: 'i1', text: 'passport', done: false }] });
     await sync.update(id, { checklist: [{ id: 'i1', text: 'passport', done: true }] });
     expect(sync.getState().tasks.find((t) => t.id === id)?.checklist).toEqual([{ id: 'i1', text: 'passport', done: true }]);
+    sync.stop();
+  });
+});
+
+describe('AI change log (S-04)', () => {
+  const T1 = uuidOf(901);
+  const base: Task = {
+    id: T1, title: 'Call Bob about the invoice', rawInput: 'call bob re invoce', dueDate: null, dueTime: null,
+    important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null,
+    listId: uuidOf(801), tagIds: [], parentId: null, checklist: [], keywords: ['invoice'], completedAt: null,
+    deletedAt: null, capturedAt: '2026-12-14T09:00:00.000Z',
+    fieldEditedAt: { title: '2026-12-14T09:01:00.000Z', list_id: '2026-12-14T09:01:00.000Z', keywords: '2026-12-14T09:01:00.000Z' },
+    fieldSource: { title: 'ai', list_id: 'ai', keywords: 'ai' },
+  };
+  const log = (id: string, field: string, before: unknown, after: unknown, kind: AiChange['kind'] = 'applied'): AiChange => ({
+    id, rowId: T1, field, before, after, confidence: 0.95, model: 'jev-1.14.0', kind, status: 'active', batchId: 'b1',
+    createdAt: '2026-12-14T09:01:00.000Z', fieldEditedAt: {}, fieldSource: {},
+  });
+
+  /** An engine whose device copy already holds the task and its log (offline, so nothing is sent). */
+  async function withLog(task: Task, changes: AiChange[]) {
+    const store = createLocalStore(memoryKeyValue());
+    await store.saveRows(OWNER, 'task', [task], '2026-12-14T09:02:00.000Z');
+    await store.saveRows(OWNER, 'ai_change', changes, '2026-12-14T09:02:00.000Z');
+    const server = fakeApi();
+    server.setSession(false);
+    let n = 0;
+    const sync = createSyncEngine({ ownerId: OWNER, store, api: server.api, now: () => new Date(2026, 11, 14, 10, 0), newId: () => `c-${++n}` });
+    await sync.ready;
+    return { sync, store };
+  }
+
+  it('undoes AI changes as owner edits and marks them undone', async () => {
+    const { sync, store } = await withLog(base, [log('a1', 'title', 'call bob re invoce', base.title), log('a2', 'list_id', null, base.listId)]);
+    const result = await sync.undoAi(['a1', 'a2']);
+    expect(result).toEqual({ undone: ['a1', 'a2'], changedSince: [] });
+    const [task] = sync.getState().tasks;
+    expect(task).toMatchObject({ title: 'call bob re invoce', listId: null, fieldSource: { title: 'owner', list_id: 'owner' } });
+    expect(sync.getState().aiChanges.map((c) => [c.id, c.status])).toEqual([['a1', 'undone'], ['a2', 'undone']]);
+    // One change for the task (both fields), then one per log row.
+    const { outbox } = await store.loadState(OWNER);
+    expect(outbox.map((c) => [c.entity, c.row_id, c.fields])).toEqual([
+      ['task', T1, { title: 'call bob re invoce', list_id: null }],
+      ['ai_change', 'a1', { status: 'undone' }],
+      ['ai_change', 'a2', { status: 'undone' }],
+    ]);
+    sync.stop();
+  });
+
+  it('leaves a field the owner changed since, and reports it', async () => {
+    const edited = { ...base, title: 'Call Bob today', fieldSource: { ...base.fieldSource, title: 'owner' as const } };
+    const { sync } = await withLog(edited, [log('a1', 'title', 'call bob re invoce', base.title)]);
+    expect(await sync.undoAi(['a1'])).toEqual({ undone: [], changedSince: ['a1'] });
+    expect(sync.getState().tasks[0].title).toBe('Call Bob today');
+    expect(sync.getState().aiChanges[0].status).toBe('active');
+    expect(sync.getState().pendingCount).toBe(0);
+    sync.stop();
+  });
+
+  it('accepts a suggestion as the owner\'s own value, and dismisses another', async () => {
+    const { sync } = await withLog(base, [log('s1', 'important', null, true, 'suggested'), log('s2', 'urgent', null, true, 'suggested')]);
+    expect(await sync.acceptSuggestion('s1')).toBe(true);
+    await sync.dismissSuggestion('s2');
+    expect(sync.getState().tasks[0]).toMatchObject({ important: true, urgent: null, fieldSource: { important: 'owner' } });
+    expect(sync.getState().aiChanges.map((c) => [c.id, c.status])).toEqual([['s1', 'accepted'], ['s2', 'dismissed']]);
+    expect(await sync.acceptSuggestion('s1')).toBe(false);
     sync.stop();
   });
 });

@@ -109,6 +109,16 @@ export default function AccountScreen() {
 
         <ScheduledJobs />
 
+        <Pressable
+          role="link"
+          onPress={() => router.push('/ai-activity')}
+          style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
+          <ThemedText type="smallBold">AI activity</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            What the AI changed and suggests, with Undo
+          </ThemedText>
+        </Pressable>
+
         <ThemedView style={styles.actions}>
           {canLock ? (
             <Pressable

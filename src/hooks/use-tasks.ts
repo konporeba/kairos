@@ -94,6 +94,9 @@ export function useTasks() {
     restoreTag: engine.restoreTag,
     retry: engine.retry,
     discard: engine.discard,
+    undoAi: engine.undoAi,
+    acceptSuggestion: engine.acceptSuggestion,
+    dismissSuggestion: engine.dismissSuggestion,
   };
 }
 
