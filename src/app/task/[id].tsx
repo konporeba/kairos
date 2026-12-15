@@ -11,15 +11,11 @@ import { showUndo } from '@/components/undo-toast';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
-import { parseCapture, type Priority } from '@/lib/capture-parser';
-import { formatDue, type PendingTask, type TaskFields } from '@/lib/tasks';
+import { parseCapture } from '@/lib/capture-parser';
+import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
+import { formatDay, formatDuration, type PendingTask, type TaskFields } from '@/lib/tasks';
 
-const PRIORITIES: { value: Priority; label: string }[] = [
-  { value: 0, label: 'None' },
-  { value: 1, label: 'Low' },
-  { value: 2, label: 'Medium' },
-  { value: 3, label: 'High' },
-];
+const DURATIONS = [15, 30, 60, 90];
 
 function goBack() {
   if (router.canGoBack()) router.back();
@@ -70,42 +66,140 @@ export default function TaskDetailScreen() {
   );
 }
 
-function TaskEditor({ task }: { task: PendingTask }) {
+/** A date picked from quick choices or typed as words, plus an optional time. */
+type DateDraft = { date: string | null; phrase: string; time: string };
+
+function resolveDate(draft: DateDraft, now: Date) {
+  const phrase = draft.phrase.trim() ? parseCapture(draft.phrase, now, ['time', 'priority']) : null;
+  const phraseDate = phrase?.dueDate ?? null;
+  const parsedTime = draft.time.trim() ? parseCapture(draft.time, now, ['date', 'priority']).dueTime : null;
+  const date = phraseDate ?? draft.date;
+  return {
+    phraseDate,
+    date,
+    time: date ? parsedTime : null,
+    timeWithoutDate: parsedTime !== null && !date,
+    phraseInvalid: draft.phrase.trim() !== '' && phraseDate === null,
+    timeInvalid: draft.time.trim() !== '' && parsedTime === null,
+  };
+}
+
+function DateFields({
+  label,
+  draft,
+  onChange,
+  now,
+}: {
+  label: string;
+  draft: DateDraft;
+  onChange: (next: DateDraft) => void;
+  now: Date;
+}) {
   const theme = useTheme();
-  const { update, remove, restore } = useTasks();
-  const now = new Date();
   const quick = {
     Today: parseCapture('today', now).dueDate,
     Tomorrow: parseCapture('tomorrow', now).dueDate,
     'Next week': parseCapture('next week', now).dueDate,
   };
+  const resolved = resolveDate(draft, now);
+  return (
+    <View style={styles.section}>
+      <ThemedText type="smallBold">{label}</ThemedText>
+      <View style={styles.choices} role="radiogroup" accessibilityLabel={label}>
+        {(Object.keys(quick) as (keyof typeof quick)[]).map((name) => (
+          <Choice
+            key={name}
+            label={name}
+            selected={!resolved.phraseDate && draft.date === quick[name]}
+            onPress={() => onChange({ ...draft, date: quick[name], phrase: '' })}
+          />
+        ))}
+        <Choice
+          label="None"
+          selected={!resolved.phraseDate && draft.date === null}
+          onPress={() => onChange({ ...draft, date: null, phrase: '' })}
+        />
+      </View>
+      <ThemedTextInput
+        value={draft.phrase}
+        onChangeText={(phrase) => onChange({ ...draft, phrase })}
+        placeholder="Or type a date — e.g. fri, 20 dec, in 3 days"
+        accessibilityLabel={`${label} as words`}
+      />
+      <ThemedTextInput
+        value={draft.time}
+        onChangeText={(time) => onChange({ ...draft, time })}
+        placeholder="Time (optional) — e.g. 15:00 or 3pm"
+        accessibilityLabel={`${label} time`}
+        autoCapitalize="none"
+      />
+      {resolved.timeInvalid ? (
+        <ThemedText type="small" style={{ color: theme.accent }}>
+          Not a time Kairos understands
+        </ThemedText>
+      ) : resolved.timeWithoutDate ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          A time needs a date; pick one above.
+        </ThemedText>
+      ) : null}
+      <ThemedText type="small" themeColor="textSecondary">
+        {label}: {resolved.date ? formatDay(resolved.date, resolved.time, now) : 'no date'}
+      </ThemedText>
+    </View>
+  );
+}
+
+function TaskEditor({ task }: { task: PendingTask }) {
+  const theme = useTheme();
+  const { update, remove, restore } = useTasks();
+  const now = new Date();
 
   const [title, setTitle] = useState(task.title);
-  const [dueDate, setDueDate] = useState<string | null>(task.dueDate);
-  const [datePhrase, setDatePhrase] = useState('');
-  const [timeText, setTimeText] = useState(task.dueTime ?? '');
-  const [priority, setPriority] = useState<Priority>(task.priority);
+  const [due, setDue] = useState<DateDraft>({ date: task.dueDate, phrase: '', time: task.dueTime ?? '' });
+  const [start, setStart] = useState<DateDraft>({ date: task.startDate ?? null, phrase: '', time: task.startTime ?? '' });
+  const [important, setImportant] = useState<boolean | null>(task.important ?? null);
+  const [urgent, setUrgent] = useState<boolean | null>(task.urgent ?? null);
+  const [durationText, setDurationText] = useState(task.durationMinutes ? String(task.durationMinutes) : '');
   const [error, setError] = useState<string | null>(null);
 
-  const phrase = datePhrase.trim() ? parseCapture(datePhrase, now, ['time', 'priority']) : null;
-  const phraseDate = phrase?.dueDate ?? null;
-  const parsedTime = timeText.trim() ? parseCapture(timeText, now, ['date', 'priority']).dueTime : null;
-  const timeInvalid = timeText.trim() !== '' && parsedTime === null;
-  const effectiveDate = phraseDate ?? dueDate;
-  const preview = formatDue({ ...task, dueDate: effectiveDate, dueTime: effectiveDate ? parsedTime : null, completedAt: null }, now);
+  const dueResolved = resolveDate(due, now);
+  const startResolved = resolveDate(start, now);
+  // A task cannot be due before it starts: the due date moves to the start date on save.
+  const dueMoves = startResolved.date !== null && dueResolved.date !== null && startResolved.date > dueResolved.date;
+  const nextDue = dueMoves ? startResolved.date : dueResolved.date;
+  const durationTrimmed = durationText.trim();
+  const duration = durationTrimmed === '' ? null : /^\d{1,4}$/.test(durationTrimmed) ? Number(durationTrimmed) : NaN;
+  const durationInvalid = Number.isNaN(duration) || duration === 0;
+
+  const priority = quadrantOf({ important, urgent, dueDate: nextDue, completedAt: task.completedAt }, now);
+  const reason =
+    priority.urgentReason === 'marked'
+      ? 'marked urgent'
+      : priority.urgentReason === 'overdue'
+        ? 'overdue'
+        : priority.urgentReason === 'due-soon' && nextDue
+          ? `due ${formatDay(nextDue, null, now).toLowerCase()}`
+          : null;
 
   async function save() {
     const nextTitle = title.trim();
     if (!nextTitle) return setError('A task needs a title.');
-    if (datePhrase.trim() && !phraseDate) return setError(`Couldn't understand the date "${datePhrase.trim()}".`);
-    if (timeInvalid) return setError(`Couldn't understand the time "${timeText.trim()}".`);
-    const nextTime = effectiveDate ? parsedTime : null;
+    for (const [name, r] of [['due', dueResolved], ['start', startResolved]] as const) {
+      if (r.phraseInvalid) return setError(`Couldn't understand the ${name} date.`);
+      if (r.timeInvalid) return setError(`Couldn't understand the ${name} time.`);
+    }
+    if (durationInvalid) return setError('Duration is a number of minutes, e.g. 45.');
 
     const fields: TaskFields = {};
     if (nextTitle !== task.title) fields.title = nextTitle;
-    if (effectiveDate !== task.dueDate) fields.due_date = effectiveDate;
-    if (nextTime !== task.dueTime) fields.due_time = nextTime;
-    if (priority !== task.priority) fields.priority = priority;
+    if (nextDue !== task.dueDate) fields.due_date = nextDue;
+    const nextDueTime = nextDue ? dueResolved.time : null;
+    if (nextDueTime !== task.dueTime) fields.due_time = nextDueTime;
+    if (startResolved.date !== (task.startDate ?? null)) fields.start_date = startResolved.date;
+    if (startResolved.time !== (task.startTime ?? null)) fields.start_time = startResolved.time;
+    if (important !== (task.important ?? null)) fields.important = important;
+    if (urgent !== (task.urgent ?? null)) fields.urgent = urgent;
+    if (duration !== (task.durationMinutes ?? null)) fields.duration_minutes = duration;
 
     try {
       if (Object.keys(fields).length > 0) await update(task.id, fields);
@@ -138,66 +232,62 @@ function TaskEditor({ task }: { task: PendingTask }) {
       </View>
 
       <View style={styles.section}>
-        <ThemedText type="smallBold">Date</ThemedText>
-        <View style={styles.choices} role="radiogroup">
-          {(Object.keys(quick) as (keyof typeof quick)[]).map((label) => (
-            <Choice
-              key={label}
-              label={label}
-              selected={!phraseDate && dueDate === quick[label]}
-              onPress={() => {
-                setDueDate(quick[label]);
-                setDatePhrase('');
-              }}
-            />
-          ))}
-          <Choice
-            label="None"
-            selected={!phraseDate && dueDate === null}
-            onPress={() => {
-              setDueDate(null);
-              setDatePhrase('');
-            }}
-          />
-        </View>
-        <ThemedTextInput
-          value={datePhrase}
-          onChangeText={setDatePhrase}
-          placeholder="Or type a date — e.g. fri, 20 dec, in 3 days"
-          accessibilityLabel="Date as words"
-        />
-      </View>
-
-      <View style={styles.section}>
-        <ThemedText type="smallBold">Time (optional)</ThemedText>
-        <ThemedTextInput
-          value={timeText}
-          onChangeText={setTimeText}
-          placeholder="e.g. 15:00 or 3pm"
-          accessibilityLabel="Time"
-          autoCapitalize="none"
-        />
-        {timeInvalid ? (
-          <ThemedText type="small" style={{ color: theme.accent }}>
-            Not a time Kairos understands
-          </ThemedText>
-        ) : parsedTime && !effectiveDate ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            A time needs a date; pick one above.
-          </ThemedText>
-        ) : null}
+        <ThemedText type="smallBold">Priority</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          Due: {preview ? preview.label : 'no date'}
+          Important
+        </ThemedText>
+        <View style={styles.choices} role="radiogroup" accessibilityLabel="Important">
+          <Choice label="Yes" selected={important === true} onPress={() => setImportant(true)} />
+          <Choice label="No" selected={important === false} onPress={() => setImportant(false)} />
+          <Choice label="Not set" selected={important === null} onPress={() => setImportant(null)} />
+        </View>
+        <ThemedText type="small" themeColor="textSecondary">
+          Urgent
+        </ThemedText>
+        <View style={styles.choices} role="radiogroup" accessibilityLabel="Urgent">
+          <Choice label="Auto" selected={urgent === null} onPress={() => setUrgent(null)} />
+          <Choice label="Yes" selected={urgent === true} onPress={() => setUrgent(true)} />
+          <Choice label="No" selected={urgent === false} onPress={() => setUrgent(false)} />
+        </View>
+        <ThemedText type="small" accessibilityLabel={`Quadrant ${priority.quadrant}: ${QUADRANT_LABEL[priority.quadrant]}`}>
+          Q{priority.quadrant} · {QUADRANT_LABEL[priority.quadrant]}
+          {reason ? ` — ${reason}` : ''}
         </ThemedText>
       </View>
 
+      <DateFields label="Due" draft={due} onChange={setDue} now={now} />
+      <DateFields label="Start" draft={start} onChange={setStart} now={now} />
+      {dueMoves && startResolved.date ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Starts after it is due: the due date moves to {formatDay(startResolved.date, null, now)} on save.
+        </ThemedText>
+      ) : null}
+
       <View style={styles.section}>
-        <ThemedText type="smallBold">Priority</ThemedText>
-        <View style={styles.choices} role="radiogroup">
-          {PRIORITIES.map((p) => (
-            <Choice key={p.value} label={p.label} selected={priority === p.value} onPress={() => setPriority(p.value)} />
+        <ThemedText type="smallBold">Duration</ThemedText>
+        <View style={styles.choices} role="radiogroup" accessibilityLabel="Duration">
+          {DURATIONS.map((minutes) => (
+            <Choice
+              key={minutes}
+              label={formatDuration(minutes)}
+              selected={duration === minutes}
+              onPress={() => setDurationText(String(minutes))}
+            />
           ))}
+          <Choice label="None" selected={duration === null} onPress={() => setDurationText('')} />
         </View>
+        <ThemedTextInput
+          value={durationText}
+          onChangeText={setDurationText}
+          placeholder="Or type minutes — e.g. 45"
+          accessibilityLabel="Duration in minutes"
+          keyboardType="number-pad"
+        />
+        {durationInvalid ? (
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            A whole number of minutes, more than 0
+          </ThemedText>
+        ) : null}
       </View>
 
       {error ? (

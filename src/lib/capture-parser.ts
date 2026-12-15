@@ -1,10 +1,11 @@
-// On-device parser for one-line captures: understands due dates, times and priority written
-// in plain English, removes those words from the title, and reports them as tokens so the UI
+// On-device parser for one-line captures: understands due dates, times and `!` priority marks
+// written in plain English, removes those words from the title, and reports them as tokens so the UI
 // can show them as chips and let the owner dismiss a kind (keeping those words as typed).
 // Pure and synchronous: capture never waits on the network. All dates are device-local.
 
 export type TokenKind = 'date' | 'time' | 'priority';
-export type Priority = 0 | 1 | 2 | 3;
+/** Strength of a `!` mark: ! / !1 / !low = 1, !! / !2 / !med = 2, !!! / !3 / !high = 3. */
+type Priority = 0 | 1 | 2 | 3;
 
 export type CaptureToken = {
   kind: TokenKind;
@@ -21,7 +22,9 @@ export type ParsedCapture = {
   dueDate: string | null;
   /** HH:mm, 24-hour. */
   dueTime: string | null;
-  priority: Priority;
+  /** From a `!` mark: !!! = important + urgent, !! = important, ! = not important; null = not marked. */
+  important: boolean | null;
+  urgent: boolean | null;
   tokens: CaptureToken[];
 };
 
@@ -48,7 +51,7 @@ const MONTHS: Record<string, number> = {
 };
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const PRIORITY_LABEL = ['None', 'Low', 'Medium', 'High'] as const;
+const PRIORITY_LABEL = ['', 'Not important', 'Important', 'Important · Urgent'] as const;
 
 const WEEKDAY_RE = Object.keys(WEEKDAYS).sort((a, b) => b.length - a.length).join('|');
 const MONTH_RE = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join('|');
@@ -150,7 +153,8 @@ export function parseCapture(text: string, now: Date, ignored: TokenKind[] = [])
     rawInput: text,
     dueDate: date ? isoDate(date) : null,
     dueTime: time ? `${pad(time.h)}:${pad(time.min)}` : null,
-    priority,
+    important: priority === 0 ? null : priority >= 2,
+    urgent: priority === 3 ? true : null,
     tokens: accepted.map(({ start, end, value }) => ({
       kind: value.kind,
       start,

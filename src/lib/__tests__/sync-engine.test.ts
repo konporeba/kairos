@@ -68,7 +68,11 @@ function fakeApi() {
           rawInput: pick('raw_input', 'rawInput', ''),
           dueDate: pick('due_date', 'dueDate', null),
           dueTime: pick('due_time', 'dueTime', null),
-          priority: pick('priority', 'priority', 0),
+          important: pick('important', 'important', null),
+          urgent: pick('urgent', 'urgent', null),
+          startDate: pick('start_date', 'startDate', null),
+          startTime: pick('start_time', 'startTime', null),
+          durationMinutes: pick('duration_minutes', 'durationMinutes', null),
           completedAt: pick('completed_at', 'completedAt', null),
           deletedAt: pick('deleted_at', 'deletedAt', null),
           capturedAt: pick('captured_at', 'capturedAt', ''),
@@ -133,7 +137,7 @@ describe('task sync', () => {
     // Stored and visible while the send is still in flight.
     expect((await store.loadState(OWNER)).outbox).toHaveLength(1);
     expect(sync.getState().tasks).toEqual([
-      expect.objectContaining({ id: taskId, title: 'dentist', dueDate: '2026-12-15', dueTime: '15:00', priority: 3, pending: true }),
+      expect.objectContaining({ id: taskId, title: 'dentist', dueDate: '2026-12-15', dueTime: '15:00', important: true, urgent: true, pending: true }),
     ]);
     expect(sync.getState().pendingCount).toBe(1);
 
@@ -620,6 +624,47 @@ describe('incremental fetch', () => {
     await sync.sync();
     expect(server.fetches.at(-1)).toBeNull();
     expect(sync.getState().tasks.map((t) => t.title)).toEqual(['still open']);
+    sync.stop();
+  });
+});
+
+describe('phase 2 capture and refetch', () => {
+  it('a capture sends only what the owner wrote, so empty fields stay free for the AI', async () => {
+    const { store, server, sync } = setup();
+    server.setSession(false);
+    await sync.capture('call bank');
+    await sync.capture('report fri !!');
+    const [plain, marked] = (await store.loadState(OWNER)).outbox;
+    expect(Object.keys(plain.fields).sort()).toEqual(['captured_at', 'raw_input', 'title']);
+    expect(marked.fields).toMatchObject({ title: 'report', due_date: '2026-12-18', important: true });
+    expect(marked.fields).not.toHaveProperty('urgent');
+    expect(marked.fields).not.toHaveProperty('due_time');
+    sync.stop();
+  });
+
+  it('refetches everything once when the release fetches new columns', async () => {
+    const kv = memoryKeyValue();
+    const server = fakeApi();
+    const meta = `kairos.sync.${OWNER}.meta`;
+    kv.data.set(meta, {
+      version: 2, lastSyncedAt: null, lastError: null,
+      // A cursor from the previous release: fresh, but without `columns`.
+      fetch: { task: { cursor: '2026-12-14T08:00:00.000Z', fullFetchedAt: new Date(2026, 11, 14, 9, 0).toISOString() } },
+    });
+    let n = 0;
+    const sync = createSyncEngine({
+      ownerId: OWNER, store: createLocalStore(kv), api: server.api,
+      now: () => new Date(2026, 11, 14, 10, 0), newId: () => `id-${++n}`,
+    });
+    await sync.ready;
+    // The server already has a task, so the full fetch yields a cursor.
+    await server.api.applyChanges([
+      { id: 'c', entity: 'task', row_id: 't', edited_at: '2026-12-14T08:00:00.000Z', source: 'owner', fields: { title: 't', raw_input: 't', captured_at: '2026-12-14T08:00:00.000Z' } },
+    ]);
+    await sync.sync();
+    await sync.sync();
+    expect(server.fetches[0]).toBeNull(); // full, despite a fresh cursor
+    expect(server.fetches[1]).not.toBeNull(); // then incremental again
     sync.stop();
   });
 });

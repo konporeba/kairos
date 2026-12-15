@@ -9,7 +9,7 @@ const SATURDAY = at(2026, 12, 19);
 describe('parseCapture — dates', () => {
   it('reads a weekday on that weekday as today', () => {
     const p = parseCapture('pay rent fri', FRIDAY);
-    expect(p).toMatchObject({ title: 'pay rent', dueDate: '2026-12-18', dueTime: null, priority: 0 });
+    expect(p).toMatchObject({ title: 'pay rent', dueDate: '2026-12-18', dueTime: null, important: null, urgent: null });
     expect(p.tokens).toEqual([{ kind: 'date', start: 9, end: 12, text: 'fri', label: 'Today' }]);
   });
 
@@ -146,31 +146,41 @@ describe('parseCapture — times', () => {
     expect(p.tokens.map((t) => [t.kind, t.label])).toEqual([
       ['date', 'Tomorrow'],
       ['time', '15:00'],
-      ['priority', 'High'],
+      ['priority', 'Important · Urgent'],
     ]);
   });
 });
 
-describe('parseCapture — priority', () => {
-  it('reads ! marks', () => {
-    expect(parseCapture('a !', MONDAY)).toMatchObject({ title: 'a', priority: 1 });
-    expect(parseCapture('a !!', MONDAY).priority).toBe(2);
-    expect(parseCapture('a !!!', MONDAY).priority).toBe(3);
-    expect(parseCapture('a !!!!', MONDAY).priority).toBe(0);
+describe('parseCapture — priority marks', () => {
+  const marks = (text: string) => {
+    const p = parseCapture(text, MONDAY);
+    return [p.important, p.urgent];
+  };
+
+  it('reads ! marks as importance and urgency', () => {
+    expect(parseCapture('a !', MONDAY)).toMatchObject({ title: 'a', important: false, urgent: null });
+    expect(marks('a !!')).toEqual([true, null]);
+    expect(marks('a !!!')).toEqual([true, true]);
+    expect(marks('a !!!!')).toEqual([null, null]);
   });
 
-  it('reads numbered and named priorities', () => {
-    expect(parseCapture('a !1', MONDAY).priority).toBe(1);
-    expect(parseCapture('a !2', MONDAY).priority).toBe(2);
-    expect(parseCapture('a !3', MONDAY).priority).toBe(3);
-    expect(parseCapture('a !low', MONDAY).priority).toBe(1);
-    expect(parseCapture('a !med', MONDAY).priority).toBe(2);
-    expect(parseCapture('a !Medium', MONDAY).priority).toBe(2);
-    expect(parseCapture('a !high', MONDAY)).toMatchObject({ title: 'a', priority: 3 });
+  it('reads numbered and named marks', () => {
+    expect(marks('a !1')).toEqual([false, null]);
+    expect(marks('a !2')).toEqual([true, null]);
+    expect(marks('a !3')).toEqual([true, true]);
+    expect(marks('a !low')).toEqual([false, null]);
+    expect(marks('a !med')).toEqual([true, null]);
+    expect(marks('a !Medium')).toEqual([true, null]);
+    expect(parseCapture('a !high', MONDAY)).toMatchObject({ title: 'a', important: true, urgent: true });
+  });
+
+  it('labels the chip by what the mark means', () => {
+    expect(parseCapture('a !', MONDAY).tokens[0].label).toBe('Not important');
+    expect(parseCapture('report fri !!', MONDAY).tokens.map((t) => t.label)).toEqual(['Fri 18 Dec', 'Important']);
   });
 
   it('does not read an exclamation at the end of a word', () => {
-    expect(parseCapture('wow!', MONDAY)).toMatchObject({ title: 'wow!', priority: 0 });
+    expect(parseCapture('wow!', MONDAY)).toMatchObject({ title: 'wow!', important: null, urgent: null });
   });
 
   it('parses a full line and removes every understood word', () => {
@@ -179,7 +189,8 @@ describe('parseCapture — priority', () => {
       rawInput: 'dentist tomorrow 3pm !!!',
       dueDate: '2026-12-15',
       dueTime: '15:00',
-      priority: 3,
+      important: true,
+      urgent: true,
     });
   });
 

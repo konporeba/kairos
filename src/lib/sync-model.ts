@@ -46,6 +46,11 @@ export type EntityDef<T extends SyncRow> = {
   fieldToKey: Record<string, keyof T & string>;
   /** A new row from a change's fields, or null when they lack what an insert needs. */
   create(id: string, fields: Record<string, unknown>): Omit<T, 'fieldEditedAt' | 'fieldSource'> | null;
+  /**
+   * Rewrites a change's fields before merging, as the server does (e.g. a retired field still
+   * queued by an older release). `isNew`: the row does not exist yet.
+   */
+  expand?(fields: Record<string, unknown>, isNew: boolean): Record<string, unknown>;
   /** Rules spanning fields, applied after every merge, the same as the server applies them. */
   normalise(row: T): T;
   /** Rows the device keeps between full fetches (the rest are pruned after a sync). */
@@ -70,10 +75,11 @@ export function overlay<T extends SyncRow>(def: EntityDef<T>, rows: T[], outbox:
   for (const change of outbox) {
     if (change.entity !== def.name) continue;
     const existing = byId.get(change.row_id);
-    const names = Object.keys(change.fields);
+    const fields = def.expand ? def.expand(change.fields, !existing) : change.fields;
+    const names = Object.keys(fields);
 
     if (!existing) {
-      const created = def.create(change.row_id, change.fields);
+      const created = def.create(change.row_id, fields);
       if (!created) continue;
       const row = {
         ...created,
@@ -93,7 +99,7 @@ export function overlay<T extends SyncRow>(def: EntityDef<T>, rows: T[], outbox:
       const key = def.fieldToKey[field];
       if (!key) continue;
       if (!wins(change.edited_at, change.source, next.fieldEditedAt[field], next.fieldSource[field])) continue;
-      (next as Record<string, unknown>)[key] = change.fields[field] ?? null;
+      (next as Record<string, unknown>)[key] = fields[field] ?? null;
       next.fieldEditedAt[field] = change.edited_at;
       next.fieldSource[field] = change.source;
     }

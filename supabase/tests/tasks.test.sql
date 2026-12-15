@@ -38,7 +38,9 @@ select is(
   jsonb_build_object(
     'title', '2026-12-14T10:00:00+00:00', 'raw_input', '2026-12-14T10:00:00+00:00',
     'due_date', '2026-12-14T10:00:00+00:00', 'priority', '2026-12-14T10:00:00+00:00',
-    'captured_at', '2026-12-14T10:00:00+00:00'),
+    'captured_at', '2026-12-14T10:00:00+00:00',
+    -- S-02: an S-01 priority is translated to importance/urgency marks.
+    'important', '2026-12-14T10:00:00+00:00', 'urgent', '2026-12-14T10:00:00+00:00'),
   'every given field is stamped with the change''s edit time'
 );
 

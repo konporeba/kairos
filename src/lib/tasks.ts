@@ -2,7 +2,7 @@
 // render the server rows with the device's pending changes (the outbox) applied on top, so
 // offline and online look the same. No storage or network here: everything is unit-testable.
 // Dates are device-local.
-import type { Priority } from '@/lib/capture-parser';
+import { marksFromPriority, quadrantOf } from '@/lib/priority';
 import { type Change, type EntityDef, overlay, type Pending, type ServerRow, type Source } from '@/lib/sync-model';
 
 export type Task = {
@@ -13,7 +13,16 @@ export type Task = {
   dueDate: string | null;
   /** HH:mm, only with a dueDate. */
   dueTime: string | null;
-  priority: Priority;
+  /** The owner's importance mark; null = not marked (not important). */
+  important: boolean | null;
+  /** The owner's urgency override; null = automatic from the due date. */
+  urgent: boolean | null;
+  /** YYYY-MM-DD: when work on the task starts; from then on it shows on Today. */
+  startDate: string | null;
+  /** HH:mm, only with a startDate. */
+  startTime: string | null;
+  /** Expected effort in minutes, positive. */
+  durationMinutes: number | null;
   completedAt: string | null;
   deletedAt: string | null;
   /** Device time of capture (ISO). */
@@ -32,7 +41,11 @@ export type TaskFields = Partial<{
   raw_input: string;
   due_date: string | null;
   due_time: string | null;
-  priority: Priority;
+  important: boolean | null;
+  urgent: boolean | null;
+  start_date: string | null;
+  start_time: string | null;
+  duration_minutes: number | null;
   completed_at: string | null;
   deleted_at: string | null;
   captured_at: string;
@@ -44,7 +57,11 @@ export type TaskRow = {
   raw_input: string;
   due_date: string | null;
   due_time: string | null;
-  priority: number;
+  important?: boolean | null;
+  urgent?: boolean | null;
+  start_date?: string | null;
+  start_time?: string | null;
+  duration_minutes?: number | null;
   completed_at: string | null;
   deleted_at: string | null;
   captured_at: string;
@@ -58,8 +75,12 @@ export function taskFromRow(row: TaskRow): Task {
     title: row.title,
     rawInput: row.raw_input,
     dueDate: row.due_date,
-    dueTime: row.due_time ? row.due_time.slice(0, 5) : null, // Postgres sends HH:mm:ss
-    priority: clampPriority(row.priority),
+    dueTime: hhmm(row.due_time), // Postgres sends HH:mm:ss
+    important: row.important ?? null,
+    urgent: row.urgent ?? null,
+    startDate: row.start_date ?? null,
+    startTime: hhmm(row.start_time ?? null),
+    durationMinutes: row.duration_minutes ?? null,
     completedAt: row.completed_at,
     deletedAt: row.deleted_at,
     capturedAt: row.captured_at,
@@ -68,8 +89,8 @@ export function taskFromRow(row: TaskRow): Task {
   };
 }
 
-function clampPriority(n: number): Priority {
-  return (n >= 0 && n <= 3 ? n : 0) as Priority;
+function hhmm(time: string | null): string | null {
+  return time ? time.slice(0, 5) : null;
 }
 
 const FIELD_TO_KEY = {
@@ -77,7 +98,11 @@ const FIELD_TO_KEY = {
   raw_input: 'rawInput',
   due_date: 'dueDate',
   due_time: 'dueTime',
-  priority: 'priority',
+  important: 'important',
+  urgent: 'urgent',
+  start_date: 'startDate',
+  start_time: 'startTime',
+  duration_minutes: 'durationMinutes',
   completed_at: 'completedAt',
   deleted_at: 'deletedAt',
   captured_at: 'capturedAt',
@@ -90,7 +115,8 @@ export const taskEntity: EntityDef<Task> = {
   name: 'task',
   table: 'tasks',
   columns:
-    'id, title, raw_input, due_date, due_time, priority, completed_at, deleted_at, captured_at, field_edited_at, field_source, updated_at',
+    'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, ' +
+    'completed_at, deleted_at, captured_at, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
   create(id, fields) {
@@ -102,14 +128,31 @@ export const taskEntity: EntityDef<Task> = {
       rawInput: f.raw_input,
       dueDate: f.due_date ?? null,
       dueTime: f.due_time ?? null,
-      priority: f.priority ?? 0,
+      important: f.important ?? null,
+      urgent: f.urgent ?? null,
+      startDate: f.start_date ?? null,
+      startTime: f.start_time ?? null,
+      durationMinutes: f.duration_minutes ?? null,
       completedAt: f.completed_at ?? null,
       deletedAt: f.deleted_at ?? null,
       capturedAt: f.captured_at,
     };
   },
-  // Like the server: a time only exists with a date.
-  normalise: (task) => (task.dueDate === null && task.dueTime !== null ? { ...task, dueTime: null } : task),
+  // A change queued by an S-01 app still carries `priority`: translate it like the server.
+  expand(fields, isNew) {
+    if (!('priority' in fields) || 'important' in fields || 'urgent' in fields) return fields;
+    const { priority, ...rest } = fields;
+    return { ...rest, ...marksFromPriority(Number(priority), isNew) };
+  },
+  // Like the server: a time only exists with a date; a duration is positive.
+  normalise(task) {
+    const dueTime = task.dueDate == null ? null : task.dueTime;
+    const startTime = task.startDate == null ? null : task.startTime;
+    const durationMinutes = task.durationMinutes != null && task.durationMinutes > 0 ? task.durationMinutes : null;
+    return dueTime === task.dueTime && startTime === task.startTime && durationMinutes === task.durationMinutes
+      ? task
+      : { ...task, dueTime, startTime, durationMinutes };
+  },
   // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them).
   keep(task, now) {
     const recent = (iso: string | null) => iso === null || now.getTime() - Date.parse(iso) <= COMPLETED_KEPT_MS;
@@ -151,41 +194,57 @@ function cmpTime(a: string, b: string): number {
   return Date.parse(a) - Date.parse(b);
 }
 
+/** Whether a task is on Today because its start date has arrived (not because of its due date). */
+export function startedToday(task: Task, now: Date): boolean {
+  const today = localDay(now);
+  return task.startDate != null && task.startDate <= today && !(task.dueDate != null && task.dueDate <= today);
+}
+
 /**
- * Today: due today or overdue, plus undated tasks captured today; open ones and those
- * completed today. Overdue first, then timed before untimed, then priority, then capture
- * order; completed-today last.
+ * Today: due today or overdue, started (start date today or earlier), plus undated tasks
+ * captured today; open ones and those completed today. Quadrant 1→4, then overdue first,
+ * timed before untimed, capture order; completed-today last.
  */
 export function todayTasks<T extends Task>(tasks: T[], now: Date): T[] {
   const today = localDay(now);
   const picked = tasks.filter((t) => {
     if (t.deletedAt) return false;
     if (t.completedAt && dayOf(t.completedAt) !== today) return false;
-    return t.dueDate !== null ? t.dueDate <= today : dayOf(t.capturedAt) === today;
+    if (t.startDate != null && t.startDate <= today) return true;
+    if (t.dueDate != null) return t.dueDate <= today;
+    return t.startDate == null && dayOf(t.capturedAt) === today;
   });
+  const quadrant = byQuadrant(picked, now);
   return picked.sort(
     (a, b) =>
       Number(a.completedAt !== null) - Number(b.completedAt !== null) ||
+      quadrant(a) - quadrant(b) ||
       cmp(a.dueDate ?? today, b.dueDate ?? today) ||
-      cmpNullsLast(a.dueTime, b.dueTime) ||
-      b.priority - a.priority ||
+      cmpNullsLast(a.dueTime ?? a.startTime, b.dueTime ?? b.startTime) ||
       cmpTime(a.capturedAt, b.capturedAt) ||
       cmp(a.id, b.id),
   );
 }
 
+/** Quadrant per task, computed once per sort. */
+function byQuadrant(tasks: Task[], now: Date): (t: Task) => number {
+  const q = new Map(tasks.map((t) => [t.id, quadrantOf(t, now).quadrant]));
+  return (t) => q.get(t.id) ?? 4;
+}
+
 /**
- * List: every open task by due date (undated last), then priority, then newest capture;
+ * List: every open task by due date (undated last), then quadrant, then newest capture;
  * and, separately, tasks completed in the last 7 days, most recent first.
  */
 export function listTasks<T extends Task>(tasks: T[], now: Date): { open: T[]; completed: T[] } {
   const live = tasks.filter((t) => !t.deletedAt);
-  const open = live
-    .filter((t) => !t.completedAt)
+  const openTasks = live.filter((t) => !t.completedAt);
+  const quadrant = byQuadrant(openTasks, now);
+  const open = openTasks
     .sort(
       (a, b) =>
         cmpNullsLast(a.dueDate, b.dueDate) ||
-        b.priority - a.priority ||
+        quadrant(a) - quadrant(b) ||
         cmpTime(b.capturedAt, a.capturedAt) ||
         cmp(a.id, b.id),
     );
@@ -198,21 +257,32 @@ export function listTasks<T extends Task>(tasks: T[], now: Date): { open: T[]; c
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** "Today 15:00", "Tomorrow", "Fri 19 Dec", "Tue 5 Jan 2027"; overdue when an open task's date is past. */
-export function formatDue(task: Task, now: Date): { label: string; overdue: boolean } | null {
-  if (!task.dueDate) return null;
-  const [y, m, d] = task.dueDate.split('-').map(Number);
-  const due = new Date(y, m - 1, d);
-  const today = localDay(now);
+/** "Today 15:00", "Tomorrow", "Fri 19 Dec", "Tue 5 Jan 2027". */
+export function formatDay(date: string, time: string | null, now: Date): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const day = new Date(y, m - 1, d);
   const shift = (days: number) => localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days));
   let label: string;
-  if (task.dueDate === today) label = 'Today';
-  else if (task.dueDate === shift(1)) label = 'Tomorrow';
-  else if (task.dueDate === shift(-1)) label = 'Yesterday';
+  if (date === localDay(now)) label = 'Today';
+  else if (date === shift(1)) label = 'Tomorrow';
+  else if (date === shift(-1)) label = 'Yesterday';
   else {
-    label = `${DAY_SHORT[due.getDay()]} ${d} ${MONTH_SHORT[m - 1]}`;
+    label = `${DAY_SHORT[day.getDay()]} ${d} ${MONTH_SHORT[m - 1]}`;
     if (y !== now.getFullYear()) label += ` ${y}`;
   }
-  if (task.dueTime) label += ` ${task.dueTime}`;
-  return { label, overdue: !task.completedAt && task.dueDate < today };
+  return time ? `${label} ${time}` : label;
+}
+
+/** The due date as a label; overdue when an open task's date is past. */
+export function formatDue(task: Task, now: Date): { label: string; overdue: boolean } | null {
+  if (!task.dueDate) return null;
+  return { label: formatDay(task.dueDate, task.dueTime, now), overdue: !task.completedAt && task.dueDate < localDay(now) };
+}
+
+/** "45 min", "1 h", "1 h 30 min". */
+export function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }

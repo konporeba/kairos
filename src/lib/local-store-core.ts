@@ -25,8 +25,11 @@ export type KeyValue = {
 /** A change the server rejected for its data; kept (never dropped) until the owner retries or discards it. */
 export type QuarantinedChange = { change: Change; error: string; at: string };
 
-/** Per entity: the newest server `updated_at` fetched, and when the last full fetch ran. */
-export type FetchState = { cursor: string | null; fullFetchedAt: string | null };
+/**
+ * Per entity: the newest server `updated_at` fetched, when the last full fetch ran, and the
+ * columns it fetched (a release that adds columns refetches everything once).
+ */
+export type FetchState = { cursor: string | null; fullFetchedAt: string | null; columns?: string };
 
 export type StoredState = {
   rows: EntityRows;

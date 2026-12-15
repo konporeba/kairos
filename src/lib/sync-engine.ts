@@ -269,8 +269,13 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
   /** Fetches one entity (full or changed rows) and stores it. False when the run must stop. */
   async function fetchEntity(entity: EntityName): Promise<boolean> {
     const at = now();
-    const { cursor, fullFetchedAt } = fetchState[entity];
-    const full = cursor === null || fullFetchedAt === null || at.getTime() - Date.parse(fullFetchedAt) >= FULL_FETCH_EVERY_MS;
+    const def = ENTITIES[entity];
+    const { cursor, fullFetchedAt, columns } = fetchState[entity];
+    const full =
+      cursor === null ||
+      fullFetchedAt === null ||
+      columns !== def.columns || // rows stored by an older release lack the new fields
+      at.getTime() - Date.parse(fullFetchedAt) >= FULL_FETCH_EVERY_MS;
     const fetched = await api.fetchRows(entity, full ? null : cursor, at);
     if (stopped) return false;
     if (!fetched.ok) {
@@ -284,11 +289,11 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       if (!stopped) await fail({ network: true, message: 'Waiting for sign-in to refresh' });
       return false;
     }
-    const def = ENTITIES[entity];
     const next = (full ? fetched.data.rows : mergeRows(rows[entity], fetched.data.rows)).filter((r) => def.keep(r, at));
     const nextFetch: FetchState = {
       cursor: full ? fetched.data.newest : later(cursor, fetched.data.newest),
       fullFetchedAt: full ? at.toISOString() : fullFetchedAt,
+      columns: full ? def.columns : columns,
     };
     const syncedAt = at.toISOString();
     await store.saveRows(ownerId, entity, next, syncedAt, nextFetch);
@@ -406,14 +411,14 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       const taskId = newId();
       await task(taskId, (editedAt) => {
         const parsed = parseCapture(text, new Date(editedAt), ignored);
-        return {
-          title: parsed.title,
-          raw_input: parsed.rawInput,
-          due_date: parsed.dueDate,
-          due_time: parsed.dueTime,
-          priority: parsed.priority,
-          captured_at: editedAt,
-        };
+        // Only what the owner wrote is sent: a field left empty gets no "set by the owner" stamp,
+        // so the AI (S-04) may still fill it.
+        const fields: TaskFields = { title: parsed.title, raw_input: parsed.rawInput, captured_at: editedAt };
+        if (parsed.dueDate !== null) fields.due_date = parsed.dueDate;
+        if (parsed.dueTime !== null) fields.due_time = parsed.dueTime;
+        if (parsed.important !== null) fields.important = parsed.important;
+        if (parsed.urgent !== null) fields.urgent = parsed.urgent;
+        return fields;
       });
       return taskId;
     },

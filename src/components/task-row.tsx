@@ -5,20 +5,21 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDue, type PendingTask } from '@/lib/tasks';
-
-const PRIORITY_MARK = ['', '!', '!!', '!!!'] as const;
-const PRIORITY_NAME = ['', 'low priority', 'medium priority', 'high priority'] as const;
+import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
+import { formatDay, formatDue, type PendingTask, startedToday } from '@/lib/tasks';
 
 /**
- * Checkbox, title, due date/time (overdue in the accent colour), priority marker and a
- * "not synced" mark. The checkbox completes / un-completes; tapping the row opens the editor.
+ * Checkbox, title, due date/time (overdue in the accent colour), start date when that is why
+ * the task is on Today, quadrant badge (Q1–Q4) and a "not synced" mark. The checkbox
+ * completes / un-completes; tapping the row opens the editor.
  */
 export function TaskRow({ task, now }: { task: PendingTask; now: Date }) {
   const theme = useTheme();
   const { complete } = useTasks();
   const due = formatDue(task, now);
   const done = task.completedAt !== null;
+  const { quadrant } = quadrantOf(task, now);
+  const started = !done && startedToday(task, now) && task.startDate ? formatDay(task.startDate, task.startTime, now) : null;
 
   return (
     <View style={[styles.row, { borderBottomColor: theme.backgroundSelected }]}>
@@ -48,7 +49,7 @@ export function TaskRow({ task, now }: { task: PendingTask; now: Date }) {
           accessibilityLabel={`${task.title}${done ? ', done' : ''}`}>
           {task.title}
         </ThemedText>
-        {due || task.pending ? (
+        {due || started || task.pending ? (
           <View style={styles.meta}>
             {due ? (
               <ThemedText
@@ -56,6 +57,11 @@ export function TaskRow({ task, now }: { task: PendingTask; now: Date }) {
                 themeColor={due.overdue ? undefined : 'textSecondary'}
                 style={due.overdue ? { color: theme.accent } : undefined}>
                 {due.overdue ? `Overdue · ${due.label}` : due.label}
+              </ThemedText>
+            ) : null}
+            {started ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                {started === 'Today' ? 'Starts today' : `Started ${started}`}
               </ThemedText>
             ) : null}
             {task.pending ? (
@@ -66,14 +72,22 @@ export function TaskRow({ task, now }: { task: PendingTask; now: Date }) {
           </View>
         ) : null}
       </Pressable>
-      {task.priority > 0 ? (
-        <ThemedText
-          type="smallBold"
-          accessibilityLabel={PRIORITY_NAME[task.priority]}
-          style={{ color: task.priority === 3 ? theme.accent : theme.textSecondary }}>
-          {PRIORITY_MARK[task.priority]}
-        </ThemedText>
-      ) : null}
+      {done ? null : (
+        <View
+          accessibilityLabel={QUADRANT_LABEL[quadrant]}
+          style={[
+            styles.badge,
+            quadrant === 1
+              ? { backgroundColor: theme.accent }
+              : { borderColor: quadrant === 4 ? theme.backgroundSelected : theme.textSecondary, borderWidth: 1 },
+          ]}>
+          <ThemedText
+            type="smallBold"
+            style={[styles.badgeText, { color: quadrant === 1 ? theme.onAccent : theme.textSecondary }]}>
+            Q{quadrant}
+          </ThemedText>
+        </View>
+      )}
     </View>
   );
 }
@@ -110,5 +124,14 @@ const styles = StyleSheet.create({
   },
   done: {
     textDecorationLine: 'line-through',
+  },
+  badge: {
+    marginTop: 1,
+    paddingHorizontal: Spacing.two,
+    borderRadius: 999,
+  },
+  badgeText: {
+    fontSize: 12,
+    lineHeight: 20,
   },
 });

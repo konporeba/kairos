@@ -1,5 +1,16 @@
 import type { Change, Source } from '@/lib/sync-model';
-import { applyChanges, formatDue, listTasks, localDay, type Task, taskEntity, taskFromRow, todayTasks } from '@/lib/tasks';
+import {
+  applyChanges,
+  formatDue,
+  formatDuration,
+  listTasks,
+  localDay,
+  startedToday,
+  type Task,
+  taskEntity,
+  taskFromRow,
+  todayTasks,
+} from '@/lib/tasks';
 
 // Device-local times. 2026-12-14 is a Monday.
 const at = (d: number, h = 10, min = 0, m = 12) => new Date(2026, m - 1, d, h, min).toISOString();
@@ -14,7 +25,11 @@ function task(over: Partial<Task> = {}): Task {
     rawInput: `task ${seq}`,
     dueDate: null,
     dueTime: null,
-    priority: 0,
+    important: null,
+    urgent: null,
+    startDate: null,
+    startTime: null,
+    durationMinutes: null,
     completedAt: null,
     deletedAt: null,
     capturedAt: at(14, 9),
@@ -46,27 +61,58 @@ describe('todayTasks', () => {
     expect(ids(todayTasks([late], new Date(2026, 11, 13, 23, 55)))).toEqual(['late']);
   });
 
-  it('orders overdue first, then timed before untimed, then priority, then capture order; completed today last', () => {
+  it('orders by quadrant, then overdue first, timed before untimed, capture order; completed today last', () => {
     const tasks = [
-      task({ title: 'done today', dueDate: '2026-12-14', completedAt: at(14, 11), priority: 3 }),
-      task({ title: 'untimed low', dueDate: '2026-12-14', priority: 1, capturedAt: at(14, 8) }),
-      task({ title: 'untimed high', dueDate: '2026-12-14', priority: 3, capturedAt: at(14, 9) }),
-      task({ title: 'undated high later', priority: 3, capturedAt: at(14, 10) }),
+      task({ title: 'done today', dueDate: '2026-12-14', completedAt: at(14, 11), important: true, urgent: true }),
+      task({ title: 'untimed not important', dueDate: '2026-12-14', important: false, capturedAt: at(14, 8) }),
+      task({ title: 'untimed q1', dueDate: '2026-12-14', important: true, urgent: true, capturedAt: at(14, 9) }),
+      task({ title: 'undated q1 later', important: true, urgent: true, capturedAt: at(14, 10) }),
+      task({ title: 'undated q2', important: true, capturedAt: at(14, 7) }),
       task({ title: 'timed 15:00', dueDate: '2026-12-14', dueTime: '15:00' }),
       task({ title: 'timed 09:00', dueDate: '2026-12-14', dueTime: '09:00' }),
       task({ title: 'overdue newer', dueDate: '2026-12-12' }),
       task({ title: 'overdue older', dueDate: '2026-12-01' }),
+      task({ title: 'undated q4', capturedAt: at(14, 6) }),
     ];
     expect(ids(todayTasks(tasks, NOW))).toEqual([
+      'untimed q1',
+      'undated q1 later',
+      'undated q2',
       'overdue older',
       'overdue newer',
       'timed 09:00',
       'timed 15:00',
-      'untimed high',
-      'undated high later',
-      'untimed low',
+      'untimed not important',
+      'undated q4',
       'done today',
     ]);
+  });
+
+  it('an urgency override moves a task due today out of the urgent quadrants', () => {
+    const tasks = [
+      task({ title: 'not urgent', dueDate: '2026-12-14', urgent: false, capturedAt: at(14, 8) }),
+      task({ title: 'auto urgent', dueDate: '2026-12-14', capturedAt: at(14, 9) }),
+    ];
+    expect(ids(todayTasks(tasks, NOW))).toEqual(['auto urgent', 'not urgent']);
+  });
+
+  it('shows tasks whose start date has arrived, even when due later', () => {
+    const started = task({ title: 'started', startDate: '2026-12-14', dueDate: '2026-12-21' });
+    const startedEarlier = task({ title: 'started earlier', startDate: '2026-12-10' });
+    const startsTomorrow = task({ title: 'starts tomorrow', startDate: '2026-12-15', dueDate: '2026-12-21' });
+    const undatedStartsLater = task({ title: 'captured today, starts later', startDate: '2026-12-16', capturedAt: at(14, 9) });
+    expect(ids(todayTasks([started, startedEarlier, startsTomorrow, undatedStartsLater], NOW)).sort()).toEqual([
+      'started',
+      'started earlier',
+    ]);
+    expect(startedToday(started, NOW)).toBe(true);
+    expect(startedToday(task({ startDate: '2026-12-10', dueDate: '2026-12-14' }), NOW)).toBe(false); // due today: that's why
+  });
+
+  it('treats tasks stored by an older release (no new fields) like unmarked, unstarted tasks', () => {
+    const old = { ...task({ title: 'old', capturedAt: at(14, 9) }) } as Record<string, unknown>;
+    for (const k of ['important', 'urgent', 'startDate', 'startTime', 'durationMinutes']) delete old[k];
+    expect(ids(todayTasks([old as never], NOW))).toEqual(['old']);
   });
 
   it('drops deleted tasks and tasks completed before today', () => {
@@ -77,13 +123,13 @@ describe('todayTasks', () => {
 });
 
 describe('listTasks', () => {
-  it('orders open tasks by due date (undated last), priority, newest capture', () => {
+  it('orders open tasks by due date (undated last), quadrant, newest capture', () => {
     const tasks = [
       task({ title: 'undated old', capturedAt: at(1) }),
       task({ title: 'undated new', capturedAt: at(13) }),
       task({ title: 'later', dueDate: '2026-12-20' }),
-      task({ title: 'soon low', dueDate: '2026-12-15', priority: 1 }),
-      task({ title: 'soon high', dueDate: '2026-12-15', priority: 3 }),
+      task({ title: 'soon low', dueDate: '2026-12-15', important: false }),
+      task({ title: 'soon high', dueDate: '2026-12-15', important: true }),
     ];
     expect(ids(listTasks(tasks, NOW).open)).toEqual(['soon high', 'soon low', 'later', 'undated new', 'undated old']);
   });
@@ -112,7 +158,7 @@ describe('applyChanges', () => {
 
   it('creates a task from a capture change and marks it pending', () => {
     const [created] = applyChanges([], [
-      change('new', at(14, 10), { title: 'buy milk', raw_input: 'buy milk', captured_at: at(14, 10), priority: 0 }),
+      change('new', at(14, 10), { title: 'buy milk', raw_input: 'buy milk', captured_at: at(14, 10) }),
     ]);
     expect(created).toMatchObject({ id: 'new', title: 'buy milk', dueDate: null, pending: true });
   });
@@ -170,15 +216,47 @@ describe('applyChanges', () => {
   it('lets the ai overwrite its own field, and the owner overwrite the ai', () => {
     const a = task({
       dueDate: '2026-12-15',
-      priority: 1,
-      fieldEditedAt: { due_date: at(14, 9), priority: at(14, 9) },
-      fieldSource: { due_date: 'ai', priority: 'ai' },
+      important: false,
+      fieldEditedAt: { due_date: at(14, 9), important: at(14, 9) },
+      fieldSource: { due_date: 'ai', important: 'ai' },
     });
     const [result] = applyChanges([a], [
       change(a.id, at(14, 10), { due_date: '2026-12-16' }, 'ai'),
-      change(a.id, at(14, 11), { priority: 3 }, 'owner'),
+      change(a.id, at(14, 11), { important: true }, 'owner'),
     ]);
-    expect(result).toMatchObject({ dueDate: '2026-12-16', priority: 3, fieldSource: { due_date: 'ai', priority: 'owner' } });
+    expect(result).toMatchObject({ dueDate: '2026-12-16', important: true, fieldSource: { due_date: 'ai', important: 'owner' } });
+  });
+});
+
+describe('phase 2 fields in the overlay', () => {
+  const change = (taskId: string, editedAt: string, fields: Change['fields'], id = `c-${editedAt}`): Change => ({
+    id, entity: 'task', row_id: taskId, edited_at: editedAt, source: 'owner', fields,
+  });
+
+  it('clears the start time with the start date and drops a non-positive duration, like the server', () => {
+    const a = task({ startDate: '2026-12-15', startTime: '09:00', durationMinutes: 30 });
+    const [result] = applyChanges([a], [change(a.id, at(14, 10), { start_date: null, duration_minutes: 0 })]);
+    expect(result).toMatchObject({ startDate: null, startTime: null, durationMinutes: null });
+  });
+
+  it('translates a priority queued by the S-01 app, like the server', () => {
+    const [created] = applyChanges([], [
+      change('new', at(14, 10), { title: 'x', raw_input: 'x !!!', captured_at: at(14, 10), priority: 3 }),
+    ]);
+    expect(created).toMatchObject({ important: true, urgent: true });
+    expect('priority' in created).toBe(false);
+
+    const [plain] = applyChanges([], [change('p', at(14, 10), { title: 'y', raw_input: 'y', captured_at: at(14, 10), priority: 0 })]);
+    expect(plain.fieldEditedAt).not.toHaveProperty('important');
+
+    const [edited] = applyChanges([task({ id: 'e', important: true, urgent: true })], [change('e', at(14, 11), { priority: 0 })]);
+    expect(edited).toMatchObject({ important: null, urgent: null });
+  });
+});
+
+describe('formatDuration', () => {
+  it('reads as minutes and hours', () => {
+    expect([15, 60, 90, 125].map(formatDuration)).toEqual(['15 min', '1 h', '1 h 30 min', '2 h 5 min']);
   });
 });
 
@@ -202,13 +280,26 @@ describe('taskFromRow and localDay', () => {
         raw_input: 'x',
         due_date: '2026-12-15',
         due_time: '15:00:00',
-        priority: 3,
+        important: true,
+        urgent: null,
+        start_date: '2026-12-16',
+        start_time: '09:30:00',
+        duration_minutes: 45,
         completed_at: null,
         deleted_at: null,
         captured_at: at(14),
         field_edited_at: null,
       }),
-    ).toMatchObject({ dueTime: '15:00', priority: 3, fieldEditedAt: {}, fieldSource: {} });
+    ).toMatchObject({
+      dueTime: '15:00',
+      important: true,
+      urgent: null,
+      startDate: '2026-12-16',
+      startTime: '09:30',
+      durationMinutes: 45,
+      fieldEditedAt: {},
+      fieldSource: {},
+    });
   });
 
   it('formats the local day', () => {
