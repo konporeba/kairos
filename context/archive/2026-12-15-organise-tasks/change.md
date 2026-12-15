@@ -1,10 +1,10 @@
 ---
 change_id: organise-tasks
 title: Organise tasks in folders, lists, tags, subtasks, checklists and dates
-status: implemented
+status: archived
 created: 2026-12-15
 updated: 2026-12-15
-archived_at: null
+archived_at: 2026-12-15T19:52:22Z
 ---
 
 ## Notes
