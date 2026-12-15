@@ -30,8 +30,8 @@ function Choice({ label, selected, onPress }: { label: string; selected: boolean
   const theme = useTheme();
   return (
     <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      role="radio"
+      aria-checked={selected}
       onPress={onPress}
       style={[styles.choice, { backgroundColor: selected ? theme.accent : theme.backgroundElement }]}>
       <ThemedText type="small" style={{ color: selected ? theme.onAccent : theme.text }}>
@@ -41,7 +41,7 @@ function Choice({ label, selected, onPress }: { label: string; selected: boolean
   );
 }
 
-export default function TaskScreen() {
+export default function TaskDetailScreen() {
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { tasks, loaded } = useTasks();
@@ -139,7 +139,7 @@ function TaskEditor({ task }: { task: PendingTask }) {
 
       <View style={styles.section}>
         <ThemedText type="smallBold">Date</ThemedText>
-        <View style={styles.choices} accessibilityRole="radiogroup">
+        <View style={styles.choices} role="radiogroup">
           {(Object.keys(quick) as (keyof typeof quick)[]).map((label) => (
             <Choice
               key={label}
@@ -193,7 +193,7 @@ function TaskEditor({ task }: { task: PendingTask }) {
 
       <View style={styles.section}>
         <ThemedText type="smallBold">Priority</ThemedText>
-        <View style={styles.choices} accessibilityRole="radiogroup">
+        <View style={styles.choices} role="radiogroup">
           {PRIORITIES.map((p) => (
             <Choice key={p.value} label={p.label} selected={priority === p.value} onPress={() => setPriority(p.value)} />
           ))}
@@ -201,7 +201,7 @@ function TaskEditor({ task }: { task: PendingTask }) {
       </View>
 
       {error ? (
-        <ThemedText type="small" accessibilityRole="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
           {error}
         </ThemedText>
       ) : null}

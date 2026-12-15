@@ -23,8 +23,8 @@ export function TaskRow({ task, now }: { task: PendingTask; now: Date }) {
   return (
     <View style={[styles.row, { borderBottomColor: theme.backgroundSelected }]}>
       <Pressable
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: done }}
+        role="checkbox"
+        aria-checked={done}
         accessibilityLabel={done ? `Mark "${task.title}" not done` : `Complete "${task.title}"`}
         hitSlop={10}
         onPress={() => void complete(task.id, !done)}
@@ -39,7 +39,7 @@ export function TaskRow({ task, now }: { task: PendingTask; now: Date }) {
         ) : null}
       </Pressable>
       <Pressable
-        accessibilityRole="link"
+        role="link"
         accessibilityHint="Opens the task to edit it"
         onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}
         style={styles.main}>

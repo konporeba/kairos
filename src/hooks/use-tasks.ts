@@ -56,6 +56,7 @@ export function useTasks() {
     remove: engine.remove,
     restore: engine.restore,
     retry: engine.retry,
+    discard: engine.discard,
   };
 }
 

@@ -106,7 +106,7 @@ export function applyChanges(snapshot: Task[], outbox: TaskChange[]): PendingTas
         title: fields.title,
         rawInput: fields.raw_input,
         dueDate: fields.due_date ?? null,
-        dueTime: fields.due_time ?? null,
+        dueTime: fields.due_date ? (fields.due_time ?? null) : null,
         priority: fields.priority ?? 0,
         completedAt: fields.completed_at ?? null,
         deletedAt: fields.deleted_at ?? null,
@@ -125,6 +125,7 @@ export function applyChanges(snapshot: Task[], outbox: TaskChange[]): PendingTas
       (next as Record<string, unknown>)[FIELD_TO_KEY[field]] = fields[field] ?? null;
       next.fieldEditedAt[field] = change.edited_at;
     }
+    if (next.dueDate === null) next.dueTime = null; // like the server: a time only exists with a date
     byId.set(change.task_id, next);
   }
 

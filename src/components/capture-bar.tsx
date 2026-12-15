@@ -56,7 +56,7 @@ export function CaptureBar() {
             <View key={token.kind} style={[styles.chip, { backgroundColor: theme.backgroundSelected }]}>
               <ThemedText type="small">{token.label}</ThemedText>
               <Pressable
-                accessibilityRole="button"
+                role="button"
                 accessibilityLabel={`Keep "${token.text}" as typed`}
                 hitSlop={8}
                 onPress={() => {
@@ -72,7 +72,7 @@ export function CaptureBar() {
         </View>
       ) : null}
       {error ? (
-        <ThemedText type="small" accessibilityRole="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
           {error}
         </ThemedText>
       ) : null}

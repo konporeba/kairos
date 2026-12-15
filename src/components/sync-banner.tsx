@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -16,12 +16,81 @@ function isOnline(): boolean {
   return globalThis.navigator?.onLine !== false;
 }
 
+const DISCARD_PROMPT = "It never reached the server and will be deleted from this device. This can't be undone.";
+
+function confirmDiscard(title: string): Promise<boolean> {
+  if (Platform.OS === 'web') {
+    return Promise.resolve(globalThis.confirm?.(`Discard "${title}"?\n\n${DISCARD_PROMPT}`) ?? false);
+  }
+  return new Promise((resolve) =>
+    Alert.alert(`Discard "${title}"?`, DISCARD_PROMPT, [
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+      { text: 'Discard', style: 'destructive', onPress: () => resolve(true) },
+    ]),
+  );
+}
+
+/** Changes the server refused: kept on the device until the owner retries or discards each one. */
+function QuarantineCard() {
+  const theme = useTheme();
+  const { quarantined, retry, discard } = useTasks();
+  if (quarantined.length === 0) return null;
+
+  return (
+    <ThemedView
+      type="backgroundElement"
+      role="alert"
+      style={[styles.card, styles.warning, { borderColor: theme.accent }]}>
+      <ThemedText type="smallBold">
+        {quarantined.length === 1 ? "1 change couldn't sync" : `${quarantined.length} changes couldn't sync`}
+      </ThemedText>
+      {quarantined.map((q) => (
+        <View key={q.changeId} style={styles.item}>
+          <View style={styles.itemText}>
+            <ThemedText type="small">
+              {q.isCapture ? 'New task' : 'Change to'} “{q.title}”
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {q.error}
+            </ThemedText>
+          </View>
+          <Pressable
+            role="button"
+            hitSlop={8}
+            onPress={async () => {
+              if (await confirmDiscard(q.title)) await discard(q.changeId);
+            }}>
+            <ThemedText type="smallBold" themeColor="textSecondary">
+              Discard
+            </ThemedText>
+          </Pressable>
+        </View>
+      ))}
+      <Pressable role="button" onPress={() => void retry()} hitSlop={8}>
+        <ThemedText type="smallBold" style={{ color: theme.accent }}>
+          Retry
+        </ThemedText>
+      </Pressable>
+    </ThemedView>
+  );
+}
+
 /**
  * "N waiting to sync" once a change has waited more than 5 s; a warning with the error and
- * Retry when sync keeps failing or a change has waited over 10 minutes while online.
- * Nothing is ever dropped from the queue, so the count only falls when the server confirms.
+ * Retry when sync keeps failing or a change has waited over 10 minutes while online. Changes
+ * the server refused are listed separately with Retry and Discard. Nothing is ever dropped
+ * without the owner choosing Discard, so the count only falls when the server confirms.
  */
 export function SyncBanner() {
+  return (
+    <>
+      <QuarantineCard />
+      <QueueBanner />
+    </>
+  );
+}
+
+function QueueBanner() {
   const theme = useTheme();
   const { pendingCount, oldestPendingAt, syncState, lastError, retry } = useTasks();
   const [now, setNow] = useState(() => Date.now());
@@ -42,7 +111,7 @@ export function SyncBanner() {
 
   if (!failing) {
     return (
-      <ThemedView type="backgroundElement" accessibilityRole="summary" style={styles.card}>
+      <ThemedView type="backgroundElement" role="summary" style={styles.card}>
         <ThemedText type="small" themeColor="textSecondary">
           {count}
           {syncState === 'offline' ? ' · offline, saved on this device' : ''}
@@ -54,7 +123,7 @@ export function SyncBanner() {
   return (
     <ThemedView
       type="backgroundElement"
-      accessibilityRole="alert"
+      role="alert"
       style={[styles.card, styles.warning, { borderColor: theme.accent }]}>
       <ThemedText type="smallBold">
         {pendingCount > 0 ? `${count} — sync isn't working` : "Sync isn't working"}
@@ -62,7 +131,7 @@ export function SyncBanner() {
       <ThemedText type="small" themeColor="textSecondary">
         {lastError ?? 'Kairos keeps trying. Your changes are saved on this device.'}
       </ThemedText>
-      <Pressable accessibilityRole="button" onPress={() => void retry()} hitSlop={8}>
+      <Pressable role="button" onPress={() => void retry()} hitSlop={8}>
         <ThemedText type="smallBold" style={{ color: theme.accent }}>
           Retry
         </ThemedText>
@@ -77,6 +146,14 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.three,
     borderRadius: Spacing.three,
+  },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.three,
+  },
+  itemText: {
+    flex: 1,
   },
   warning: {
     borderWidth: 1,

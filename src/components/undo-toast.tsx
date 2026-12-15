@@ -45,13 +45,13 @@ export function UndoToast() {
 
   return (
     <View
-      accessibilityRole="alert"
+      role="alert"
       style={[styles.toast, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
       <ThemedText type="small" style={styles.text}>
         {current.message}
       </ThemedText>
       <Pressable
-        accessibilityRole="button"
+        role="button"
         hitSlop={8}
         onPress={() => {
           if (timer) clearTimeout(timer);

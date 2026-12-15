@@ -2,7 +2,7 @@
 -- rejected fields, no hard delete, and no access for anon.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(24);
 
 insert into auth.users (id, aud, role, email)
 values
@@ -143,6 +143,33 @@ select throws_ok(
   'a new task without raw_input and captured_at is rejected'
 );
 
+-- Device A clears the date; device B (offline, later) sets only a time: the time follows
+-- the empty date instead of failing the batch (which used to block sync for good).
+select lives_ok(
+  $$ select public.apply_task_changes('[
+       {"id": "c0000000-0000-4000-8000-000000000010",
+        "task_id": "a0000000-0000-4000-8000-000000000004",
+        "edited_at": "2026-12-14T09:00:00Z",
+        "fields": {"title": "call", "raw_input": "call tomorrow 3pm", "due_date": "2026-12-15",
+                   "due_time": "15:00", "captured_at": "2026-12-14T09:00:00Z"}},
+       {"id": "c0000000-0000-4000-8000-000000000011",
+        "task_id": "a0000000-0000-4000-8000-000000000004",
+        "edited_at": "2026-12-14T10:00:00Z",
+        "fields": {"due_date": null, "due_time": null}},
+       {"id": "c0000000-0000-4000-8000-000000000012",
+        "task_id": "a0000000-0000-4000-8000-000000000004",
+        "edited_at": "2026-12-14T11:00:00Z",
+        "fields": {"due_time": "16:00"}}
+     ]'::jsonb) $$,
+  'a time set after the date was cleared does not fail the batch'
+);
+
+select results_eq(
+  $$ select due_date, due_time from public.tasks where id = 'a0000000-0000-4000-8000-000000000004' $$,
+  $$ values (null::date, null::time) $$,
+  'with no date, the merged time is cleared'
+);
+
 select lives_ok(
   $$ delete from public.tasks where id = 'a0000000-0000-4000-8000-000000000001' $$,
   'owner delete statement runs'
@@ -150,6 +177,23 @@ select lives_ok(
 select isnt_empty(
   $$ select 1 from public.tasks where id = 'a0000000-0000-4000-8000-000000000001' $$,
   'owner cannot hard-delete a task (no delete policy)'
+);
+
+-- Direct writes can't hand a row to another owner: the policies' checks refuse both.
+select throws_ok(
+  $$ insert into public.tasks (id, owner_id, title, raw_input, captured_at)
+     values ('a0000000-0000-4000-8000-000000000009', '22222222-2222-4222-8222-222222222222',
+             'planted', 'planted', now()) $$,
+  '42501',
+  null,
+  'owner cannot insert a task for another owner'
+);
+select throws_ok(
+  $$ update public.tasks set owner_id = '22222222-2222-4222-8222-222222222222'
+     where id = 'a0000000-0000-4000-8000-000000000001' $$,
+  '42501',
+  null,
+  'owner cannot give a task to another owner'
 );
 
 -- (b) another authenticated user

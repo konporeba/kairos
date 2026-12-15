@@ -137,6 +137,15 @@ describe('applyChanges', () => {
     expect(result.completedAt).toBeNull();
   });
 
+  it('clears the time when the date ends up empty, like the server', () => {
+    const a = task({ dueDate: '2026-12-15', dueTime: '15:00', fieldEditedAt: { due_date: at(14, 9), due_time: at(14, 9) } });
+    const [result] = applyChanges([a], [
+      change(a.id, at(14, 10), { due_date: null, due_time: null }),
+      change(a.id, at(14, 11), { due_time: '16:00' }),
+    ]);
+    expect(result).toMatchObject({ dueDate: null, dueTime: null });
+  });
+
   it('skips an update for a task that is not in the snapshot', () => {
     expect(applyChanges([], [change('gone', at(14, 10), { deleted_at: null })])).toEqual([]);
   });
