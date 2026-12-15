@@ -474,7 +474,7 @@ One level of subtasks and a checklist on each task; then remove S-01 compatibili
 
 #### Automated
 
-- [x] 5.1 Migration applies locally and pgTAP passes
+- [x] 5.1 Migration applies locally and pgTAP passes — a3a9483
 - [x] 5.2 Unit tests pass (subtask membership, orphans, complete/delete parent) — 9eea1b4
 - [x] 5.3 Type checking passes — 9eea1b4
 - [x] 5.4 Linting passes — 9eea1b4
@@ -482,7 +482,7 @@ One level of subtasks and a checklist on each task; then remove S-01 compatibili
 
 #### Manual
 
-- [ ] 5.6 Subtasks appear on Today on their own days with the parent's title
-- [ ] 5.7 Completing or deleting a parent handles subtasks, with undo
-- [ ] 5.8 Offline checklist ticks sync
-- [ ] 5.9 All devices on the S-02 build before cleanup; capture and sync work after it
+- [x] 5.6 Subtasks appear on Today on their own days with the parent's title
+- [x] 5.7 Completing or deleting a parent handles subtasks, with undo
+- [x] 5.8 Offline checklist ticks sync
+- [x] 5.9 All devices on the S-02 build before cleanup; capture and sync work after it
