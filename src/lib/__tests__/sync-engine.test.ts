@@ -75,6 +75,8 @@ function fakeApi() {
           durationMinutes: pick('duration_minutes', 'durationMinutes', null),
           listId: pick('list_id', 'listId', null),
           tagIds: pick('tag_ids', 'tagIds', []),
+          parentId: pick('parent_id', 'parentId', null),
+          checklist: pick('checklist', 'checklist', []),
           completedAt: pick('completed_at', 'completedAt', null),
           deletedAt: pick('deleted_at', 'deletedAt', null),
           capturedAt: pick('captured_at', 'capturedAt', ''),
@@ -680,8 +682,8 @@ describe('folders and lists', () => {
     const home = await sync.createList('Home');
     const work = await sync.createList('Work');
     const a = (await sync.capture('call plumber ~home tomorrow')) as string;
-    const b = (await sync.capture('write report', [], work)) as string;
-    const c = (await sync.capture('fix tap ~home', [], work)) as string; // ~ wins over the screen
+    const b = (await sync.capture('write report', [], { listId: work })) as string;
+    const c = (await sync.capture('fix tap ~home', [], { listId: work })) as string; // ~ wins over the screen
     const d = (await sync.capture('a ~nosuchlist')) as string;
     const byId = new Map(sync.getState().tasks.map((t) => [t.id, t]));
     expect(byId.get(a)).toMatchObject({ title: 'call plumber', listId: home, dueDate: '2026-12-15' });
@@ -789,6 +791,65 @@ describe('tags', () => {
     const added = (await store.loadState(OWNER)).outbox.slice(before);
     expect(added.map((c) => c.entity)).toEqual(['tag', 'tag']);
     expect(sync.getState().tags[0].deletedAt).toBeNull();
+    sync.stop();
+  });
+});
+
+describe('subtasks', () => {
+  it('captures a subtask under its parent, in the list it is given', async () => {
+    const { store, server, sync } = setup();
+    server.setSession(false);
+    const home = await sync.createList('Home');
+    const parent = (await sync.capture('plan offsite', [], { listId: home })) as string;
+    const child = (await sync.capture('book venue fri', [], { listId: home, parentId: parent })) as string;
+    const t = sync.getState().tasks.find((x) => x.id === child);
+    expect(t).toMatchObject({ title: 'book venue', parentId: parent, listId: home, dueDate: '2026-12-18' });
+    const last = (await store.loadState(OWNER)).outbox.at(-1);
+    expect(last?.fields).toMatchObject({ parent_id: parent, list_id: home });
+    sync.stop();
+  });
+
+  it('deleting a parent deletes its subtasks first, and Undo restores them all', async () => {
+    const { store, server, sync } = setup();
+    server.setSession(false);
+    const parent = (await sync.capture('plan offsite')) as string;
+    const a = (await sync.capture('a', [], { parentId: parent })) as string;
+    const b = (await sync.capture('b', [], { parentId: parent })) as string;
+    const gone = (await sync.capture('c', [], { parentId: parent })) as string;
+    await sync.remove(gone); // already deleted: not part of the parent's Undo
+    const before = (await store.loadState(OWNER)).outbox.length;
+
+    const removed = await sync.remove(parent);
+    expect(removed.sort()).toEqual([a, b].sort());
+    const added = (await store.loadState(OWNER)).outbox.slice(before);
+    expect(added.map((c) => c.row_id)).toEqual([...removed, parent]); // subtasks first
+    const deleted = () => sync.getState().tasks.filter((t) => t.deletedAt !== null).map((t) => t.id).sort();
+    expect(deleted()).toEqual([parent, a, b, gone].sort());
+
+    await sync.restore(parent, removed);
+    expect(deleted()).toEqual([gone]);
+    sync.stop();
+  });
+
+  it('completing a parent leaves its subtasks open (the screen asks about them)', async () => {
+    const { server, sync } = setup();
+    server.setSession(false);
+    const parent = (await sync.capture('plan offsite')) as string;
+    const a = (await sync.capture('a', [], { parentId: parent })) as string;
+    await sync.complete(parent, true);
+    const byId = new Map(sync.getState().tasks.map((t) => [t.id, t]));
+    expect(byId.get(parent)?.completedAt).not.toBeNull();
+    expect(byId.get(a)?.completedAt).toBeNull();
+    sync.stop();
+  });
+
+  it('saves a checklist as one field', async () => {
+    const { server, sync } = setup();
+    server.setSession(false);
+    const id = (await sync.capture('pack')) as string;
+    await sync.update(id, { checklist: [{ id: 'i1', text: 'passport', done: false }] });
+    await sync.update(id, { checklist: [{ id: 'i1', text: 'passport', done: true }] });
+    expect(sync.getState().tasks.find((t) => t.id === id)?.checklist).toEqual([{ id: 'i1', text: 'passport', done: true }]);
     sync.stop();
   });
 });

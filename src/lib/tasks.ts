@@ -27,6 +27,9 @@ export type Task = {
   listId: string | null;
   /** The task's tags, no duplicates; unknown or deleted ids are not shown (see tags.ts). */
   tagIds: string[];
+  /** Parent task (one level); null, unknown or deleted = top-level (see `liveParent`). */
+  parentId: string | null;
+  checklist: ChecklistItem[];
   completedAt: string | null;
   deletedAt: string | null;
   /** Device time of capture (ISO). */
@@ -52,6 +55,8 @@ export type TaskFields = Partial<{
   duration_minutes: number | null;
   list_id: string | null;
   tag_ids: string[];
+  parent_id: string | null;
+  checklist: ChecklistItem[];
   completed_at: string | null;
   deleted_at: string | null;
   captured_at: string;
@@ -70,6 +75,8 @@ export type TaskRow = {
   duration_minutes?: number | null;
   list_id?: string | null;
   tag_ids?: string[] | null;
+  parent_id?: string | null;
+  checklist?: unknown;
   completed_at: string | null;
   deleted_at: string | null;
   captured_at: string;
@@ -91,12 +98,39 @@ export function taskFromRow(row: TaskRow): Task {
     durationMinutes: row.duration_minutes ?? null,
     listId: row.list_id ?? null,
     tagIds: row.tag_ids ?? [],
+    parentId: row.parent_id ?? null,
+    checklist: checklistOf(row.checklist),
     completedAt: row.completed_at,
     deletedAt: row.deleted_at,
     capturedAt: row.captured_at,
     fieldEditedAt: row.field_edited_at ?? {},
     fieldSource: row.field_source ?? {},
   };
+}
+
+/** One checklist item. The whole checklist is one field: the later edit wins for all of it. */
+export type ChecklistItem = { id: string; text: string; done: boolean };
+
+/** A checklist as stored on the server, read leniently: non-arrays are empty, odd items are skipped. */
+export function checklistOf(value: unknown): ChecklistItem[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((i): i is Record<string, unknown> => typeof i === 'object' && i !== null && typeof i.id === 'string')
+    .map((i) => ({ id: i.id as string, text: typeof i.text === 'string' ? i.text : '', done: i.done === true }));
+}
+
+/** The task's parent when it exists and is not deleted; otherwise the task shows as top-level. */
+export function liveParent<T extends Task>(task: Pick<Task, 'parentId'>, byId: Map<string, T>): T | null {
+  if (task.parentId == null) return null;
+  const parent = byId.get(task.parentId);
+  return parent && !parent.deletedAt ? parent : null;
+}
+
+/** Subtasks of a task that are not deleted, open first, then by capture. */
+export function subtasksOf<T extends Task>(parentId: string, tasks: T[]): T[] {
+  return tasks
+    .filter((t) => t.parentId === parentId && t.id !== parentId && !t.deletedAt)
+    .sort((a, b) => Number(a.completedAt !== null) - Number(b.completedAt !== null) || a.capturedAt.localeCompare(b.capturedAt));
 }
 
 /** Ids as a set: duplicates and empty values dropped, first-seen order kept; non-arrays are empty (as the server). */
@@ -121,6 +155,8 @@ const FIELD_TO_KEY = {
   duration_minutes: 'durationMinutes',
   list_id: 'listId',
   tag_ids: 'tagIds',
+  parent_id: 'parentId',
+  checklist: 'checklist',
   completed_at: 'completedAt',
   deleted_at: 'deletedAt',
   captured_at: 'capturedAt',
@@ -133,7 +169,7 @@ export const taskEntity: EntityDef<Task> = {
   name: 'task',
   table: 'tasks',
   columns:
-    'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, ' +
+    'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, ' +
     'completed_at, deleted_at, captured_at, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
@@ -153,6 +189,8 @@ export const taskEntity: EntityDef<Task> = {
       durationMinutes: f.duration_minutes ?? null,
       listId: f.list_id ?? null,
       tagIds: f.tag_ids ?? [],
+      parentId: f.parent_id ?? null,
+      checklist: f.checklist ?? [],
       completedAt: f.completed_at ?? null,
       deletedAt: f.deleted_at ?? null,
       capturedAt: f.captured_at,
@@ -164,18 +202,23 @@ export const taskEntity: EntityDef<Task> = {
     const { priority, ...rest } = fields;
     return { ...rest, ...marksFromPriority(Number(priority), isNew) };
   },
-  // Like the server: a time only exists with a date; a duration is positive; tags are a set.
+  // Like the server: a time only exists with a date; a duration is positive; tags are a set;
+  // a task is not its own parent; a checklist is an array.
   normalise(task) {
     const dueTime = task.dueDate == null ? null : task.dueTime;
     const startTime = task.startDate == null ? null : task.startTime;
     const durationMinutes = task.durationMinutes != null && task.durationMinutes > 0 ? task.durationMinutes : null;
     const tagIds = idSet(task.tagIds);
+    const parentId = task.parentId == null || task.parentId === task.id ? null : task.parentId;
+    const checklist = Array.isArray(task.checklist) ? task.checklist : [];
     return dueTime === task.dueTime &&
       startTime === task.startTime &&
       durationMinutes === task.durationMinutes &&
-      tagIds.length === task.tagIds?.length
+      tagIds.length === task.tagIds?.length &&
+      parentId === task.parentId &&
+      checklist === task.checklist
       ? task
-      : { ...task, dueTime, startTime, durationMinutes, tagIds };
+      : { ...task, dueTime, startTime, durationMinutes, tagIds, parentId, checklist };
   },
   // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them).
   keep(task, now) {

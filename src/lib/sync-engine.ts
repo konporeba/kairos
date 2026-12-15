@@ -93,6 +93,9 @@ export type SyncEngineDeps = {
 
 export type SyncEngine = ReturnType<typeof createSyncEngine>;
 
+/** Where a capture goes: a list (null = Inbox), extra tags, a parent (it is then a subtask). */
+export type CaptureInto = { listId?: string | null; tagIds?: string[]; parentId?: string | null };
+
 type VisibleRows = { [E in EntityName]: Pending<EntityRows[E][number]>[] };
 
 /** Every entity's rows with the queued changes applied. */
@@ -454,14 +457,14 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
 
     /**
      * Saves a one-line capture, into `listId` (null = Inbox) unless a `~list` in the text names
-     * another, with `tagIds` plus any `#tag` written; a `#tag` that names no tag creates one, queued before the task so the server
-     * knows it first. Resolves with the task id once stored on the device, or null for blank input.
+     * another, with `tagIds` plus any `#tag` written, under `parentId` when it is a subtask. A
+     * `#tag` that names no tag creates one, queued before the task so the server knows it first.
+     * Resolves with the task id once stored on the device, or null for blank input.
      */
     async capture(
       text: string,
       ignored: Ignore[] = [],
-      listId: string | null = null,
-      tagIds: string[] = [],
+      { listId = null, tagIds = [], parentId = null }: CaptureInto = {},
     ): Promise<string | null> {
       if (!text.trim()) return null;
       await ready;
@@ -486,14 +489,29 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
         const target = parsed.listId ?? listId;
         if (target !== null) fields.list_id = target;
         if (allTags.length > 0) fields.tag_ids = allTags;
+        if (parentId !== null) fields.parent_id = parentId;
         return fields;
       });
       return taskId;
     },
     update: (id: string, fields: TaskFields) => task(id, fields),
     complete: (id: string, done: boolean) => task(id, (editedAt) => ({ completed_at: done ? editedAt : null }), ['completed_at']),
-    remove: (id: string) => task(id, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']),
-    restore: (id: string) => task(id, { deleted_at: null }),
+    /**
+     * Deletes a task and its subtasks (subtasks first, so no device shows an orphan in between).
+     * Resolves with the subtasks' ids, for Undo.
+     */
+    async remove(id: string): Promise<string[]> {
+      await ready;
+      const children = visible.task.filter((t) => t.parentId === id && t.id !== id && !t.deletedAt).map((t) => t.id);
+      for (const child of children) await task(child, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']);
+      await task(id, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']);
+      return children;
+    },
+    /** Undoes `remove`: the task first, then the subtasks it deleted. */
+    async restore(id: string, subtaskIds: string[] = []): Promise<void> {
+      await task(id, { deleted_at: null });
+      for (const child of subtaskIds) await task(child, { deleted_at: null });
+    },
 
     /** Creates a folder; resolves with its id. */
     async createFolder(name: string): Promise<string> {

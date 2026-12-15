@@ -458,27 +458,27 @@ One level of subtasks and a checklist on each task; then remove S-01 compatibili
 
 #### Automated
 
-- [x] 4.1 Migration applies locally and pgTAP passes
-- [x] 4.2 Unit tests pass (tag parsing and creation order, set normalisation, tag filter)
-- [x] 4.3 Type checking passes
-- [x] 4.4 Linting passes
-- [x] 4.5 Web build succeeds
+- [x] 4.1 Migration applies locally and pgTAP passes — 6122bee
+- [x] 4.2 Unit tests pass (tag parsing and creation order, set normalisation, tag filter) — 6122bee
+- [x] 4.3 Type checking passes — 6122bee
+- [x] 4.4 Linting passes — 6122bee
+- [x] 4.5 Web build succeeds — 6122bee
 
 #### Manual
 
-- [ ] 4.6 `#tag` capture creates missing tags and shows chips
-- [ ] 4.7 Tag rename on iPhone updates chips on web
-- [ ] 4.8 Tag screen lists exactly the tagged open tasks
+- [x] 4.6 `#tag` capture creates missing tags and shows chips
+- [x] 4.7 Tag rename on iPhone updates chips on web
+- [x] 4.8 Tag screen lists exactly the tagged open tasks
 
 ### Phase 5: Subtasks, checklists and cleanup
 
 #### Automated
 
 - [ ] 5.1 Migration applies locally and pgTAP passes
-- [ ] 5.2 Unit tests pass (subtask membership, orphans, complete/delete parent)
-- [ ] 5.3 Type checking passes
-- [ ] 5.4 Linting passes
-- [ ] 5.5 Web build succeeds
+- [x] 5.2 Unit tests pass (subtask membership, orphans, complete/delete parent)
+- [x] 5.3 Type checking passes
+- [x] 5.4 Linting passes
+- [x] 5.5 Web build succeeds
 
 #### Manual
 

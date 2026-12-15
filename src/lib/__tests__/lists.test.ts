@@ -2,7 +2,16 @@ import { parseCapture } from '@/lib/capture-parser';
 import { type Folder, type List, listEntity, listKey, listTree, matchList, tasksInList } from '@/lib/lists';
 import { overlay } from '@/lib/sync-model';
 import { type Tag, tagCounts, tagsOf, tasksWithTag } from '@/lib/tags';
-import { idSet, type Task, taskEntity } from '@/lib/tasks';
+import {
+  checklistOf,
+  idSet,
+  listTasks,
+  liveParent,
+  subtasksOf,
+  type Task,
+  taskEntity,
+  todayTasks,
+} from '@/lib/tasks';
 
 const MONDAY = new Date(2026, 11, 14, 10, 0);
 
@@ -14,7 +23,7 @@ const folder = (id: string, name: string, over: Partial<Folder> = {}): Folder =>
 });
 const task = (id: string, over: Partial<Task> = {}): Task => ({
   id, title: id, rawInput: id, dueDate: null, dueTime: null, important: null, urgent: null, startDate: null,
-  startTime: null, durationMinutes: null, listId: null, tagIds: [], completedAt: null, deletedAt: null,
+  startTime: null, durationMinutes: null, listId: null, tagIds: [], parentId: null, checklist: [], completedAt: null, deletedAt: null,
   capturedAt: '2026-12-14T09:00:00.000Z', fieldEditedAt: {}, fieldSource: {}, ...over,
 });
 
@@ -191,5 +200,51 @@ describe('keeping one #word as typed', () => {
   it('drops only that tag, matched like tag names', () => {
     const p = parseCapture('a #client #Home-Office', MONDAY, ['tag:homeoffice'], [], []);
     expect(p).toMatchObject({ title: 'a #Home-Office', tags: [{ id: null, name: 'client' }] });
+  });
+});
+
+describe('subtasks and checklists', () => {
+  const parent = task('p', { title: 'plan offsite' });
+  const kids = [
+    task('k-today', { parentId: 'p', dueDate: '2026-12-14' }),
+    task('k-fri', { parentId: 'p', dueDate: '2026-12-18' }),
+    task('k-done', { parentId: 'p', completedAt: '2026-12-14T09:30:00.000Z' }),
+    task('k-deleted', { parentId: 'p', deletedAt: '2026-12-14T09:30:00.000Z' }),
+  ];
+  const orphan = task('orphan', { parentId: 'gone' });
+  const ofDeleted = task('of-deleted', { parentId: 'dp' });
+  const deletedParent = task('dp', { deletedAt: '2026-12-14T09:00:00.000Z' });
+  const all = [parent, ...kids, orphan, ofDeleted, deletedParent];
+  const byId = new Map(all.map((t) => [t.id, t]));
+
+  it('subtasks are full tasks: they show on Today and in lists on their own', () => {
+    expect(todayTasks(all, MONDAY).map((t) => t.id)).toContain('k-today');
+    expect(todayTasks(all, MONDAY).map((t) => t.id)).not.toContain('k-fri');
+    expect(listTasks(all, MONDAY).open.map((t) => t.id)).toEqual(expect.arrayContaining(['p', 'k-today', 'k-fri']));
+  });
+
+  it('a subtask of an unknown or deleted parent shows as top-level', () => {
+    expect(liveParent(kids[0], byId)?.id).toBe('p');
+    expect(liveParent(orphan, byId)).toBeNull();
+    expect(liveParent(ofDeleted, byId)).toBeNull();
+  });
+
+  it('lists a parent\'s subtasks open first, without deleted ones', () => {
+    expect(subtasksOf('p', all).map((t) => t.id)).toEqual(['k-today', 'k-fri', 'k-done']);
+  });
+
+  it('normalises a self-parent and a checklist that is not an array, like the server', () => {
+    const [t] = overlay(taskEntity, [task('x')], [
+      { id: 'c1', entity: 'task', row_id: 'x', edited_at: '2026-12-14T10:00:00.000Z', source: 'owner', fields: { parent_id: 'x', checklist: 'nope' } },
+    ]);
+    expect(t).toMatchObject({ parentId: null, checklist: [] });
+  });
+
+  it('reads stored checklists leniently', () => {
+    expect(checklistOf([{ id: 'a', text: 'budget', done: true }, { text: 'no id' }, 3, { id: 'b' }])).toEqual([
+      { id: 'a', text: 'budget', done: true },
+      { id: 'b', text: '', done: false },
+    ]);
+    expect(checklistOf(null)).toEqual([]);
   });
 });

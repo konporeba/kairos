@@ -4,21 +4,33 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { TagChip } from '@/components/tag-chip';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { useCompleteTask } from '@/hooks/use-complete-task';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
 import { tagsOf } from '@/lib/tags';
-import { formatDay, formatDue, type PendingTask, startedToday } from '@/lib/tasks';
+import { formatDay, formatDue, liveParent, type PendingTask, startedToday } from '@/lib/tasks';
 
 /**
  * Checkbox, title, due date/time (overdue in the accent colour), start date when that is why
- * the task is on Today, its tags, quadrant badge (Q1–Q4) and a "not synced" mark. The checkbox
+ * the task is on Today, its parent's title (for a subtask), tags, checklist and subtask progress,
+ * quadrant badge (Q1–Q4) and a "not synced" mark. The checkbox
  * completes / un-completes; tapping the row opens the editor.
  */
-export function TaskRow({ task, now }: { task: PendingTask; now: Date }) {
+export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; now: Date; hideParent?: boolean }) {
   const theme = useTheme();
-  const { complete, tags: allTags } = useTasks();
+  const { tags: allTags, taskById, subtasks } = useTasks();
+  const completeTask = useCompleteTask();
   const tags = tagsOf(task, allTags);
+  const parent = hideParent ? null : liveParent(task, taskById);
+  const children = subtasks(task.id);
+  const checklist = task.checklist ?? [];
+  const progress = [
+    checklist.length > 0 ? `☑ ${checklist.filter((i) => i.done).length}/${checklist.length}` : null,
+    children.length > 0
+      ? `${children.filter((t) => t.completedAt !== null).length}/${children.length} subtasks`
+      : null,
+  ].filter((x): x is string => x !== null);
   const due = formatDue(task, now);
   const done = task.completedAt !== null;
   const { quadrant } = quadrantOf(task, now);
@@ -31,7 +43,7 @@ export function TaskRow({ task, now }: { task: PendingTask; now: Date }) {
         aria-checked={done}
         accessibilityLabel={done ? `Mark "${task.title}" not done` : `Complete "${task.title}"`}
         hitSlop={10}
-        onPress={() => void complete(task.id, !done)}
+        onPress={() => void completeTask(task, !done)}
         style={[
           styles.check,
           { borderColor: done ? theme.accent : theme.textSecondary, backgroundColor: done ? theme.accent : 'transparent' },
@@ -47,6 +59,11 @@ export function TaskRow({ task, now }: { task: PendingTask; now: Date }) {
         accessibilityHint="Opens the task to edit it"
         onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}
         style={styles.main}>
+        {parent ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} accessibilityLabel={`Subtask of ${parent.title}`}>
+            ↳ {parent.title}
+          </ThemedText>
+        ) : null}
         <ThemedText
           style={done ? [styles.done, { color: theme.textSecondary }] : undefined}
           accessibilityLabel={`${task.title}${done ? ', done' : ''}`}>
@@ -56,6 +73,15 @@ export function TaskRow({ task, now }: { task: PendingTask; now: Date }) {
           <View style={styles.meta}>
             {tags.map((t) => (
               <TagChip key={t.id} name={t.name} colour={t.colour} />
+            ))}
+          </View>
+        ) : null}
+        {progress.length > 0 ? (
+          <View style={styles.meta}>
+            {progress.map((p) => (
+              <ThemedText key={p} type="small" themeColor="textSecondary">
+                {p}
+              </ThemedText>
             ))}
           </View>
         ) : null}

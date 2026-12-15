@@ -5,6 +5,7 @@ import { onSignOut, useOwnerId } from '@/lib/session';
 import { localStore } from '@/lib/local-store';
 import { supabaseSyncApi } from '@/lib/sync-api';
 import { createSyncEngine, type SyncEngine } from '@/lib/sync-engine';
+import { type PendingTask, subtasksOf } from '@/lib/tasks';
 
 // One sync engine per signed-in owner for the whole app run. It syncs on open, when the
 // app returns to the foreground and when the browser comes back online; the engine itself
@@ -43,6 +44,29 @@ onSignOut(() => {
   engines.clear();
 });
 
+type TaskIndex = { taskById: Map<string, PendingTask>; subtasks: (parentId: string) => PendingTask[] };
+
+// Lookups built once per state change (the tasks array is replaced on every change), not per row.
+const indexes = new WeakMap<PendingTask[], TaskIndex>();
+
+function indexOf(tasks: PendingTask[]): TaskIndex {
+  let index = indexes.get(tasks);
+  if (!index) {
+    const taskById = new Map(tasks.map((t) => [t.id, t]));
+    const children = new Map<string, PendingTask[]>();
+    for (const t of tasks) {
+      if (t.parentId == null || t.parentId === t.id || t.deletedAt) continue;
+      const list = children.get(t.parentId);
+      if (list) list.push(t);
+      else children.set(t.parentId, [t]);
+    }
+    const subtasks = (parentId: string) => subtasksOf(parentId, children.get(parentId) ?? []);
+    index = { taskById, subtasks };
+    indexes.set(tasks, index);
+  }
+  return index;
+}
+
 /** Tasks, folders and lists (stored rows with pending changes applied), sync status and the write actions. */
 export function useTasks() {
   const ownerId = useOwnerId();
@@ -50,6 +74,7 @@ export function useTasks() {
   const state = useSyncExternalStore(engine.subscribe, engine.getState, engine.getState);
   return {
     ...state,
+    ...indexOf(state.tasks),
     capture: engine.capture,
     update: engine.update,
     complete: engine.complete,

@@ -6,6 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton } from '@/components/action-button';
 import { Choice } from '@/components/choice';
 import { TagChip } from '@/components/tag-chip';
+import { TaskChecklist } from '@/components/task-checklist';
+import { TaskSubtasks } from '@/components/task-subtasks';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { ThemedView } from '@/components/themed-view';
@@ -17,7 +19,7 @@ import { parseCapture } from '@/lib/capture-parser';
 import { liveListId, liveListIds, listTree } from '@/lib/lists';
 import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
 import { liveTags, matchTag } from '@/lib/tags';
-import { formatDay, formatDuration, type PendingTask, type TaskFields } from '@/lib/tasks';
+import { formatDay, formatDuration, liveParent, type PendingTask, type TaskFields } from '@/lib/tasks';
 
 const DURATIONS = [15, 30, 60, 90];
 
@@ -140,7 +142,8 @@ function DateFields({
 
 function TaskEditor({ task }: { task: PendingTask }) {
   const theme = useTheme();
-  const { update, remove, restore, folders, lists, tasks, tags, createTag } = useTasks();
+  const { update, remove, restore, folders, lists, tasks, tags, createTag, taskById } = useTasks();
+  const parent = liveParent(task, taskById);
   const now = new Date();
   const tree = listTree(folders, lists, tasks);
   const currentList = liveListId(task, liveListIds(lists));
@@ -225,8 +228,11 @@ function TaskEditor({ task }: { task: PendingTask }) {
 
   async function handleDelete() {
     try {
-      await remove(task.id);
-      showUndo(`Deleted "${task.title}"`, () => void restore(task.id));
+      const subtaskIds = await remove(task.id);
+      const n = subtaskIds.length;
+      showUndo(`Deleted "${task.title}"${n ? ` and ${n} ${n === 1 ? 'subtask' : 'subtasks'}` : ''}`, () =>
+        void restore(task.id, subtaskIds),
+      );
       goBack();
     } catch {
       setError("Couldn't delete on this device. Try again.");
@@ -235,6 +241,14 @@ function TaskEditor({ task }: { task: PendingTask }) {
 
   return (
     <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+      {parent ? (
+        <Pressable role="link" onPress={() => router.replace({ pathname: '/task/[id]', params: { id: parent.id } })}>
+          <ThemedText type="small" themeColor="textSecondary">
+            ↳ Subtask of <ThemedText type="small" style={{ color: theme.accent }}>{parent.title}</ThemedText>
+          </ThemedText>
+        </Pressable>
+      ) : null}
+
       <View style={styles.section}>
         <ThemedText type="smallBold">Title</ThemedText>
         <ThemedTextInput value={title} onChangeText={setTitle} accessibilityLabel="Title" autoCapitalize="sentences" />
@@ -244,6 +258,11 @@ function TaskEditor({ task }: { task: PendingTask }) {
           </ThemedText>
         ) : null}
       </View>
+
+      <TaskChecklist task={task} />
+
+      {/* One level only: a subtask has no subtasks of its own. */}
+      {parent ? null : <TaskSubtasks task={task} listId={currentList} />}
 
       <View style={styles.section}>
         <ThemedText type="smallBold">List</ThemedText>

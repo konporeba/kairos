@@ -5,9 +5,12 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-type UndoOffer = { key: number; message: string; undo: () => void };
+type ToastAction = { label: string; run: () => void };
+type UndoOffer = { key: number; message: string; actions: ToastAction[] };
 
 const UNDO_MS = 5_000;
+/** A question stays a little longer than a plain Undo. */
+const ASK_MS = 8_000;
 
 // One offer at a time for the whole app, so every screen shows the same toast.
 let offer: UndoOffer | null = null;
@@ -27,17 +30,26 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** Shows "message — Undo" for 5 s; a newer offer replaces the older one. */
-export function showUndo(message: string, undo: () => void) {
+function show(message: string, actions: ToastAction[], ms: number) {
   if (timer) clearTimeout(timer);
   const key = ++nextKey;
-  set({ key, message, undo });
+  set({ key, message, actions });
   timer = setTimeout(() => {
     if (offer?.key === key) set(null);
-  }, UNDO_MS);
+  }, ms);
 }
 
-/** The current Undo offer, if any; rendered above the capture field. */
+/** Shows "message — Undo" for 5 s; a newer offer replaces the older one. */
+export function showUndo(message: string, undo: () => void) {
+  show(message, [{ label: 'Undo', run: undo }], UNDO_MS);
+}
+
+/** Shows a message with its own buttons (e.g. "Complete all", "Undo") for 8 s. */
+export function showActions(message: string, actions: ToastAction[]) {
+  show(message, actions, ASK_MS);
+}
+
+/** The current offer (Undo or other buttons), if any; rendered above the capture field. */
 export function UndoToast() {
   const theme = useTheme();
   const current = useSyncExternalStore(subscribe, () => offer, () => offer);
@@ -50,18 +62,21 @@ export function UndoToast() {
       <ThemedText type="small" style={styles.text}>
         {current.message}
       </ThemedText>
-      <Pressable
-        role="button"
-        hitSlop={8}
-        onPress={() => {
-          if (timer) clearTimeout(timer);
-          set(null);
-          current.undo();
-        }}>
-        <ThemedText type="smallBold" style={{ color: theme.accent }}>
-          Undo
-        </ThemedText>
-      </Pressable>
+      {current.actions.map((action) => (
+        <Pressable
+          key={action.label}
+          role="button"
+          hitSlop={8}
+          onPress={() => {
+            if (timer) clearTimeout(timer);
+            set(null);
+            action.run();
+          }}>
+          <ThemedText type="smallBold" style={{ color: theme.accent }}>
+            {action.label}
+          </ThemedText>
+        </Pressable>
+      ))}
     </View>
   );
 }

@@ -39,7 +39,7 @@ export function CaptureBar({ listId = null, tagIds = [] }: { listId?: string | n
     }
     setSaving(true);
     try {
-      await capture(text, ignored, listId, tagIds); // resolves once stored on the device
+      await capture(text, ignored, { listId, tagIds }); // resolves once stored on the device
       setText('');
       setIgnored([]);
       setError(null);
