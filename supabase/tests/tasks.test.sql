@@ -1,8 +1,8 @@
--- tasks + apply_task_changes: owner isolation, idempotent replay, field-level later-edit-wins,
+-- tasks written through apply_changes: owner isolation, idempotent replay, field-level later-edit-wins,
 -- rejected fields, no hard delete, and no access for anon.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(26);
 
 insert into auth.users (id, aud, role, email)
 values
@@ -19,74 +19,86 @@ select policies_are(
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
 
-select results_eq(
-  $$ select id::text, owner_id::text, title, priority::int
-     from public.apply_task_changes('[{
+select lives_ok(
+  $$ select public.apply_changes('[{
        "id": "c0000000-0000-4000-8000-000000000001",
-       "task_id": "a0000000-0000-4000-8000-000000000001",
+       "entity": "task", "source": "owner",
+       "row_id": "a0000000-0000-4000-8000-000000000001",
        "edited_at": "2026-12-14T10:00:00Z",
        "fields": {"title": "dentist", "raw_input": "dentist tomorrow !!!",
-                  "due_date": "2026-12-15", "priority": 3,
+                  "due_date": "2026-12-15", "important": true, "urgent": true,
                   "captured_at": "2026-12-14T10:00:00Z"}
      }]'::jsonb) $$,
-  $$ values ('a0000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'dentist', 3) $$,
-  'a new change inserts the task under the caller and returns it'
+  'a new change runs'
+);
+
+select results_eq(
+  $$ select id::text, owner_id::text, title, important, urgent
+     from public.tasks where id = 'a0000000-0000-4000-8000-000000000001' $$,
+  $$ values ('a0000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'dentist', true, true) $$,
+  'a new change inserts the task under the caller'
 );
 
 select is(
   (select field_edited_at from public.tasks where id = 'a0000000-0000-4000-8000-000000000001'),
   jsonb_build_object(
     'title', '2026-12-14T10:00:00+00:00', 'raw_input', '2026-12-14T10:00:00+00:00',
-    'due_date', '2026-12-14T10:00:00+00:00', 'priority', '2026-12-14T10:00:00+00:00',
-    'captured_at', '2026-12-14T10:00:00+00:00',
-    -- S-02: an S-01 priority is translated to importance/urgency marks.
+    'due_date', '2026-12-14T10:00:00+00:00', 'captured_at', '2026-12-14T10:00:00+00:00',
     'important', '2026-12-14T10:00:00+00:00', 'urgent', '2026-12-14T10:00:00+00:00'),
   'every given field is stamped with the change''s edit time'
 );
 
 -- Replay the same change: still one row, same values.
 select lives_ok(
-  $$ select public.apply_task_changes('[{
+  $$ select public.apply_changes('[{
        "id": "c0000000-0000-4000-8000-000000000001",
-       "task_id": "a0000000-0000-4000-8000-000000000001",
+       "entity": "task", "source": "owner",
+       "row_id": "a0000000-0000-4000-8000-000000000001",
        "edited_at": "2026-12-14T10:00:00Z",
        "fields": {"title": "dentist", "raw_input": "dentist tomorrow !!!",
-                  "due_date": "2026-12-15", "priority": 3,
+                  "due_date": "2026-12-15", "important": true, "urgent": true,
                   "captured_at": "2026-12-14T10:00:00Z"}
      }]'::jsonb) $$,
   'replaying a change succeeds'
 );
 
 select results_eq(
-  $$ select count(*)::int, max(title), max(due_date)::text, max(priority)::int
+  $$ select count(*)::int, max(title), max(due_date)::text, bool_and(important)
      from public.tasks where id = 'a0000000-0000-4000-8000-000000000001' $$,
-  $$ values (1, 'dentist', '2026-12-15', 3) $$,
+  $$ values (1, 'dentist', '2026-12-15', true) $$,
   'replay leaves one row with the same values'
 );
 
 -- A newer title edit, then in one batch an older title edit and a newer due_date edit.
 select lives_ok(
-  $$ select public.apply_task_changes('[{
+  $$ select public.apply_changes('[{
        "id": "c0000000-0000-4000-8000-000000000002",
-       "task_id": "a0000000-0000-4000-8000-000000000001",
+       "entity": "task", "source": "owner",
+       "row_id": "a0000000-0000-4000-8000-000000000001",
        "edited_at": "2026-12-14T12:00:00Z",
        "fields": {"title": "dentist appointment"}
      }]'::jsonb) $$,
   'a newer title edit applies'
 );
 
-select results_eq(
-  $$ select title, due_date::text
-     from public.apply_task_changes('[
+select lives_ok(
+  $$ select public.apply_changes('[
        {"id": "c0000000-0000-4000-8000-000000000003",
-        "task_id": "a0000000-0000-4000-8000-000000000001",
+        "entity": "task", "source": "owner",
+       "row_id": "a0000000-0000-4000-8000-000000000001",
         "edited_at": "2026-12-14T11:00:00Z",
         "fields": {"title": "old title"}},
        {"id": "c0000000-0000-4000-8000-000000000004",
-        "task_id": "a0000000-0000-4000-8000-000000000001",
+        "entity": "task", "source": "owner",
+       "row_id": "a0000000-0000-4000-8000-000000000001",
         "edited_at": "2026-12-14T13:00:00Z",
         "fields": {"due_date": "2026-12-16"}}
      ]'::jsonb) $$,
+  'a batch with an older title edit and a newer due_date edit runs'
+);
+
+select results_eq(
+  $$ select title, due_date::text from public.tasks where id = 'a0000000-0000-4000-8000-000000000001' $$,
   $$ values ('dentist appointment', '2026-12-16') $$,
   'an older title edit is ignored while a newer due_date edit in the same batch applies'
 );
@@ -98,9 +110,10 @@ select is(
 );
 
 select throws_ok(
-  $$ select public.apply_task_changes('[{
+  $$ select public.apply_changes('[{
        "id": "c0000000-0000-4000-8000-000000000005",
-       "task_id": "a0000000-0000-4000-8000-000000000001",
+       "entity": "task", "source": "owner",
+       "row_id": "a0000000-0000-4000-8000-000000000001",
        "edited_at": "2026-12-14T14:00:00Z",
        "fields": {"owner_id": "22222222-2222-4222-8222-222222222222"}
      }]'::jsonb) $$,
@@ -110,9 +123,10 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$ select public.apply_task_changes('[{
+  $$ select public.apply_changes('[{
        "id": "c0000000-0000-4000-8000-000000000006",
-       "task_id": "a0000000-0000-4000-8000-000000000002",
+       "entity": "task", "source": "owner",
+       "row_id": "a0000000-0000-4000-8000-000000000002",
        "edited_at": "2026-12-14T14:00:00Z",
        "fields": {"title": "   ", "raw_input": "   ", "captured_at": "2026-12-14T14:00:00Z"}
      }]'::jsonb) $$,
@@ -122,9 +136,10 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$ select public.apply_task_changes('[{
+  $$ select public.apply_changes('[{
        "id": "c0000000-0000-4000-8000-000000000007",
-       "task_id": "a0000000-0000-4000-8000-000000000001",
+       "entity": "task", "source": "owner",
+       "row_id": "a0000000-0000-4000-8000-000000000001",
        "edited_at": "2026-12-14T14:00:00Z",
        "fields": {"title": ""}
      }]'::jsonb) $$,
@@ -134,9 +149,10 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$ select public.apply_task_changes('[{
+  $$ select public.apply_changes('[{
        "id": "c0000000-0000-4000-8000-000000000008",
-       "task_id": "a0000000-0000-4000-8000-000000000003",
+       "entity": "task", "source": "owner",
+       "row_id": "a0000000-0000-4000-8000-000000000003",
        "edited_at": "2026-12-14T14:00:00Z",
        "fields": {"title": "no raw input"}
      }]'::jsonb) $$,
@@ -148,18 +164,21 @@ select throws_ok(
 -- Device A clears the date; device B (offline, later) sets only a time: the time follows
 -- the empty date instead of failing the batch (which used to block sync for good).
 select lives_ok(
-  $$ select public.apply_task_changes('[
+  $$ select public.apply_changes('[
        {"id": "c0000000-0000-4000-8000-000000000010",
-        "task_id": "a0000000-0000-4000-8000-000000000004",
+        "entity": "task", "source": "owner",
+       "row_id": "a0000000-0000-4000-8000-000000000004",
         "edited_at": "2026-12-14T09:00:00Z",
         "fields": {"title": "call", "raw_input": "call tomorrow 3pm", "due_date": "2026-12-15",
                    "due_time": "15:00", "captured_at": "2026-12-14T09:00:00Z"}},
        {"id": "c0000000-0000-4000-8000-000000000011",
-        "task_id": "a0000000-0000-4000-8000-000000000004",
+        "entity": "task", "source": "owner",
+       "row_id": "a0000000-0000-4000-8000-000000000004",
         "edited_at": "2026-12-14T10:00:00Z",
         "fields": {"due_date": null, "due_time": null}},
        {"id": "c0000000-0000-4000-8000-000000000012",
-        "task_id": "a0000000-0000-4000-8000-000000000004",
+        "entity": "task", "source": "owner",
+       "row_id": "a0000000-0000-4000-8000-000000000004",
         "edited_at": "2026-12-14T11:00:00Z",
         "fields": {"due_time": "16:00"}}
      ]'::jsonb) $$,
@@ -207,15 +226,16 @@ select is_empty(
 );
 
 select throws_ok(
-  $$ select public.apply_task_changes('[{
+  $$ select public.apply_changes('[{
        "id": "c0000000-0000-4000-8000-000000000009",
-       "task_id": "a0000000-0000-4000-8000-000000000001",
+       "entity": "task", "source": "owner",
+       "row_id": "a0000000-0000-4000-8000-000000000001",
        "edited_at": "2026-12-15T10:00:00Z",
        "fields": {"title": "hijacked", "raw_input": "hijacked", "captured_at": "2026-12-15T10:00:00Z"}
      }]'::jsonb) $$,
   '23505',
   null,
-  'another user cannot write the owner''s task through apply_task_changes'
+  'another user cannot write the owner''s task through apply_changes'
 );
 
 select lives_ok(
@@ -229,10 +249,10 @@ set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
 
 select throws_ok(
-  $$ select public.apply_task_changes('[]'::jsonb) $$,
+  $$ select public.apply_changes('[]'::jsonb) $$,
   '42501',
   null,
-  'anon cannot execute apply_task_changes'
+  'anon cannot execute apply_changes'
 );
 
 select is_empty(

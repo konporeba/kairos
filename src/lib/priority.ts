@@ -67,7 +67,7 @@ export const QUADRANT_LABEL: Record<Quadrant, string> = {
   4: 'Not urgent, not important',
 };
 
-/** S-01 priority (0..3) → marks; the same conversion the server applies. */
+/** A 0..3 priority (S-01, and the current task app on import in S-03) → importance/urgency marks. */
 export function marksFromPriority(
   priority: number,
   isNew: boolean,

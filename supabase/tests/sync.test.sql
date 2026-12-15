@@ -1,5 +1,5 @@
 -- apply_changes: entity dispatch, per-field provenance (the AI never overwrites the owner),
--- updated_at kept by the trigger, and the same isolation as apply_task_changes.
+-- updated_at kept by the trigger, and the same isolation as the S-01 write path had.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(17);

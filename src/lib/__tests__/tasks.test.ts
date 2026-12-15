@@ -242,20 +242,6 @@ describe('phase 2 fields in the overlay', () => {
     const [result] = applyChanges([a], [change(a.id, at(14, 10), { start_date: null, duration_minutes: 0 })]);
     expect(result).toMatchObject({ startDate: null, startTime: null, durationMinutes: null });
   });
-
-  it('translates a priority queued by the S-01 app, like the server', () => {
-    const [created] = applyChanges([], [
-      change('new', at(14, 10), { title: 'x', raw_input: 'x !!!', captured_at: at(14, 10), priority: 3 }),
-    ]);
-    expect(created).toMatchObject({ important: true, urgent: true });
-    expect('priority' in created).toBe(false);
-
-    const [plain] = applyChanges([], [change('p', at(14, 10), { title: 'y', raw_input: 'y', captured_at: at(14, 10), priority: 0 })]);
-    expect(plain.fieldEditedAt).not.toHaveProperty('important');
-
-    const [edited] = applyChanges([task({ id: 'e', important: true, urgent: true })], [change('e', at(14, 11), { priority: 0 })]);
-    expect(edited).toMatchObject({ important: null, urgent: null });
-  });
 });
 
 describe('formatDuration', () => {

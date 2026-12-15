@@ -474,11 +474,11 @@ One level of subtasks and a checklist on each task; then remove S-01 compatibili
 
 #### Automated
 
-- [ ] 5.1 Migration applies locally and pgTAP passes
-- [x] 5.2 Unit tests pass (subtask membership, orphans, complete/delete parent)
-- [x] 5.3 Type checking passes
-- [x] 5.4 Linting passes
-- [x] 5.5 Web build succeeds
+- [x] 5.1 Migration applies locally and pgTAP passes
+- [x] 5.2 Unit tests pass (subtask membership, orphans, complete/delete parent) — 9eea1b4
+- [x] 5.3 Type checking passes — 9eea1b4
+- [x] 5.4 Linting passes — 9eea1b4
+- [x] 5.5 Web build succeeds — 9eea1b4
 
 #### Manual
 

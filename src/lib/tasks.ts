@@ -2,7 +2,7 @@
 // render the server rows with the device's pending changes (the outbox) applied on top, so
 // offline and online look the same. No storage or network here: everything is unit-testable.
 // Dates are device-local.
-import { marksFromPriority, quadrantOf } from '@/lib/priority';
+import { quadrantOf } from '@/lib/priority';
 import { type Change, type EntityDef, overlay, type Pending, type ServerRow, type Source } from '@/lib/sync-model';
 
 export type Task = {
@@ -195,12 +195,6 @@ export const taskEntity: EntityDef<Task> = {
       deletedAt: f.deleted_at ?? null,
       capturedAt: f.captured_at,
     };
-  },
-  // A change queued by an S-01 app still carries `priority`: translate it like the server.
-  expand(fields, isNew) {
-    if (!('priority' in fields) || 'important' in fields || 'urgent' in fields) return fields;
-    const { priority, ...rest } = fields;
-    return { ...rest, ...marksFromPriority(Number(priority), isNew) };
   },
   // Like the server: a time only exists with a date; a duration is positive; tags are a set;
   // a task is not its own parent; a checklist is an array.
