@@ -16,6 +16,8 @@ KEEP_MONTHLY=6
 # their rows, so the restore check needs their exact structure too.
 # Data not backed up: the database-webhook call log (service bookkeeping, not owner data).
 EXCLUDE_DATA="supabase_functions.hooks,supabase_functions.hooks_id_seq"
+# Tests only: leave more tables out of data.sql to prove the restore check catches missing data.
+EXCLUDE_DATA+=${KAIROS_BACKUP_TEST_EXCLUDE_DATA:+,$KAIROS_BACKUP_TEST_EXCLUDE_DATA}
 PLATFORM_SCHEMAS="auth,storage"
 
 log() { printf '%s kairos-backup: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2; }
@@ -45,11 +47,23 @@ if [ "${1:-}" = "prune" ]; then
   exit 0
 fi
 
+# Keep the database password off every command line (readable by any local user via ps or
+# /proc): it moves to PGPASSWORD, which psql and the Supabase CLI both read and only this user
+# and root can see, and the URL is rewritten without it. Percent-encoded characters are decoded.
+if [[ ${KAIROS_DB_URL:-} =~ ^([a-z]+://[^:/@]+):([^@]*)@(.+)$ ]]; then
+  encoded=${BASH_REMATCH[2]//\\/\\\\}
+  PGPASSWORD=$(printf '%b' "${encoded//%/\\x}")
+  export PGPASSWORD
+  KAIROS_DB_URL="${BASH_REMATCH[1]}@${BASH_REMATCH[3]}"
+  unset encoded
+fi
+
 STEP="configuration"
 STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 RECORDED=0
 WORK=""
 SCRATCH=""
+STAGED=""
 
 record_run() {
   local status=$1 detail=${2:-}
@@ -70,18 +84,37 @@ SQL
 cleanup() {
   if [ -n "$SCRATCH" ]; then docker rm -f "$SCRATCH" >/dev/null 2>&1 || true; fi
   if [ -n "$WORK" ]; then rm -rf "$WORK"; fi
+  if [ -n "$STAGED" ]; then rm -rf "$STAGED"; fi
 }
 
 on_error() {
-  local code=$?
+  local code=$? detail=$STEP
+  # set -E also runs this trap inside $(...) and pipeline subshells. Only the main shell records
+  # the run; a subshell just passes its status on, and the main shell's trap fires next.
+  [ "$BASH_SUBSHELL" -eq 0 ] || exit "$code"
   trap - ERR
-  log "failed during: $STEP"
-  record_run failed "$STEP" || true
+  [ "$code" = 124 ] && detail="$STEP (timed out)" # from limited()
+  log "failed during: $detail"
+  record_run failed "$detail" || true
   cleanup
   exit "$code"
 }
+# Stopped from outside (systemd's TimeoutStartSec, a shutdown, Ctrl-C): still record which step.
+on_stop() {
+  trap - ERR TERM INT
+  log "stopped during: $STEP"
+  record_run failed "$STEP (stopped)" || true
+  cleanup
+  exit 143
+}
 trap on_error ERR
+trap on_stop TERM INT
 trap cleanup EXIT
+
+# Every network or container step gets its own time limit, so a hang fails that step (recorded
+# as "<step> (timed out)") long before systemd's 1 h limit.
+STEP_TIMEOUT=${KAIROS_STEP_TIMEOUT:-20m}
+limited() { timeout "$STEP_TIMEOUT" "$@"; }
 
 require() { [ -n "${!1:-}" ] || { log "missing setting $1"; false; }; }
 
@@ -111,13 +144,16 @@ TODAY=$(TZ=Europe/Warsaw date +%Y-%m-%d)
 STEP="dump"
 log "dumping roles, schema and data"
 # shellcheck disable=SC2086 # SUPABASE_CLI is a command with arguments
-$SUPABASE_CLI db dump --remote="$KAIROS_DB_URL" --role-only -f "$WORK/roles.sql" >/dev/null
+limited $SUPABASE_CLI db dump --remote="$KAIROS_DB_URL" --role-only -f "$WORK/roles.sql" >/dev/null
 # shellcheck disable=SC2086
-$SUPABASE_CLI db dump --remote="$KAIROS_DB_URL" -f "$WORK/schema.sql" >/dev/null
+limited $SUPABASE_CLI db dump --remote="$KAIROS_DB_URL" -f "$WORK/schema.sql" >/dev/null
 # shellcheck disable=SC2086 # structure of the schemas Supabase's auth and storage services migrate
-$SUPABASE_CLI db dump --remote="$KAIROS_DB_URL" --schema "$PLATFORM_SCHEMAS" -f "$WORK/platform.sql" >/dev/null
+limited $SUPABASE_CLI db dump --remote="$KAIROS_DB_URL" --schema "$PLATFORM_SCHEMAS" -f "$WORK/platform.sql" >/dev/null
+# Task rows are only soft-deleted, so the restored copy must hold at least as many as the source
+# had just before the data dump (a capture during the dump only adds one).
+source_tasks=$(limited psql "$KAIROS_DB_URL" --no-psqlrc -tA -c 'select count(*) from public.tasks')
 # shellcheck disable=SC2086
-$SUPABASE_CLI db dump --remote="$KAIROS_DB_URL" --data-only --use-copy -x "$EXCLUDE_DATA" -f "$WORK/data.sql" >/dev/null
+limited $SUPABASE_CLI db dump --remote="$KAIROS_DB_URL" --data-only --use-copy -x "$EXCLUDE_DATA" -f "$WORK/data.sql" >/dev/null
 for part in roles platform schema data; do
   [ -s "$WORK/$part.sql" ] || { log "$part.sql is empty"; false; }
 done
@@ -130,7 +166,7 @@ done
 STEP="restore check"
 log "restoring into a throwaway $KAIROS_PG_IMAGE"
 SCRATCH="kairos-restore-check-$$"
-docker run -d --rm --name "$SCRATCH" -e POSTGRES_PASSWORD=restore-check "$KAIROS_PG_IMAGE" >/dev/null
+limited docker run -d --rm --name "$SCRATCH" -e POSTGRES_PASSWORD=restore-check "$KAIROS_PG_IMAGE" >/dev/null
 ready=0
 for _ in $(seq 1 60); do
   if docker exec "$SCRATCH" pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>&1 \
@@ -147,13 +183,13 @@ done
   cat "$WORK/platform.sql" "$WORK/schema.sql"
   echo 'SET session_replication_role = replica;'
   cat "$WORK/data.sql"
-} | docker exec -i -e PGPASSWORD=restore-check "$SCRATCH" \
+} | limited docker exec -i -e PGPASSWORD=restore-check "$SCRATCH" \
   psql -U supabase_admin -h 127.0.0.1 -d postgres --quiet --no-psqlrc --single-transaction -v ON_ERROR_STOP=1 >/dev/null
 counts=$(docker exec -e PGPASSWORD=restore-check "$SCRATCH" psql -U postgres -h 127.0.0.1 -d postgres -tA \
-  -c 'select (select count(*) from auth.users) || $$ $$ || (select count(*) from public.owner_settings)')
-read -r users settings <<<"$counts"
-log "restored auth.users=$users owner_settings=$settings"
-if [ "$users" -lt 1 ] || [ "$settings" -lt 1 ]; then
+  -c 'select (select count(*) from auth.users) || $$ $$ || (select count(*) from public.owner_settings) || $$ $$ || (select count(*) from public.tasks)')
+read -r users settings tasks <<<"$counts"
+log "restored auth.users=$users owner_settings=$settings tasks=$tasks (source tasks=$source_tasks)"
+if [ "$users" -lt 1 ] || [ "$settings" -lt 1 ] || [ "$tasks" -lt "$source_tasks" ]; then
   log "restored database is missing owner data"
   false
 fi
@@ -167,8 +203,21 @@ for part in roles platform schema data; do
   age -r "$KAIROS_AGE_RECIPIENT" -o "$WORK/$TODAY/$part.sql.age" "$WORK/$part.sql"
   rm -f "$WORK/$part.sql"
 done
-rm -rf "${KAIROS_BACKUP_DIR:?}/$TODAY"
-mv "$WORK/$TODAY" "$KAIROS_BACKUP_DIR/$TODAY"
+# Copy into a hidden folder on the backup disk first (mv from /tmp is a copy across disks and
+# can fail halfway, e.g. disk full), then swap it in with same-disk renames, so an earlier
+# backup from today is replaced only once the new one is complete. Hidden folders are ignored
+# by retention and the mirror; leftovers from an interrupted run are cleared here.
+final="$KAIROS_BACKUP_DIR/$TODAY"
+previous="$KAIROS_BACKUP_DIR/.$TODAY.old"
+if [ -d "$previous" ] && [ ! -d "$final" ]; then mv "$previous" "$final"; fi
+rm -rf "${previous:?}"
+STAGED="$KAIROS_BACKUP_DIR/.$TODAY.tmp"
+rm -rf "${STAGED:?}"
+cp -R "$WORK/$TODAY" "$STAGED"
+if [ -d "$final" ]; then mv "$final" "$previous"; fi
+mv "$STAGED" "$final"
+STAGED=""
+rm -rf "${previous:?}"
 
 # --- retention ---------------------------------------------------------------------------------
 STEP="retention"
@@ -178,7 +227,11 @@ prune "$KAIROS_BACKUP_DIR"
 STEP="offsite copy"
 if [ -n "${KAIROS_RCLONE_REMOTE:-}" ]; then
   log "mirroring to $KAIROS_RCLONE_REMOTE"
-  rclone sync "$KAIROS_BACKUP_DIR" "$KAIROS_RCLONE_REMOTE" --include '/[0-9]*-[0-9]*-[0-9]*/*.age' --quiet
+  # Deletions on the mirror are capped: a normal night prunes one folder (4 files). If the
+  # local folder is ever empty or replaced (new SD card, wrong path), sync would otherwise
+  # delete the whole offsite history; past the cap rclone stops and the run fails here.
+  limited rclone sync "$KAIROS_BACKUP_DIR" "$KAIROS_RCLONE_REMOTE" --include '/[0-9]*-[0-9]*-[0-9]*/*.age' \
+    --max-delete "${KAIROS_RCLONE_MAX_DELETE:-8}" --quiet
 else
   log "offsite copy skipped (KAIROS_BACKUP_ALLOW_NO_MIRROR=1)"
 fi

@@ -290,6 +290,23 @@ Additive migration only; push with `npx supabase db push` after merge (hosted). 
 - Pure-rule pattern: `src/lib/lock-policy.ts`
 - Supabase backup/restore guide (verify current flags): https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore
 
+## Addendum (2026-12-15)
+
+What was built differs from the phases above in these ways. This section is the source of truth where they disagree.
+
+- **Four dump files, not three.** The script also dumps `platform.sql`, the structure of the `auth` and `storage` schemas that Supabase's own services migrate. The restore check needs their exact structure to load `data.sql`. Each backup folder therefore holds `{roles,platform,schema,data}.sql.age`; read "three" in Phase 3 and Progress 3.2 as four. `supabase_functions.hooks` (the webhook call log) is left out of the data dump.
+- **Changes from the implementation review** (`reviews/impl-review.md`):
+  - The mirror caps deletions (`--max-delete`).
+  - The database password is moved out of command lines into `PGPASSWORD`.
+  - The restore check also requires every `public.tasks` row present before the dump.
+  - Each step has a time limit, and a stopped run still records `<step> (stopped)`.
+  - Exactly one row is recorded per run, even when a command substitution fails.
+  - A same-day re-run swaps folders atomically.
+  - The systemd unit is hardened, with a private `/tmp`.
+  - On Today, a server error on the job check shows "Couldn't check scheduled jobs".
+  - The hook queries per job and refreshes every 15 min.
+  - pgTAP covers update/delete for all three roles.
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.

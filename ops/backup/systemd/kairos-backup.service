@@ -14,3 +14,15 @@ EnvironmentFile=/etc/kairos/backup.env
 ExecStart=/opt/kairos/ops/backup/kairos-backup.sh
 TimeoutStartSec=1h
 Nice=10
+# Hardening. Plain-text dumps live only in this unit's private /tmp, which systemd removes when
+# the unit stops, even after SIGKILL or a crash. The rest of the system is read-only, except the
+# backup folder, this user's home (npx cache, rclone's refreshed Drive token, Docker client
+# config) and the Docker socket. Membership of the docker group is root-equivalent, so this
+# limits accidents, not a determined attacker.
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/backups/kairos /home/kairos-backup /run/docker.sock
+ProtectKernelTunables=true
+ProtectControlGroups=true

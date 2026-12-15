@@ -14,6 +14,8 @@ If the database can't be reached, no row can be written; the missing success the
 
 Backups land in `$KAIROS_BACKUP_DIR/<YYYY-MM-DD>/{roles,platform,schema,data}.sql.age` (Warsaw date). To restore, see [RESTORE.md](RESTORE.md).
 
+The four files are separate dumps taken a few seconds apart, not one snapshot. For one owner that is fine: the restore check loads all four together and requires every task row that existed just before the data dump, so a run only counts as ok when the set restores and holds the tasks. Avoid applying migrations during the 03:00 run.
+
 ## Requirements
 
 Debian-based Linux (Raspberry Pi OS 64-bit) or similar with: `bash`, Docker, Node ≥ 22 (for `npx supabase`), `psql` (`postgresql-client`), `age`, `rclone`. The restore check pulls a ~1.6 GB image once and needs a few minutes per run.
@@ -21,6 +23,10 @@ Debian-based Linux (Raspberry Pi OS 64-bit) or similar with: `bash`, Docker, Nod
 ## Settings
 
 All configuration is environment variables; see [backup.env.example](backup.env.example). Secrets (database password, rclone token) live only in the Pi's env file and rclone config — never in git, never with `EXPO_PUBLIC_`.
+
+## Hardening
+
+The systemd unit gives the job a private `/tmp` (plain-text dumps never outlive the run, even after a crash) and a read-only system apart from `/var/backups/kairos`, the backup user's home and the Docker socket. If you change `KAIROS_BACKUP_DIR` or the user's home, update `ReadWritePaths=` in `kairos-backup.service` too. The backup user is in the `docker` group, which is root-equivalent: the hardening limits accidents, not an attacker with that account.
 
 ## Testing on the Mac
 

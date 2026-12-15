@@ -1,4 +1,4 @@
-import { JOBS, jobHealth, jobWarning, type JobDefinition, type JobRun } from '@/lib/job-health';
+import { JOBS, jobCheckProblem, jobHealth, jobWarning, type JobDefinition, type JobRun } from '@/lib/job-health';
 
 const HOUR_MS = 60 * 60 * 1000;
 const job: JobDefinition = { name: 'nightly-backup', label: 'Nightly backup', intervalMs: 24 * HOUR_MS, graceMs: 2 * HOUR_MS };
@@ -99,5 +99,19 @@ describe('jobWarning', () => {
 
   it('says when the job has never run', () => {
     expect(jobWarning(job, { state: 'overdue', lastOkAt: null }, 'en-GB')).toBe('Nightly backup has never run');
+  });
+});
+
+describe('jobCheckProblem', () => {
+  it('treats no response (offline, timeout) as offline', () => {
+    expect(jobCheckProblem(0)).toBe('offline');
+    expect(jobCheckProblem(undefined)).toBe('offline');
+  });
+
+  it('treats any server answer as a broken check', () => {
+    expect(jobCheckProblem(404)).toBe('server'); // table missing (migration not applied)
+    expect(jobCheckProblem(401)).toBe('server');
+    expect(jobCheckProblem(500)).toBe('server');
+    expect(jobCheckProblem(200)).toBe('server'); // answered, but no data
   });
 });

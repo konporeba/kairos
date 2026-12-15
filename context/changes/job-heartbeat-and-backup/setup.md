@@ -22,7 +22,8 @@ uname -m                      # must print aarch64 (the restore-check image is 6
 sudo apt update
 sudo apt install -y git age rclone postgresql-client
 curl -fsSL https://get.docker.com | sudo sh     # Docker's official installer
-# Node 22 (for npx supabase): https://nodejs.org/en/download (pick Linux, nvm or NodeSource)
+# Node 22 (for npx supabase), system-wide from NodeSource: https://github.com/nodesource/distributions
+# Not nvm: systemd runs the job without your shell profile, so an nvm-installed npx isn't on its PATH.
 ```
 
 Free disk: about 3 GB for the images plus backups.

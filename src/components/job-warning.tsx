@@ -9,17 +9,22 @@ import { useTheme } from '@/hooks/use-theme';
 import { jobWarning } from '@/lib/job-health';
 
 /**
- * Today's warning for scheduled jobs that failed or are overdue. Renders nothing while
- * loading, when every job is ok, or when the run log can't be read (e.g. offline).
+ * Today's warning for scheduled jobs that failed or are overdue, or whose run log the server
+ * refused to give (a broken check must not look like "all ok"). Renders nothing while loading,
+ * when every job is ok, or when offline (that says nothing about the jobs).
  */
 export function JobWarning() {
   const state = useJobHealth();
   const theme = useTheme();
-  if (state.status !== 'ready') return null;
+  if (state.status === 'loading') return null;
+  if (state.status === 'error' && state.problem === 'offline') return null;
 
-  const lines = state.jobs
-    .map(({ job, health }) => jobWarning(job, health))
-    .filter((line): line is string => line !== null);
+  const lines =
+    state.status === 'error'
+      ? ["Couldn't check scheduled jobs"]
+      : state.jobs
+          .map(({ job, health }) => jobWarning(job, health))
+          .filter((line): line is string => line !== null);
   if (lines.length === 0) return null;
 
   return (

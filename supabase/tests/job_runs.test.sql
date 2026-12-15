@@ -2,7 +2,7 @@
 -- nobody can write through the API roles (only the job runner's direct connection writes).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(15);
 
 insert into auth.users (id, aud, role, email)
 values
@@ -62,6 +62,16 @@ select throws_ok(
   'another user cannot insert a run for the owner'
 );
 
+select lives_ok(
+  $$ update public.job_runs set status = 'failed', detail = 'tampered'
+     where owner_id = '11111111-1111-4111-8111-111111111111' $$,
+  'another user update statement runs'
+);
+select lives_ok(
+  $$ delete from public.job_runs where owner_id = '11111111-1111-4111-8111-111111111111' $$,
+  'another user delete statement runs'
+);
+
 -- (c) anon
 reset role;
 set local role anon;
@@ -80,13 +90,23 @@ select throws_ok(
   'anon cannot insert a run'
 );
 
--- (d) back as the database owner: the owner's update and delete above changed nothing.
+select lives_ok(
+  $$ update public.job_runs set status = 'failed', detail = 'tampered' $$,
+  'anon update statement runs'
+);
+select lives_ok(
+  $$ delete from public.job_runs $$,
+  'anon delete statement runs'
+);
+
+-- (d) back as the database owner: no update or delete above (owner, another user, anon) changed
+-- anything.
 reset role;
 
 select is(
   (select status from public.job_runs where owner_id = '11111111-1111-4111-8111-111111111111'),
   'ok',
-  'owner''s update through the API did not change the run'
+  'no update through the API changed the owner''s run'
 );
 
 select is(

@@ -65,6 +65,18 @@ export function jobHealth(job: JobDefinition, runs: readonly JobRun[], now: Date
 const dayLabel = (date: Date, locale?: string) =>
   new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(date);
 
+/**
+ * Why the run log couldn't be read. `offline` (no response: no network, timeout; postgrest-js
+ * reports these as status 0) says nothing about the jobs. `server` (the server answered with an
+ * error, e.g. a missing table or a broken grant) means the check itself is broken and must not
+ * pass for "all ok".
+ */
+export type JobCheckProblem = 'offline' | 'server';
+
+export function jobCheckProblem(httpStatus: number | undefined): JobCheckProblem {
+  return !httpStatus ? 'offline' : 'server';
+}
+
 /** One-line warning for Today, or null when the job is ok. */
 export function jobWarning(job: JobDefinition, health: JobHealth, locale?: string): string | null {
   if (health.state === 'ok') return null;

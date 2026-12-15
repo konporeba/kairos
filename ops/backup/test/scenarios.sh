@@ -42,9 +42,61 @@ KAIROS_DB_URL=postgresql://postgres:postgres@host.docker.internal:1/postgres bas
 check "exits non-zero" "[ $code -ne 0 ]"
 check "cannot record (overdue rule covers it)" "[ $(runs) -eq $before ]"
 
+echo "== failure: a step hangs past its time limit"
+printf '#!/bin/sh\nsleep 30\n' > /tmp/hanging-cli && chmod +x /tmp/hanging-cli
+before=$(runs)
+KAIROS_SUPABASE_CLI=/tmp/hanging-cli KAIROS_STEP_TIMEOUT=2s bash "$SCRIPT"; code=$?
+check "exits non-zero" "[ $code -ne 0 ]"
+check "records exactly one run" "[ $(runs) -eq $((before + 1)) ]"
+check "records failed: dump (timed out)" "[ '$(latest)' = 'failed|dump (timed out)' ]"
+
+echo "== failure: stopped from outside (systemd timeout or shutdown)"
+before=$(runs)
+bash "$SCRIPT" & pid=$!
+sleep 4
+kill -TERM "$pid"
+wait "$pid"; code=$?
+check "exits non-zero" "[ $code -ne 0 ]"
+check "records exactly one run" "[ $(runs) -eq $((before + 1)) ]"
+check "records failed: <step> (stopped)" "latest | grep -qE '^failed\|.+ \(stopped\)$'"
+check "leaves no throwaway database running" "[ -z \"\$(docker ps -q --filter name=kairos-restore-check)\" ]"
+
+echo "== failure: inside a command substitution (exactly one row)"
+mkdir -p /tmp/fakebin
+cat > /tmp/fakebin/psql <<'FAKE'
+#!/bin/sh
+# Fails only the source task count, which runs inside $(...); every other psql call is real.
+case "$*" in *"count(*) from public.tasks"*) echo "fake psql: count failed" >&2; exit 2 ;; esac
+exec /usr/bin/psql "$@"
+FAKE
+chmod +x /tmp/fakebin/psql
+before=$(runs)
+PATH=/tmp/fakebin:$PATH bash "$SCRIPT"; code=$?
+check "exits non-zero" "[ $code -ne 0 ]"
+check "records exactly one run" "[ $(runs) -eq $((before + 1)) ]"
+check "records failed: dump" "[ '$(latest)' = 'failed|dump' ]"
+
+echo "== failure: restored copy is missing task rows"
+sql "insert into public.tasks (id, owner_id, title, raw_input, captured_at) values (gen_random_uuid(), '$KAIROS_OWNER_ID', 'backup check', 'backup check', now())" >/dev/null
+before=$(runs)
+KAIROS_BACKUP_TEST_EXCLUDE_DATA=public.tasks bash "$SCRIPT"; code=$?
+check "exits non-zero" "[ $code -ne 0 ]"
+check "records exactly one run" "[ $(runs) -eq $((before + 1)) ]"
+check "records failed: restore check" "[ '$(latest)' = 'failed|restore check' ]"
+
 echo "== success"
 before=$(runs)
-bash "$SCRIPT"; code=$?
+bash "$SCRIPT" & pid=$!
+leaks=0
+# The password is "postgres": no running command line may carry ":postgres@". The pattern is
+# read from a file so this check's own grep doesn't match itself.
+printf ':%s@\n' postgres > /tmp/leak-pattern
+while kill -0 "$pid" 2>/dev/null; do
+  if cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\0' ' ' | grep -qF -f /tmp/leak-pattern; then leaks=$((leaks + 1)); fi
+  sleep 0.2
+done
+wait "$pid"; code=$?
+check "no command line carries the database password" "[ $leaks -eq 0 ]"
 day=$(TZ=Europe/Warsaw date +%Y-%m-%d)
 check "exits 0" "[ $code -eq 0 ]"
 check "records one ok run" "[ $(runs) -eq $((before + 1)) ] && [ '$(latest)' = 'ok|' ]"
@@ -52,8 +104,33 @@ check "writes exactly four .age files" "[ \$(find $KAIROS_BACKUP_DIR/$day -type 
 check "keeps no plain-text dump" "[ -z \"\$(find $KAIROS_BACKUP_DIR -name '*.sql')\" ]"
 check "mirrors the folder offsite" "cmp -s $KAIROS_BACKUP_DIR/$day/data.sql.age $KAIROS_RCLONE_REMOTE/$day/data.sql.age"
 check "decrypts to SQL with owner data" "age -d -i /tmp/key.txt $KAIROS_BACKUP_DIR/$day/data.sql.age | grep -q 'owner@kairos.local'"
+check "backup holds the task rows" "age -d -i /tmp/key.txt $KAIROS_BACKUP_DIR/$day/data.sql.age | grep -q 'backup check'"
 echo "-- first lines of the decrypted schema dump:"
 age -d -i /tmp/key.txt "$KAIROS_BACKUP_DIR/$day/schema.sql.age" | grep -m3 -E 'CREATE (TABLE|POLICY)'
+
+echo "== same-day re-run replaces today's backup safely"
+mkdir -p "$KAIROS_BACKUP_DIR/.$day.tmp" && echo partial > "$KAIROS_BACKUP_DIR/.$day.tmp/data.sql.age"
+old_data=$(sha256sum "$KAIROS_BACKUP_DIR/$day/data.sql.age" | cut -d' ' -f1)
+bash "$SCRIPT"; code=$?
+check "exits 0" "[ $code -eq 0 ] && [ '$(latest)' = 'ok|' ]"
+check "today still holds exactly four .age files" "[ \$(find $KAIROS_BACKUP_DIR/$day -type f | wc -l) -eq 4 ]"
+check "today's files were replaced by the new run" "[ \"\$(sha256sum $KAIROS_BACKUP_DIR/$day/data.sql.age | cut -d' ' -f1)\" != '$old_data' ]"
+check "leaves no staging folders" "[ -z \"\$(find $KAIROS_BACKUP_DIR -maxdepth 1 -name '.*' ! -name '.' )\" ]"
+
+echo "== failure: mirror would lose its history"
+for d in 2026-01-01 2026-01-02 2026-01-03 2026-01-04 2026-01-05; do
+  mkdir -p "$KAIROS_RCLONE_REMOTE/$d"
+  for part in roles platform schema data; do echo old > "$KAIROS_RCLONE_REMOTE/$d/$part.sql.age"; done
+done
+before=$(runs)
+bash "$SCRIPT"; code=$?
+remaining=$(find "$KAIROS_RCLONE_REMOTE"/2026-01-0? -type f 2>/dev/null | wc -l)
+echo "-- old mirror files left after the capped sync: $remaining of 20"
+check "exits non-zero" "[ $code -ne 0 ]"
+check "records one run" "[ $(runs) -eq $((before + 1)) ]"
+check "records failed: offsite copy" "[ '$(latest)' = 'failed|offsite copy' ]"
+check "keeps most of the old mirror (at most 8 files deleted)" "[ $remaining -ge 12 ]"
+rm -rf "$KAIROS_RCLONE_REMOTE"/2026-01-0?
 
 echo "== retention"
 r=/tmp/retention
