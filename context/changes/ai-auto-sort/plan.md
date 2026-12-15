@@ -374,10 +374,10 @@ migration (available on the Free plan). Secrets are set by the owner before phas
 
 #### Automated
 
-- [x] 1.1 Migration applies cleanly after `npm run db:reset`
-- [x] 1.2 pgTAP: RLS, apply_ai_sort logging, title rule, F5, status-only owner edits
-- [x] 1.3 Unit tests: merge mirror, undo, accept/dismiss
-- [x] 1.4 Typecheck, lint and web build pass
+- [x] 1.1 Migration applies cleanly after `npm run db:reset` — 2e69240
+- [x] 1.2 pgTAP: RLS, apply_ai_sort logging, title rule, F5, status-only owner edits — 2e69240
+- [x] 1.3 Unit tests: merge mirror, undo, accept/dismiss — 2e69240
+- [x] 1.4 Typecheck, lint and web build pass — 2e69240
 
 #### Manual
 
