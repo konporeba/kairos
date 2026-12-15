@@ -174,6 +174,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Brings in years of real commitments, so it waits for backups (F-03); completed history is deliberately not imported. Free plan: the larger task count makes full refetches costly against the 5 GB/month egress, so sync moves to incremental fetch (changes since the last sync) before or with this slice.
+- **Deferred (owner, 2026-12-15):** import last, once the rest of the app is built (recurrence, notes, AI sorting), so TickTick data lands in its final shape. Decided already: task notes are kept as notes text with `- [ ]` lines as checklists; TickTick "note" items (some hold credentials) and the 💼WORK MEETINGS list (calendar copies; meetings come from screenshots, FR-035) are not imported. Still open when planned: the import source (backup file vs API vs one-off). Sizing on 2026-12-15: ~135 open items in 4 lists, 10 tags, no folders; ~40% recurring. Sync is ready for it: incremental keyset fetch and batched sends (review fixes F2/F4).
 - **Status:** proposed
 
 ### S-04: AI auto-sort with confidence
