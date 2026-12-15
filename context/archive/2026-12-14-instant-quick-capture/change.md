@@ -1,10 +1,10 @@
 ---
 change_id: instant-quick-capture
 title: Instant quick capture
-status: impl_reviewed
+status: archived
 created: 2026-12-14
-updated: 2026-12-14
-archived_at: null
+updated: 2026-12-15
+archived_at: 2026-12-15T04:43:26Z
 ---
 
 ## Notes
