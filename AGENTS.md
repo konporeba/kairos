@@ -10,6 +10,7 @@ Kairos is a single-user, AI-governed task manager (spec: @context/foundation/prd
 - The app never sends messages, places orders or pays; it only prepares them.
 - AI provider keys never ship in the app bundle; AI calls go through backend functions.
 - Every table in `public` has RLS with `owner_id = auth.uid()` policies; `npm run test:db` fails otherwise. Secrets never use `EXPO_PUBLIC_`.
+- Supabase stays on the Free plan: no Supabase backups (`ops/backup/` is the only one), 500 MB database, 1 GB storage / 50 MB per file (compress uploads on the device), 5 GB egress a month, pause after 7 idle days. Plan within these; see `context/foundation/infrastructure.md` § Supabase plan: Free.
 - Every scheduled job inserts a `job_runs` row (ok or failed) when it finishes and is listed in `JOBS` (`src/lib/job-health.ts`), so the app can warn when it fails or stops. Backups: `ops/backup/`.
 
 ## Expo has changed — do not trust your training data

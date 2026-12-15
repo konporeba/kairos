@@ -67,7 +67,7 @@ Kairos launched as a Home Screen app on Workers. The first crack was a deploy th
 
 - Cloudflare Pages still works but is no longer where new features land; Workers static assets use a different config (`assets.directory`, `not_found_handling`), so Pages-era tutorials mislead.
 - Enabling Workers Cache makes static asset requests billable at the standard request rate.
-- Supabase Free pauses a project after about a week of inactivity and has tighter quotas (500 MB database, 1 GB storage); a daily-driver holding every task needs Pro (about $25/month) or independent backups.
+- Supabase Free pauses a project after about a week of inactivity and has tighter quotas (500 MB database, 1 GB storage). The owner chose to stay on Free (2026-12-15); see [Supabase plan: Free](#supabase-plan-free-owner-decision) for how Kairos fits within it.
 - iOS Home Screen web apps receive push only after a permission request triggered by a tap; a "Don't Allow" is not re-prompted. Apple reversed its 2024 plan to drop Home Screen web apps in the EU (WebKit-based only); no post-2024 source re-confirmed EU push behaviour.
 - Workers preview URLs on `workers.dev` are public by default; acceptable because the bundle holds no data or secrets, but nothing secret may ever be bundled.
 
@@ -79,6 +79,23 @@ Kairos launched as a Home Screen app on Workers. The first crack was a deploy th
 - **Approval**: an agent may build, upload preview versions, read logs, and run local Supabase. A human approves production (by merging to `main`, which auto-deploys), destructive database migrations, secret rotation, and any Supabase plan or billing change.
 - **Logs**: web deploys and versions via `npx wrangler deployments list` and the Actions run log; backend via Supabase function and Postgres logs (dashboard or Supabase MCP — verify tooling at setup); Pi agent via `journalctl` for its service. A daily heartbeat row written by every scheduled job makes silent scheduler failures visible.
 
+## Supabase plan: Free (owner decision)
+
+**Decision (2026-12-15):** Kairos stays on the Supabase Free plan; no upgrade to Pro is planned. Everything below is designed so Free is enough for one owner. Limits read from supabase.com/pricing and the platform docs on 2026-12-15; re-check them when planning a slice that leans on one.
+
+| Free limit | What it means for Kairos |
+|---|---|
+| No automatic backups, no PITR | The Pi's nightly backup (`ops/backup/`) is the only backup. It must keep running (job heartbeat, F-03), and the monthly restore drill is not optional. |
+| Paused after 7 days of low database activity; restorable for 1 year | Daily use of the app plus the nightly backup's `job_runs` insert keep it active. Supabase emails the owner a week before pausing. While paused, captures still save on the device first and wait in the queue (or the "couldn't sync" list, with Retry); they sync after **Resume project** in the dashboard. |
+| 500 MB database | Ample for task text (thousands of tasks are a few MB). Email, meeting-note and chat originals are stored as text, never as raw MIME or HTML with inline images. |
+| 1 GB file storage, 50 MB per upload | Photos, screenshots and attachments (S-05 calendar screenshots, S-14, S-15) are resized and compressed on the device before upload (long side ~1600 px, JPEG/WebP, a few hundred KB), and the 50 MB limit is enforced in the app with a clear message. |
+| 5 GB egress per month (all services together) | Sync must not refetch everything on every change once task counts grow (after S-03 import): move to incremental fetch (`updated_at` since the last sync) before or with S-03. Images are served as compressed copies. |
+| 500,000 Edge Function invocations per month; 2 s CPU, 150 s wall clock, 256 MB per call | Fine for AI calls (they wait on the provider, not CPU). Long or multi-step agent work runs on the Pi, as already planned. Never call a function in a tight loop or per keystroke. |
+| 200 concurrent Realtime connections, 2 M messages per month | Far above one owner's devices. |
+| 1-day log retention | `job_runs` is the durable record for scheduled jobs; anything worth keeping longer is written to a table, not left in logs. |
+| 2 active projects | Production only; development uses the local stack, not a second hosted project. |
+| Over quota: grace period, then restrictions (read-only database, 402 on API requests, pause) | The sync engine treats 402 like an outage (retry, keep queued), never as a rejected change. Supabase's quota emails go to the owner. |
+
 ## Risk Register
 
 | Risk | Source | Likelihood | Impact | Mitigation |
@@ -86,8 +103,8 @@ Kairos launched as a Home Screen app on Workers. The first crack was a deploy th
 | Server output deployed to static host breaks the build | Devil's advocate / Research finding | H | M | Set `web.output` to `"single"` before the first deploy; record in AGENTS.md that Expo API routes are not used. |
 | Stale cached page requests deleted bundles after deploy/rollback (blank app) | Devil's advocate / Pre-mortem | M | H | Network-first caching for `index.html`, cache-first only for hashed assets; versioned cache names; an in-app "update available — reload" prompt; test a deploy-then-reopen cycle on the iPhone. |
 | Offline capture lost in a queue that never syncs | Pre-mortem | M | H | Persist the offline queue durably, show unsynced count in the UI, retry on reconnect and on app open; enforces the PRD "no task silently lost" guardrail. |
-| Supabase free project pauses or runs out of quota | Unknown unknowns | M | H | Move to Supabase Pro once Kairos is the daily driver; until then keep daily usage and monitor quotas. |
-| No tested backup of the backend that holds every task | Pre-mortem | M | H | Nightly `pg_dump` from the Pi to local storage plus a monthly restore test; Pro plan backups once upgraded. |
+| Supabase free project pauses or runs out of quota | Unknown unknowns | M | H | Stay on Free (owner decision): design every slice within the Free budget below, keep daily database activity (app use plus the nightly backup's `job_runs` write), and act on Supabase's pause and quota emails. |
+| No tested backup of the backend that holds every task | Pre-mortem | M | H | Free has no Supabase backups, so the Pi's nightly backup (verified restore, encrypted, mirrored to Drive) is the only one; monthly restore drill per `ops/backup/RESTORE.md`. |
 | Scheduled jobs (morning plan, reminders, weekly summary) silently stop | Pre-mortem | M | H | Each job writes a heartbeat; the app shows a warning when a heartbeat is late. |
 | iOS push permission denied or unavailable | Unknown unknowns | L | M | Request permission only from an explicit in-app tap with explanation; in-app reminder list as fallback; re-verify EU push behaviour on the owner's iPhone in the first week. |
 | Pages-era or EAS tutorials mislead agents | Unknown unknowns | M | L | AGENTS.md names Workers static assets and the `wrangler.jsonc` file as canonical. |

@@ -404,6 +404,16 @@ describe('task sync', () => {
       sync.stop();
     });
 
+    it('keeps changes queued (not quarantined) while the project is over its Free quota (402)', async () => {
+      const { server, sync } = setup();
+      server.scripted.push({ ok: false, network: false, status: 402, message: 'Payment Required' });
+      await sync.capture('buy milk');
+      await sync.sync();
+      expect(sync.getState()).toMatchObject({ pendingCount: 1, syncState: 'failing', quarantined: [] });
+      expect(server.sent).toEqual([['id-2']]); // no one-by-one resend
+      sync.stop();
+    });
+
     it('stops at a network failure while sending one by one and keeps the rest queued', async () => {
       const { server, sync } = setup();
       server.setSession(false);

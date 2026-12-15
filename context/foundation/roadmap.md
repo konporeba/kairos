@@ -26,6 +26,7 @@ milestone_status: open
 - **Source materials:** `context/foundation/prd.md` (v1), with `context/foundation/tech-stack.md` and `context/foundation/infrastructure.md` informing Foundations.
 - **Done when:** every F-NN and S-NN below is `done`, and the PRD's primary success criterion holds: 2 consecutive weeks running every day from Kairos without opening the current task app.
 - **Scope anchors:** all must-have requirements FR-001, FR-003–FR-017, FR-019–FR-033, FR-035–FR-038, and US-01. Nice-to-haves FR-002, FR-018 and FR-034 are Parked.
+- **Platform constraint:** Supabase stays on the Free plan (owner decision, 2026-12-15). Every slice is planned within its limits — see `infrastructure.md` § Supabase plan: Free.
 
 ## Vision recap
 
@@ -172,7 +173,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-04, S-10, S-15, S-23, S-24
 - **Blockers:** —
 - **Unknowns:** —
-- **Risk:** Brings in years of real commitments, so it waits for backups (F-03); completed history is deliberately not imported.
+- **Risk:** Brings in years of real commitments, so it waits for backups (F-03); completed history is deliberately not imported. Free plan: the larger task count makes full refetches costly against the 5 GB/month egress, so sync moves to incremental fetch (changes since the last sync) before or with this slice.
 - **Status:** proposed
 
 ### S-04: AI auto-sort with confidence
@@ -198,7 +199,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:**
   - Where do the owner's working hours and "best hours" for important-not-urgent work come from? — Owner: user. Block: no.
-- **Risk:** Proves the core rule end to end; placed right after sorting so the planner works on real, sorted tasks rather than a stub.
+- **Risk:** Proves the core rule end to end; placed right after sorting so the planner works on real, sorted tasks rather than a stub. Free plan: calendar screenshots are compressed on the device before upload (1 GB storage), and the morning job runs as an Edge Function or pg_cron job within Free's limits, recording `job_runs`.
 - **Status:** proposed
 
 ### S-06: Overdue re-planning and postpone count
@@ -310,7 +311,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-05, S-12, S-13
 - **Blockers:** —
 - **Unknowns:** —
-- **Risk:** Shares image reading with S-05's calendar screenshots; whichever lands first sets the pattern.
+- **Risk:** Shares image reading with S-05's calendar screenshots; whichever lands first sets the pattern. Free plan: images are resized and compressed on the device (1 GB storage, 50 MB per upload).
 - **Status:** proposed
 
 ### S-15: Notes and attachments
@@ -322,7 +323,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-03, S-04, S-23
 - **Blockers:** —
 - **Unknowns:** —
-- **Risk:** First file storage; originals stay attached and private per the NFRs.
+- **Risk:** First file storage; originals stay attached and private per the NFRs. Free plan: 1 GB total and 50 MB per file — compress images, reject oversize files with a clear message, and show storage used.
 - **Status:** proposed
 
 ### S-16: Duplicate merge suggestions

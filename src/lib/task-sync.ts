@@ -13,8 +13,12 @@ export type ApiResult<T> =
   | { ok: true; data: T }
   | { ok: false; network: boolean; message: string; /** HTTP status when the server answered. */ status?: number };
 
-/** Statuses that mean "this server or session is not ready", not "this change is bad": retry, don't quarantine. */
-const TRANSIENT_STATUSES = new Set([401, 403, 404, 408, 429]);
+/**
+ * Statuses that mean "this server or session is not ready", not "this change is bad": retry,
+ * don't quarantine. 402 is Supabase Free's over-quota restriction: every request fails until the
+ * quota refills, so quarantining would park every capture.
+ */
+const TRANSIENT_STATUSES = new Set([401, 402, 403, 404, 408, 429]);
 
 /** The server refused the data itself (e.g. a constraint), so resending it as-is fails forever. */
 function isDataRejection(result: { network: boolean; status?: number }): boolean {
