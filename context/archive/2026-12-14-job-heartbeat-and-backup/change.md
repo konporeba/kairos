@@ -1,9 +1,10 @@
 ---
 change_id: job-heartbeat-and-backup
 title: Job heartbeat and nightly backup
-status: impl_reviewed
+status: archived
 created: 2026-12-14
 updated: 2026-12-15
+archived_at: 2026-12-15T05:07:05Z
 ---
 
 ## Notes

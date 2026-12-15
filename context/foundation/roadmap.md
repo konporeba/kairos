@@ -41,7 +41,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | ---- | ---------------------------- | --------------------------------------------------------------------- | -------------- | -------------------------------- | -------- |
 | F-01 | web-app-delivery-pipeline    | (foundation) every merge reaches the owner's iPhone Home Screen app, checked by lint + typecheck | — | NFR (offline, iPhone), infrastructure.md | done |
 | F-02 | owner-sign-in                | (foundation) only the owner can sign in and reach their data          | —              | Access Control, NFR (biometric unlock) | done |
-| F-03 | job-heartbeat-and-backup     | (foundation) scheduled jobs report a heartbeat; nightly backup is the first one | F-02 | Guardrails (no task lost), NFR (export) | in-progress |
+| F-03 | job-heartbeat-and-backup     | (foundation) scheduled jobs report a heartbeat; nightly backup is the first one | F-02 | Guardrails (no task lost), NFR (export) | done        |
 | S-01 | instant-quick-capture        | capture a task in one line, offline too, and see it in Today and List  | F-01, F-02     | FR-001, FR-020                   | done        |
 | S-02 | organise-tasks               | organise tasks in folders, lists, tags, subtasks, checklists and dates | S-01           | FR-011                           | proposed |
 | S-03 | import-active-tasks          | import lists, tags and active tasks from the current task app          | S-02, F-03     | FR-019                           | proposed |
@@ -135,7 +135,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** The pre-mortem in infrastructure.md traces silent failures to unmonitored jobs and untested backups; one heartbeat contract and one backup job — not a monitoring platform.
-- **Status:** in-progress
+- **Status:** done
 
 ## Slices
 
@@ -560,3 +560,4 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **F-01: (foundation) a merge to `main` passes lint + typecheck and reaches the owner's iPhone as a Home Screen web app; the template demo screens are gone.** — Archived 2026-12-14 → `context/archive/2026-12-13-web-app-delivery-pipeline/`. Lesson: —.
 - **F-02: (foundation) the owner signs in once per device with biometric unlock, and no one else can reach any data.** — Archived 2026-12-14 → `context/archive/2026-12-13-owner-sign-in/`. Lesson: —.
 - **S-01: user can capture a task in one line, typed or dictated, on iPhone and web — offline too — and see it in Today and List.** — Archived 2026-12-15 → `context/archive/2026-12-14-instant-quick-capture/`. Lesson: —.
+- **F-03: (foundation) scheduled jobs record a heartbeat and the app warns when one is late; a nightly backup is the first monitored job.** — Archived 2026-12-15 → `context/archive/2026-12-14-job-heartbeat-and-backup/`. Lesson: —.
