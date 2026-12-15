@@ -194,7 +194,8 @@ describe('parseCapture — priority marks', () => {
     });
   });
 
-  it('keeps list words like #work in the title', () => {
-    expect(parseCapture('report #work fri', MONDAY).title).toBe('report #work');
+  it('reads #work as a tag, not part of the title', () => {
+    const p = parseCapture('report #work fri', MONDAY);
+    expect(p).toMatchObject({ title: 'report', tags: [{ id: null, name: 'work' }], dueDate: '2026-12-18' });
   });
 });

@@ -1,7 +1,8 @@
 import { parseCapture } from '@/lib/capture-parser';
 import { type Folder, type List, listEntity, listKey, listTree, matchList, tasksInList } from '@/lib/lists';
 import { overlay } from '@/lib/sync-model';
-import type { Task } from '@/lib/tasks';
+import { type Tag, tagCounts, tagsOf, tasksWithTag } from '@/lib/tags';
+import { idSet, type Task, taskEntity } from '@/lib/tasks';
 
 const MONDAY = new Date(2026, 11, 14, 10, 0);
 
@@ -13,7 +14,7 @@ const folder = (id: string, name: string, over: Partial<Folder> = {}): Folder =>
 });
 const task = (id: string, over: Partial<Task> = {}): Task => ({
   id, title: id, rawInput: id, dueDate: null, dueTime: null, important: null, urgent: null, startDate: null,
-  startTime: null, durationMinutes: null, listId: null, completedAt: null, deletedAt: null,
+  startTime: null, durationMinutes: null, listId: null, tagIds: [], completedAt: null, deletedAt: null,
   capturedAt: '2026-12-14T09:00:00.000Z', fieldEditedAt: {}, fieldSource: {}, ...over,
 });
 
@@ -116,5 +117,79 @@ describe('list names in the overlay, like the server', () => {
 
     const [created] = overlay(listEntity, [], [change('new', '2026-12-14T10:00:00.000Z', { name: '' })]);
     expect(created.name).toBe('Untitled');
+  });
+});
+
+describe('#tag in capture', () => {
+  const tag = (id: string, name: string, deletedAt: string | null = null) => ({ id, name, deletedAt });
+  const TAGS = [tag('t-client', 'Client'), tag('t-old', 'old', '2026-12-13T10:00:00.000Z')];
+
+  it('finds existing tags ignoring case, marks the rest as new, and keeps each once', () => {
+    const p = parseCapture('draft offer #client #urgent-ish #CLIENT #urgent-ish fri', MONDAY, [], [], TAGS);
+    expect(p.title).toBe('draft offer');
+    expect(p.tags).toEqual([
+      { id: 't-client', name: 'Client' },
+      { id: null, name: 'urgent-ish' },
+    ]);
+    expect(p.dueDate).toBe('2026-12-18');
+    expect(p.tokens.filter((t) => t.kind === 'tag').map((t) => t.label)).toEqual([
+      '#Client',
+      'New tag: urgent-ish',
+      '#Client',
+      'New tag: urgent-ish',
+    ]);
+  });
+
+  it('treats a deleted tag name as new', () => {
+    expect(parseCapture('a #old', MONDAY, [], [], TAGS).tags).toEqual([{ id: null, name: 'old' }]);
+  });
+
+  it('leaves numbers, #fri and kept chips in the title', () => {
+    expect(parseCapture('call #2 back', MONDAY, [], [], TAGS)).toMatchObject({ title: 'call #2 back', tags: [] });
+    expect(parseCapture('a #fri', MONDAY, [], [], TAGS)).toMatchObject({ title: 'a', dueDate: null, tags: [{ id: null, name: 'fri' }] });
+    expect(parseCapture('a #client', MONDAY, ['tag'], [], TAGS)).toMatchObject({ title: 'a #client', tags: [] });
+  });
+});
+
+describe('tags on tasks', () => {
+  const tg = (id: string, name: string, deletedAt: string | null = null): Tag => ({
+    id, name, colour: null, deletedAt, fieldEditedAt: {}, fieldSource: {},
+  });
+  const TAGS = [tg('a', 'beta'), tg('b', 'Alpha'), tg('gone', 'Gone', '2026-12-13T10:00:00.000Z')];
+
+  it('shows a task\'s live tags by name, hiding unknown and deleted ones', () => {
+    expect(tagsOf({ tagIds: ['a', 'unknown', 'gone', 'b'] }, TAGS).map((t) => t.name)).toEqual(['Alpha', 'beta']);
+  });
+
+  it('lists the open tasks with a tag and counts them', () => {
+    const tasks = [
+      task('one', { tagIds: ['a', 'b'] }),
+      task('two', { tagIds: ['a'] }),
+      task('done', { tagIds: ['a'], completedAt: '2026-12-14T09:30:00.000Z' }),
+      task('deleted', { tagIds: ['a'], deletedAt: '2026-12-14T09:30:00.000Z' }),
+      task('none'),
+    ];
+    const { open, completed } = tasksWithTag(tasks, 'a', MONDAY);
+    expect(open.map((t) => t.id).sort()).toEqual(['one', 'two']);
+    expect(completed.map((t) => t.id)).toEqual(['done']);
+    expect(tagCounts(TAGS, tasks).map(({ tag: t, open: n }) => [t.name, n])).toEqual([
+      ['Alpha', 1],
+      ['beta', 2],
+    ]);
+  });
+
+  it('keeps a task\'s tags a set, like the server', () => {
+    const [t] = overlay(taskEntity, [task('x')], [
+      { id: 'c1', entity: 'task', row_id: 'x', edited_at: '2026-12-14T10:00:00.000Z', source: 'owner', fields: { tag_ids: ['a', 'b', 'a', ''] } },
+    ]);
+    expect(t.tagIds).toEqual(['a', 'b']);
+    expect(idSet(null)).toEqual([]);
+  });
+});
+
+describe('keeping one #word as typed', () => {
+  it('drops only that tag, matched like tag names', () => {
+    const p = parseCapture('a #client #Home-Office', MONDAY, ['tag:homeoffice'], [], []);
+    expect(p).toMatchObject({ title: 'a #Home-Office', tags: [{ id: null, name: 'client' }] });
   });
 });

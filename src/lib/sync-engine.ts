@@ -6,10 +6,10 @@
 // its data is moved to a quarantine the owner sees (never dropped), so it cannot block the
 // rest of the queue. No network or storage code here: both are injected, so the guarantees
 // are unit-tested.
-import { parseCapture, type TokenKind } from '@/lib/capture-parser';
+import { type Ignore, parseCapture } from '@/lib/capture-parser';
 import { emptyRows, ENTITIES, ENTITY_NAMES, type EntityRows } from '@/lib/entities';
 import type { FetchState, LocalStore, QuarantinedChange } from '@/lib/local-store-core';
-import type { Folder, FolderFields, List, ListFields } from '@/lib/lists';
+import { type Folder, type FolderFields, type List, type ListFields, listKey } from '@/lib/lists';
 import {
   type Change,
   type EntityDef,
@@ -20,7 +20,8 @@ import {
   type Source,
   type SyncRow,
 } from '@/lib/sync-model';
-import type { PendingTask, TaskFields } from '@/lib/tasks';
+import type { Tag, TagFields } from '@/lib/tags';
+import { idSet, type PendingTask, type TaskFields } from '@/lib/tasks';
 import { randomUuid } from '@/lib/uuid';
 
 export type ApiResult<T> =
@@ -68,6 +69,7 @@ export type SyncEngineState = {
   tasks: PendingTask[];
   folders: Pending<Folder>[];
   lists: Pending<List>[];
+  tags: Pending<Tag>[];
   pendingCount: number;
   /** Edit time of the oldest unsynced change. */
   oldestPendingAt: string | null;
@@ -137,6 +139,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       tasks: visible.task,
       folders: visible.folder,
       lists: visible.list,
+      tags: visible.tag,
       pendingCount: outbox.length,
       oldestPendingAt: outbox[0]?.edited_at ?? null,
       syncState,
@@ -408,6 +411,8 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     enqueue('folder', id, fields, names);
   const list = (id: string, fields: ListFields | ((editedAt: string) => ListFields), names?: string[]) =>
     enqueue('list', id, fields, names);
+  const tag = (id: string, fields: TagFields | ((editedAt: string) => TagFields), names?: string[]) =>
+    enqueue('tag', id, fields, names);
 
   /** Open and recently completed tasks pointing at a list (deleted tasks are left alone). */
   const taskIdsIn = (listId: string) => visible.task.filter((t) => t.listId === listId && !t.deletedAt).map((t) => t.id);
@@ -449,13 +454,28 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
 
     /**
      * Saves a one-line capture, into `listId` (null = Inbox) unless a `~list` in the text names
-     * another. Resolves with the task id once stored on the device, or null for blank input.
+     * another, with `tagIds` plus any `#tag` written; a `#tag` that names no tag creates one, queued before the task so the server
+     * knows it first. Resolves with the task id once stored on the device, or null for blank input.
      */
-    async capture(text: string, ignored: TokenKind[] = [], listId: string | null = null): Promise<string | null> {
+    async capture(
+      text: string,
+      ignored: Ignore[] = [],
+      listId: string | null = null,
+      tagIds: string[] = [],
+    ): Promise<string | null> {
       if (!text.trim()) return null;
+      await ready;
+      const created = new Map<string, string>(); // new tag name key -> id
+      for (const t of parseCapture(text, new Date(), ignored, visible.list, visible.tag).tags) {
+        if (t.id !== null) continue;
+        const id = newId();
+        await tag(id, { name: t.name });
+        created.set(listKey(t.name), id);
+      }
       const taskId = newId();
       await task(taskId, (editedAt) => {
-        const parsed = parseCapture(text, new Date(editedAt), ignored, visible.list);
+        const parsed = parseCapture(text, new Date(editedAt), ignored, visible.list, visible.tag);
+        const allTags = idSet([...parsed.tags.map((t) => t.id ?? created.get(listKey(t.name))), ...tagIds]);
         // Only what the owner wrote is sent: a field left empty gets no "set by the owner" stamp,
         // so the AI (S-04) may still fill it.
         const fields: TaskFields = { title: parsed.title, raw_input: parsed.rawInput, captured_at: editedAt };
@@ -465,6 +485,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
         if (parsed.urgent !== null) fields.urgent = parsed.urgent;
         const target = parsed.listId ?? listId;
         if (target !== null) fields.list_id = target;
+        if (allTags.length > 0) fields.tag_ids = allTags;
         return fields;
       });
       return taskId;
@@ -516,6 +537,17 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       await list(id, { deleted_at: null });
       for (const taskId of taskIds) await task(taskId, { list_id: id });
     },
+
+    /** Creates a tag; resolves with its id. */
+    async createTag(name: string, colour: string | null = null): Promise<string> {
+      const id = newId();
+      await tag(id, colour ? { name, colour } : { name });
+      return id;
+    },
+    updateTag: (id: string, fields: TagFields) => tag(id, fields),
+    /** Deletes a tag: it stops showing on every task (their tag sets are left as they are), so Undo is one change. */
+    removeTag: (id: string) => tag(id, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']),
+    restoreTag: (id: string) => tag(id, { deleted_at: null }),
   };
 }
 

@@ -35,7 +35,7 @@ const keepUnlessLongDeleted = (row: { deletedAt: string | null }, now: Date) =>
 const deletedWindow = (now: Date) => [`deleted_at.is.null,deleted_at.gte.${new Date(now.getTime() - DELETED_KEPT_MS).toISOString()}`];
 
 /** Like the server: names are trimmed; a blank name keeps the previous one (a new row is "Untitled"). */
-function expandName(fields: Record<string, unknown>, isNew: boolean): Record<string, unknown> {
+export function expandName(fields: Record<string, unknown>, isNew: boolean): Record<string, unknown> {
   if (!('name' in fields)) return fields;
   const name = typeof fields.name === 'string' ? fields.name.trim() : '';
   if (name) return { ...fields, name };

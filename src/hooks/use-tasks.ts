@@ -63,6 +63,10 @@ export function useTasks() {
     updateList: engine.updateList,
     removeList: engine.removeList,
     restoreList: engine.restoreList,
+    createTag: engine.createTag,
+    updateTag: engine.updateTag,
+    removeTag: engine.removeTag,
+    restoreTag: engine.restoreTag,
     retry: engine.retry,
     discard: engine.discard,
   };

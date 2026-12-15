@@ -10,6 +10,7 @@ import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { listTree } from '@/lib/lists';
+import { tagCounts } from '@/lib/tags';
 
 function NavRow({ label, count, href, indent = false }: { label: string; count: number; href: string; indent?: boolean }) {
   const theme = useTheme();
@@ -27,11 +28,11 @@ function NavRow({ label, count, href, indent = false }: { label: string; count: 
   );
 }
 
-/** New list (optionally in a folder) or new folder, typed inline. */
+/** New list (optionally in a folder), folder or tag, typed inline. */
 function NewItem() {
   const theme = useTheme();
-  const { createList, createFolder, folders } = useTasks();
-  const [kind, setKind] = useState<'list' | 'folder' | null>(null);
+  const { createList, createFolder, createTag, folders } = useTasks();
+  const [kind, setKind] = useState<'list' | 'folder' | 'tag' | null>(null);
   const [name, setName] = useState('');
   const [folderId, setFolderId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +43,7 @@ function NewItem() {
     if (!trimmed) return setError('Give it a name.');
     try {
       if (kind === 'folder') await createFolder(trimmed);
+      else if (kind === 'tag') await createTag(trimmed.replace(/^#/, ''));
       else await createList(trimmed, folderId);
       setKind(null);
       setName('');
@@ -65,19 +67,24 @@ function NewItem() {
             + New folder
           </ThemedText>
         </Pressable>
+        <Pressable role="button" onPress={() => setKind('tag')}>
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            + New tag
+          </ThemedText>
+        </Pressable>
       </View>
     );
   }
 
   return (
     <View style={styles.form}>
-      <ThemedText type="smallBold">{kind === 'folder' ? 'New folder' : 'New list'}</ThemedText>
+      <ThemedText type="smallBold">{kind === 'folder' ? 'New folder' : kind === 'tag' ? 'New tag' : 'New list'}</ThemedText>
       <ThemedTextInput
         value={name}
         onChangeText={setName}
         onSubmitEditing={() => void create()}
-        placeholder={kind === 'folder' ? 'Folder name — e.g. Work' : 'List name — e.g. Home'}
-        accessibilityLabel={kind === 'folder' ? 'Folder name' : 'List name'}
+        placeholder={kind === 'folder' ? 'Folder name — e.g. Work' : kind === 'tag' ? 'Tag name — e.g. client' : 'List name — e.g. Home'}
+        accessibilityLabel={kind === 'folder' ? 'Folder name' : kind === 'tag' ? 'Tag name' : 'List name'}
         autoFocus
       />
       {kind === 'list' && liveFolders.length > 0 ? (
@@ -109,11 +116,12 @@ function NewItem() {
   );
 }
 
-/** All tasks, the Inbox, folders with their lists, and lists outside folders. */
+/** All tasks, the Inbox, folders with their lists, lists outside folders, and tags. */
 export default function ListsScreen() {
   const theme = useTheme();
-  const { tasks, folders, lists } = useTasks();
+  const { tasks, folders, lists, tags } = useTasks();
   const tree = listTree(folders, lists, tasks);
+  const tagEntries = tagCounts(tags, tasks);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   const toggle = (id: string) =>
@@ -171,6 +179,15 @@ export default function ListsScreen() {
         <NavRow key={list.id} label={list.name} count={count} href={`/lists/${list.id}`} />
       ))}
 
+      {tagEntries.length > 0 ? (
+        <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
+          Tags
+        </ThemedText>
+      ) : null}
+      {tagEntries.map(({ tag, open: count }) => (
+        <NavRow key={tag.id} label={`#${tag.name}`} count={count} href={`/tags/${tag.id}`} />
+      ))}
+
       <NewItem />
     </TaskScreen>
   );
@@ -193,6 +210,9 @@ const styles = StyleSheet.create({
   },
   emptyFolder: {
     paddingVertical: Spacing.two,
+  },
+  heading: {
+    paddingTop: Spacing.four,
   },
   newButtons: {
     paddingTop: Spacing.four,

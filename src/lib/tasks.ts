@@ -25,6 +25,8 @@ export type Task = {
   durationMinutes: number | null;
   /** The task's list; null, unknown or deleted = Inbox (see lists.ts). */
   listId: string | null;
+  /** The task's tags, no duplicates; unknown or deleted ids are not shown (see tags.ts). */
+  tagIds: string[];
   completedAt: string | null;
   deletedAt: string | null;
   /** Device time of capture (ISO). */
@@ -49,6 +51,7 @@ export type TaskFields = Partial<{
   start_time: string | null;
   duration_minutes: number | null;
   list_id: string | null;
+  tag_ids: string[];
   completed_at: string | null;
   deleted_at: string | null;
   captured_at: string;
@@ -66,6 +69,7 @@ export type TaskRow = {
   start_time?: string | null;
   duration_minutes?: number | null;
   list_id?: string | null;
+  tag_ids?: string[] | null;
   completed_at: string | null;
   deleted_at: string | null;
   captured_at: string;
@@ -86,12 +90,19 @@ export function taskFromRow(row: TaskRow): Task {
     startTime: hhmm(row.start_time ?? null),
     durationMinutes: row.duration_minutes ?? null,
     listId: row.list_id ?? null,
+    tagIds: row.tag_ids ?? [],
     completedAt: row.completed_at,
     deletedAt: row.deleted_at,
     capturedAt: row.captured_at,
     fieldEditedAt: row.field_edited_at ?? {},
     fieldSource: row.field_source ?? {},
   };
+}
+
+/** Ids as a set: duplicates and empty values dropped, first-seen order kept; non-arrays are empty (as the server). */
+export function idSet(ids: unknown): string[] {
+  if (!Array.isArray(ids)) return [];
+  return [...new Set(ids.filter((id): id is string => typeof id === 'string' && id.length > 0))];
 }
 
 function hhmm(time: string | null): string | null {
@@ -109,6 +120,7 @@ const FIELD_TO_KEY = {
   start_time: 'startTime',
   duration_minutes: 'durationMinutes',
   list_id: 'listId',
+  tag_ids: 'tagIds',
   completed_at: 'completedAt',
   deleted_at: 'deletedAt',
   captured_at: 'capturedAt',
@@ -121,7 +133,7 @@ export const taskEntity: EntityDef<Task> = {
   name: 'task',
   table: 'tasks',
   columns:
-    'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, ' +
+    'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, ' +
     'completed_at, deleted_at, captured_at, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
@@ -140,6 +152,7 @@ export const taskEntity: EntityDef<Task> = {
       startTime: f.start_time ?? null,
       durationMinutes: f.duration_minutes ?? null,
       listId: f.list_id ?? null,
+      tagIds: f.tag_ids ?? [],
       completedAt: f.completed_at ?? null,
       deletedAt: f.deleted_at ?? null,
       capturedAt: f.captured_at,
@@ -151,14 +164,18 @@ export const taskEntity: EntityDef<Task> = {
     const { priority, ...rest } = fields;
     return { ...rest, ...marksFromPriority(Number(priority), isNew) };
   },
-  // Like the server: a time only exists with a date; a duration is positive.
+  // Like the server: a time only exists with a date; a duration is positive; tags are a set.
   normalise(task) {
     const dueTime = task.dueDate == null ? null : task.dueTime;
     const startTime = task.startDate == null ? null : task.startTime;
     const durationMinutes = task.durationMinutes != null && task.durationMinutes > 0 ? task.durationMinutes : null;
-    return dueTime === task.dueTime && startTime === task.startTime && durationMinutes === task.durationMinutes
+    const tagIds = idSet(task.tagIds);
+    return dueTime === task.dueTime &&
+      startTime === task.startTime &&
+      durationMinutes === task.durationMinutes &&
+      tagIds.length === task.tagIds?.length
       ? task
-      : { ...task, dueTime, startTime, durationMinutes };
+      : { ...task, dueTime, startTime, durationMinutes, tagIds };
   },
   // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them).
   keep(task, now) {

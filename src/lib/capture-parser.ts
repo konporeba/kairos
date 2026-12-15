@@ -1,9 +1,12 @@
-// On-device parser for one-line captures: understands due dates, times, `!` priority marks and
-// `~list` (an existing list, matched ignoring case, spaces and hyphens) written in plain English, removes those words from the title, and reports them as tokens so the UI
+// On-device parser for one-line captures: understands due dates, times, `!` priority marks,
+// `~list` (an existing list) and `#tag` (an existing tag, or a new one), names matched ignoring
+// case, spaces and hyphens, written in plain English, removes those words from the title, and reports them as tokens so the UI
 // can show them as chips and let the owner dismiss a kind (keeping those words as typed).
 // Pure and synchronous: capture never waits on the network. All dates are device-local.
 
-export type TokenKind = 'date' | 'time' | 'priority' | 'list';
+export type TokenKind = 'date' | 'time' | 'priority' | 'list' | 'tag';
+/** What to keep as typed: a whole kind, or one `#word` (`tag:<word>`, compared like tag names). */
+export type Ignore = TokenKind | `tag:${string}`;
 
 /** A list a `~word` may name. */
 export type ListRef = { id: string; name: string; deletedAt: string | null };
@@ -30,6 +33,8 @@ export type ParsedCapture = {
   urgent: boolean | null;
   /** The list a `~word` named; null when none (an unmatched `~word` stays in the title). */
   listId: string | null;
+  /** Tags written as `#word`, once each, in order: an existing tag's id, or null for a new tag. */
+  tags: { id: string | null; name: string }[];
   tokens: CaptureToken[];
 };
 
@@ -38,7 +43,8 @@ type Value =
   | { kind: 'date'; date: LocalDate }
   | { kind: 'time'; h: number; min: number }
   | { kind: 'priority'; priority: Priority }
-  | { kind: 'list'; listId: string; name: string };
+  | { kind: 'list'; listId: string; name: string }
+  | { kind: 'tag'; tagId: string | null; name: string };
 type Candidate = { start: number; end: number; value: Value };
 
 const WEEKDAYS: Record<string, number> = {
@@ -64,8 +70,8 @@ const MONTH_RE = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join('|
 const DAY_RE = '(\\d{1,2})(?:st|nd|rd|th)?';
 
 // Whole-word boundaries without lookbehind: the leading group is consumed and skipped.
-// `~`: a word after it belongs to a `~list` token (or stays in the title), never a date.
-const PRE = '(^|[^\\p{L}\\p{N}_!~])';
+// `~` / `#`: a word after it belongs to a `~list` or `#tag` token, never a date.
+const PRE = '(^|[^\\p{L}\\p{N}_!~#])';
 const POST = '(?![\\p{L}\\p{N}_])';
 
 type Rule = { re: RegExp; build: (m: RegExpMatchArray, today: LocalDate, now: Date) => Value | null };
@@ -110,14 +116,22 @@ const RULES: Rule[] = [
   }),
 ];
 
-// `~word`: letters, digits, `_` and `-`, after a word boundary.
-const LIST_RE = /(^|[^\p{L}\p{N}_~])~([\p{L}\p{N}_-]+)/gu;
+// `~word` / `#word`: letters, digits, `_` and `-`, after a word boundary. A tag needs a letter
+// or `_`, so "#1" or "#2024" stays in the title.
+const LIST_RE = /(^|[^\p{L}\p{N}_~#])~([\p{L}\p{N}_-]+)/gu;
+const TAG_RE = /(^|[^\p{L}\p{N}_~#])#([\p{L}\p{N}_-]*[\p{L}_][\p{L}\p{N}_-]*)/gu;
 
 function listKey(name: string): string {
   return name.toLowerCase().replace(/[\s\-_]+/g, '');
 }
 
-export function parseCapture(text: string, now: Date, ignored: TokenKind[] = [], lists: ListRef[] = []): ParsedCapture {
+export function parseCapture(
+  text: string,
+  now: Date,
+  ignored: Ignore[] = [],
+  lists: ListRef[] = [],
+  tags: ListRef[] = [],
+): ParsedCapture {
   const today: LocalDate = { y: now.getFullYear(), m: now.getMonth(), d: now.getDate() };
 
   const candidates: Candidate[] = [];
@@ -140,12 +154,28 @@ export function parseCapture(text: string, now: Date, ignored: TokenKind[] = [],
       candidates.push({ start, end: start + 1 + m[2].length, value: { kind: 'list', listId: list.id, name: list.name } });
     }
   }
+  if (!ignored.includes('tag')) {
+    for (const m of text.matchAll(TAG_RE)) {
+      const wanted = listKey(m[2]);
+      if (!wanted || ignored.some((i) => i.startsWith('tag:') && listKey(i.slice(4)) === wanted)) continue;
+      const tag = tags
+        .filter((t) => t.deletedAt === null && listKey(t.name) === wanted)
+        .sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1))[0];
+      const start = (m.index ?? 0) + m[1].length;
+      candidates.push({
+        start,
+        end: start + 1 + m[2].length,
+        value: { kind: 'tag', tagId: tag?.id ?? null, name: tag?.name ?? m[2] },
+      });
+    }
+  }
   // Earliest first; at the same start the longer match ("3:30pm" over "3:30").
   candidates.sort((a, b) => a.start - b.start || b.end - a.end);
 
   const accepted: Candidate[] = [];
   for (const c of candidates) {
-    if (accepted.some((a) => a.value.kind === c.value.kind)) continue;
+    // One of each kind, except tags: a capture can carry several.
+    if (c.value.kind !== 'tag' && accepted.some((a) => a.value.kind === c.value.kind)) continue;
     if (accepted.some((a) => c.start < a.end && a.start < c.end)) continue;
     accepted.push(c);
   }
@@ -155,11 +185,18 @@ export function parseCapture(text: string, now: Date, ignored: TokenKind[] = [],
   let time: { h: number; min: number } | null = null;
   let priority: Priority = 0;
   let listId: string | null = null;
+  const parsedTags: { id: string | null; name: string }[] = [];
+  const seenTags = new Set<string>();
   for (const { value } of accepted) {
     if (value.kind === 'date') date = value.date;
     else if (value.kind === 'time') time = value;
     else if (value.kind === 'list') listId = value.listId;
-    else priority = value.priority;
+    else if (value.kind === 'tag') {
+      const key = value.tagId ?? `new:${listKey(value.name)}`;
+      if (seenTags.has(key)) continue;
+      seenTags.add(key);
+      parsedTags.push({ id: value.tagId, name: value.name });
+    } else priority = value.priority;
   }
   if (time && !date) {
     const at = new Date(today.y, today.m, today.d, time.h, time.min);
@@ -183,6 +220,7 @@ export function parseCapture(text: string, now: Date, ignored: TokenKind[] = [],
     important: priority === 0 ? null : priority >= 2,
     urgent: priority === 3 ? true : null,
     listId,
+    tags: parsedTags,
     tokens: accepted.map(({ start, end, value }) => ({
       kind: value.kind,
       start,
@@ -261,6 +299,7 @@ function tokenLabel(value: Value, today: LocalDate): string {
   if (value.kind === 'time') return `${pad(value.h)}:${pad(value.min)}`;
   if (value.kind === 'priority') return PRIORITY_LABEL[value.priority];
   if (value.kind === 'list') return `List: ${value.name}`;
+  if (value.kind === 'tag') return value.tagId ? `#${value.name}` : `New tag: ${value.name}`;
   const { date } = value;
   if (compare(date, today) === 0) return 'Today';
   if (compare(date, addDays(today, 1)) === 0) return 'Tomorrow';

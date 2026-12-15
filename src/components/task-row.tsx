@@ -1,21 +1,24 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { TagChip } from '@/components/tag-chip';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
+import { tagsOf } from '@/lib/tags';
 import { formatDay, formatDue, type PendingTask, startedToday } from '@/lib/tasks';
 
 /**
  * Checkbox, title, due date/time (overdue in the accent colour), start date when that is why
- * the task is on Today, quadrant badge (Q1–Q4) and a "not synced" mark. The checkbox
+ * the task is on Today, its tags, quadrant badge (Q1–Q4) and a "not synced" mark. The checkbox
  * completes / un-completes; tapping the row opens the editor.
  */
 export function TaskRow({ task, now }: { task: PendingTask; now: Date }) {
   const theme = useTheme();
-  const { complete } = useTasks();
+  const { complete, tags: allTags } = useTasks();
+  const tags = tagsOf(task, allTags);
   const due = formatDue(task, now);
   const done = task.completedAt !== null;
   const { quadrant } = quadrantOf(task, now);
@@ -49,6 +52,13 @@ export function TaskRow({ task, now }: { task: PendingTask; now: Date }) {
           accessibilityLabel={`${task.title}${done ? ', done' : ''}`}>
           {task.title}
         </ThemedText>
+        {tags.length > 0 ? (
+          <View style={styles.meta}>
+            {tags.map((t) => (
+              <TagChip key={t.id} name={t.name} colour={t.colour} />
+            ))}
+          </View>
+        ) : null}
         {due || started || task.pending ? (
           <View style={styles.meta}>
             {due ? (

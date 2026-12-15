@@ -115,7 +115,7 @@ describe('applyChanges', () => {
     expect(mockQueries[0][0]).toEqual(['rpc', 'apply_changes', { changes: [change] }]);
     expect(result).toEqual({
       ok: true,
-      data: { folder: [], list: [], task: [expect.objectContaining({ id: 'a', fieldSource: { title: 'owner' } })] },
+      data: { folder: [], list: [], tag: [], task: [expect.objectContaining({ id: 'a', fieldSource: { title: 'owner' } })] },
     });
   });
 });

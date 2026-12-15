@@ -16,10 +16,13 @@ export function TaskScreen({
   header,
   children,
   listId = null,
+  tagIds,
 }: {
   header: ReactNode;
   children: ReactNode;
   listId?: string | null;
+  /** Tags a capture here gets (on a tag's screen). */
+  tagIds?: string[];
 }) {
   return (
     <ThemedView style={styles.container}>
@@ -37,7 +40,7 @@ export function TaskScreen({
             {children}
           </ScrollView>
           <UndoToast />
-          <CaptureBar listId={listId} />
+          <CaptureBar listId={listId} tagIds={tagIds} />
         </KeyboardAvoidingView>
       </SafeAreaView>
     </ThemedView>

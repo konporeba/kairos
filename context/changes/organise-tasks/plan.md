@@ -418,7 +418,7 @@ One level of subtasks and a checklist on each task; then remove S-01 compatibili
 - [x] 1.6 Existing local data and queued captures survive the upgrade on web — 963f30f
 - [x] 1.7 Offline capture on the iPhone syncs to web — 963f30f
 - [x] 1.8 Later syncs fetch only changed rows; full fetch at most daily — 963f30f
-- [ ] 1.9 Old app version still syncs after the hosted migration
+- [x] 1.9 Old app version still syncs after the hosted migration
 
 ### Phase 2: Priority and dates
 
@@ -432,37 +432,37 @@ One level of subtasks and a checklist on each task; then remove S-01 compatibili
 
 #### Manual
 
-- [ ] 2.6 Existing tasks show the expected quadrant after migration
-- [ ] 2.7 Capture with `!!` sets Important and the right quadrant
-- [ ] 2.8 Start date brings a task onto Today
-- [ ] 2.9 Urgent override survives reload and cross-device sync
+- [x] 2.6 Existing tasks show the expected quadrant after migration
+- [x] 2.7 Capture with `!!` sets Important and the right quadrant
+- [x] 2.8 Start date brings a task onto Today
+- [x] 2.9 Urgent override survives reload and cross-device sync
 
 ### Phase 3: Folders and lists
 
 #### Automated
 
-- [x] 3.1 Migration applies locally and pgTAP passes
-- [x] 3.2 Unit tests pass (list matching, Inbox membership, delete-list and undo)
-- [x] 3.3 Type checking passes
-- [x] 3.4 Linting passes
-- [x] 3.5 Web build succeeds
+- [x] 3.1 Migration applies locally and pgTAP passes — 6a2e7f5
+- [x] 3.2 Unit tests pass (list matching, Inbox membership, delete-list and undo) — 6a2e7f5
+- [x] 3.3 Type checking passes — 6a2e7f5
+- [x] 3.4 Linting passes — 6a2e7f5
+- [x] 3.5 Web build succeeds — 6a2e7f5
 
 #### Manual
 
-- [ ] 3.6 Folders and lists sync between web and iPhone
-- [ ] 3.7 `~list` capture lands in the list; unknown stays in the title
-- [ ] 3.8 Deleting a list moves tasks to Inbox; undo restores
-- [ ] 3.9 Lists created offline sync with their tasks
+- [x] 3.6 Folders and lists sync between web and iPhone
+- [x] 3.7 `~list` capture lands in the list; unknown stays in the title
+- [x] 3.8 Deleting a list moves tasks to Inbox; undo restores
+- [x] 3.9 Lists created offline sync with their tasks
 
 ### Phase 4: Tags
 
 #### Automated
 
-- [ ] 4.1 Migration applies locally and pgTAP passes
-- [ ] 4.2 Unit tests pass (tag parsing and creation order, set normalisation, tag filter)
-- [ ] 4.3 Type checking passes
-- [ ] 4.4 Linting passes
-- [ ] 4.5 Web build succeeds
+- [x] 4.1 Migration applies locally and pgTAP passes
+- [x] 4.2 Unit tests pass (tag parsing and creation order, set normalisation, tag filter)
+- [x] 4.3 Type checking passes
+- [x] 4.4 Linting passes
+- [x] 4.5 Web build succeeds
 
 #### Manual
 

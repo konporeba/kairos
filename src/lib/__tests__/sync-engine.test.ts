@@ -74,6 +74,7 @@ function fakeApi() {
           startTime: pick('start_time', 'startTime', null),
           durationMinutes: pick('duration_minutes', 'durationMinutes', null),
           listId: pick('list_id', 'listId', null),
+          tagIds: pick('tag_ids', 'tagIds', []),
           completedAt: pick('completed_at', 'completedAt', null),
           deletedAt: pick('deleted_at', 'deletedAt', null),
           capturedAt: pick('captured_at', 'capturedAt', ''),
@@ -172,7 +173,7 @@ describe('task sync', () => {
     // The failed refetch is retried even though nothing is queued.
     const fetch = jest.spyOn(server.api, 'fetchRows');
     await jest.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
-    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'task']); // one retry run
+    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'task']); // one retry run
     expect(sync.getState().syncState).toBe('idle');
     sync.stop();
   });
@@ -745,5 +746,49 @@ describe('folders and lists', () => {
     expect(second.getState().lists.map((l) => l.name)).toEqual(['Home']);
     expect(second.getState().pendingCount).toBe(2);
     second.stop();
+  });
+});
+
+describe('tags', () => {
+  it('creates missing tags before the task that uses them, and reuses existing ones', async () => {
+    const { store, server, sync } = setup();
+    server.setSession(false);
+    const client = await sync.createTag('Client');
+    const before = (await store.loadState(OWNER)).outbox.length;
+    const id = (await sync.capture('draft offer #client #urgent-ish #Urgent-ish fri')) as string;
+
+    const added = (await store.loadState(OWNER)).outbox.slice(before);
+    expect(added.map((c) => c.entity)).toEqual(['tag', 'task']); // one new tag, queued first
+    const newTag = added[0].row_id;
+    expect(added[0].fields).toEqual({ name: 'urgent-ish' });
+    expect(added[1].fields.tag_ids).toEqual([client, newTag]);
+
+    const t = sync.getState().tasks.find((x) => x.id === id);
+    expect(t).toMatchObject({ title: 'draft offer', tagIds: [client, newTag] });
+    expect(sync.getState().tags.map((x) => x.name).sort()).toEqual(['Client', 'urgent-ish']);
+    sync.stop();
+  });
+
+  it('sends no tag field for a capture without tags', async () => {
+    const { store, server, sync } = setup();
+    server.setSession(false);
+    await sync.capture('plain task');
+    const [change] = (await store.loadState(OWNER)).outbox;
+    expect(change.fields).not.toHaveProperty('tag_ids');
+    sync.stop();
+  });
+
+  it('a deleted tag hides on its tasks and Undo brings it back, without touching the tasks', async () => {
+    const { store, server, sync } = setup();
+    server.setSession(false);
+    await sync.capture('a #home');
+    const homeId = sync.getState().tags[0].id;
+    const before = (await store.loadState(OWNER)).outbox.length;
+    await sync.removeTag(homeId);
+    await sync.restoreTag(homeId);
+    const added = (await store.loadState(OWNER)).outbox.slice(before);
+    expect(added.map((c) => c.entity)).toEqual(['tag', 'tag']);
+    expect(sync.getState().tags[0].deletedAt).toBeNull();
+    sync.stop();
   });
 });

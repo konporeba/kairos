@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/action-button';
 import { Choice } from '@/components/choice';
+import { TagChip } from '@/components/tag-chip';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { ThemedView } from '@/components/themed-view';
@@ -15,6 +16,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { parseCapture } from '@/lib/capture-parser';
 import { liveListId, liveListIds, listTree } from '@/lib/lists';
 import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
+import { liveTags, matchTag } from '@/lib/tags';
 import { formatDay, formatDuration, type PendingTask, type TaskFields } from '@/lib/tasks';
 
 const DURATIONS = [15, 30, 60, 90];
@@ -138,7 +140,7 @@ function DateFields({
 
 function TaskEditor({ task }: { task: PendingTask }) {
   const theme = useTheme();
-  const { update, remove, restore, folders, lists, tasks } = useTasks();
+  const { update, remove, restore, folders, lists, tasks, tags, createTag } = useTasks();
   const now = new Date();
   const tree = listTree(folders, lists, tasks);
   const currentList = liveListId(task, liveListIds(lists));
@@ -150,7 +152,26 @@ function TaskEditor({ task }: { task: PendingTask }) {
   const [urgent, setUrgent] = useState<boolean | null>(task.urgent ?? null);
   const [durationText, setDurationText] = useState(task.durationMinutes ? String(task.durationMinutes) : '');
   const [listId, setListId] = useState<string | null>(currentList);
+  // The whole stored set, so ids of tags not synced yet are kept when others are toggled.
+  const [tagIds, setTagIds] = useState<string[]>(task.tagIds ?? []);
+  const [newTag, setNewTag] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const toggleTag = (id: string) =>
+    setTagIds((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
+
+  /** Adds the tag the owner typed: an existing one with that name, or a new one (saved now). */
+  async function addTag() {
+    const name = newTag.trim().replace(/^#/, '');
+    if (!name) return;
+    try {
+      const id = matchTag(name, tags)?.id ?? (await createTag(name));
+      setTagIds((current) => (current.includes(id) ? current : [...current, id]));
+      setNewTag('');
+    } catch {
+      setError("Couldn't save the tag on this device. Try again.");
+    }
+  }
 
   const dueResolved = resolveDate(due, now);
   const startResolved = resolveDate(start, now);
@@ -191,6 +212,8 @@ function TaskEditor({ task }: { task: PendingTask }) {
     if (urgent !== (task.urgent ?? null)) fields.urgent = urgent;
     if (duration !== (task.durationMinutes ?? null)) fields.duration_minutes = duration;
     if (listId !== currentList) fields.list_id = listId;
+    const before = task.tagIds ?? [];
+    if (tagIds.length !== before.length || tagIds.some((id) => !before.includes(id))) fields.tag_ids = tagIds;
 
     try {
       if (Object.keys(fields).length > 0) await update(task.id, fields);
@@ -244,6 +267,30 @@ function TaskEditor({ task }: { task: PendingTask }) {
               </View>
             </View>
           ))}
+      </View>
+
+      <View style={styles.section}>
+        <ThemedText type="smallBold">Tags</ThemedText>
+        {liveTags(tags).length > 0 ? (
+          <View style={styles.choices}>
+            {liveTags(tags).map((t) => (
+              <TagChip
+                key={t.id}
+                name={t.name}
+                colour={t.colour}
+                selected={tagIds.includes(t.id)}
+                onPress={() => toggleTag(t.id)}
+              />
+            ))}
+          </View>
+        ) : null}
+        <ThemedTextInput
+          value={newTag}
+          onChangeText={setNewTag}
+          onSubmitEditing={() => void addTag()}
+          placeholder="Add a tag — type a name, then Enter"
+          accessibilityLabel="Add a tag"
+        />
       </View>
 
       <View style={styles.section}>
