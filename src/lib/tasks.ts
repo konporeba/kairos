@@ -134,9 +134,19 @@ export function subtasksOf<T extends Task>(parentId: string, tasks: T[]): T[] {
 }
 
 /** Ids as a set: duplicates and empty values dropped, first-seen order kept; non-arrays are empty (as the server). */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Like the server's sync.uuid_set: uuids only (lower case), each once, in first-seen order. */
 export function idSet(ids: unknown): string[] {
   if (!Array.isArray(ids)) return [];
-  return [...new Set(ids.filter((id): id is string => typeof id === 'string' && id.length > 0))];
+  return [...new Set(ids.filter((id): id is string => typeof id === 'string' && UUID.test(id)).map((id) => id.toLowerCase()))];
+}
+
+/** Like the server's sync.duration: whole positive minutes, else none. */
+export function wholeMinutes(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  const minutes = Math.round(value);
+  return minutes >= 1 && minutes <= 2147483647 ? minutes : null;
 }
 
 function hhmm(time: string | null): string | null {
@@ -196,12 +206,13 @@ export const taskEntity: EntityDef<Task> = {
       capturedAt: f.captured_at,
     };
   },
-  // Like the server: a time only exists with a date; a duration is positive; tags are a set;
+  // Like the server: a time only exists with a date; a duration is whole positive minutes;
+  // tags are a set of uuids;
   // a task is not its own parent; a checklist is an array.
   normalise(task) {
     const dueTime = task.dueDate == null ? null : task.dueTime;
     const startTime = task.startDate == null ? null : task.startTime;
-    const durationMinutes = task.durationMinutes != null && task.durationMinutes > 0 ? task.durationMinutes : null;
+    const durationMinutes = wholeMinutes(task.durationMinutes);
     const tagIds = idSet(task.tagIds);
     const parentId = task.parentId == null || task.parentId === task.id ? null : task.parentId;
     const checklist = Array.isArray(task.checklist) ? task.checklist : [];
@@ -209,6 +220,7 @@ export const taskEntity: EntityDef<Task> = {
       startTime === task.startTime &&
       durationMinutes === task.durationMinutes &&
       tagIds.length === task.tagIds?.length &&
+      tagIds.every((id, i) => id === task.tagIds[i]) &&
       parentId === task.parentId &&
       checklist === task.checklist
       ? task

@@ -147,6 +147,9 @@ function TaskEditor({ task }: { task: PendingTask }) {
   const now = new Date();
   const tree = listTree(folders, lists, tasks);
   const currentList = liveListId(task, liveListIds(lists));
+  // What the form started from. Save sends only fields the owner changed from these, so an edit
+  // that syncs in from another device (or the AI) while the screen is open is not reverted.
+  const [initial] = useState(() => ({ task, listId: currentList }));
 
   const [title, setTitle] = useState(task.title);
   const [due, setDue] = useState<DateDraft>({ date: task.dueDate, phrase: '', time: task.dueTime ?? '' });
@@ -205,17 +208,18 @@ function TaskEditor({ task }: { task: PendingTask }) {
     if (durationInvalid) return setError('Duration is a number of minutes, e.g. 45.');
 
     const fields: TaskFields = {};
-    if (nextTitle !== task.title) fields.title = nextTitle;
-    if (nextDue !== task.dueDate) fields.due_date = nextDue;
+    const was = initial.task;
+    if (nextTitle !== was.title) fields.title = nextTitle;
+    if (nextDue !== was.dueDate) fields.due_date = nextDue;
     const nextDueTime = nextDue ? dueResolved.time : null;
-    if (nextDueTime !== task.dueTime) fields.due_time = nextDueTime;
-    if (startResolved.date !== (task.startDate ?? null)) fields.start_date = startResolved.date;
-    if (startResolved.time !== (task.startTime ?? null)) fields.start_time = startResolved.time;
-    if (important !== (task.important ?? null)) fields.important = important;
-    if (urgent !== (task.urgent ?? null)) fields.urgent = urgent;
-    if (duration !== (task.durationMinutes ?? null)) fields.duration_minutes = duration;
-    if (listId !== currentList) fields.list_id = listId;
-    const before = task.tagIds ?? [];
+    if (nextDueTime !== was.dueTime) fields.due_time = nextDueTime;
+    if (startResolved.date !== (was.startDate ?? null)) fields.start_date = startResolved.date;
+    if (startResolved.time !== (was.startTime ?? null)) fields.start_time = startResolved.time;
+    if (important !== (was.important ?? null)) fields.important = important;
+    if (urgent !== (was.urgent ?? null)) fields.urgent = urgent;
+    if (duration !== (was.durationMinutes ?? null)) fields.duration_minutes = duration;
+    if (listId !== initial.listId) fields.list_id = listId;
+    const before = was.tagIds ?? [];
     if (tagIds.length !== before.length || tagIds.some((id) => !before.includes(id))) fields.tag_ids = tagIds;
 
     try {
@@ -262,7 +266,7 @@ function TaskEditor({ task }: { task: PendingTask }) {
       <TaskChecklist task={task} />
 
       {/* One level only: a subtask has no subtasks of its own. */}
-      {parent ? null : <TaskSubtasks task={task} listId={currentList} />}
+      {task.parentId ? null : <TaskSubtasks task={task} listId={currentList} />}
 
       <View style={styles.section}>
         <ThemedText type="smallBold">List</ThemedText>

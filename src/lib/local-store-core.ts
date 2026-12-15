@@ -10,6 +10,7 @@
 // first use, and is crash-safe: the new state is written first (meta, which marks it done,
 // last), the old keys are removed only after that, and the outbox and quarantine are merged
 // by change id, so nothing queued on either side is lost.
+import { marksFromPriority } from '@/lib/priority';
 import { emptyRows, ENTITY_NAMES, type EntityRows } from '@/lib/entities';
 import type { Change, EntityName, Source } from '@/lib/sync-model';
 import type { Task } from '@/lib/tasks';
@@ -84,7 +85,19 @@ type V1Meta = { lastSyncedAt: string | null; lastError: string | null };
 type V1Task = Omit<Task, 'fieldSource'> & { fieldSource?: Record<string, Source> };
 
 function fromV1Change(c: V1Change): Change {
-  return { id: c.id, entity: 'task', row_id: c.task_id, edited_at: c.edited_at, source: 'owner', fields: c.fields };
+  return { id: c.id, entity: 'task', row_id: c.task_id, edited_at: c.edited_at, source: 'owner', fields: fromV1Fields(c.fields) };
+}
+
+/**
+ * An S-01 change may carry `priority` (0..3), which the server no longer accepts: it becomes
+ * importance/urgency marks, as the phase 2 migration converted stored tasks. A change that
+ * creates the task (it has captured_at) leaves unmarked priorities free for the AI.
+ */
+function fromV1Fields(fields: Record<string, unknown>): Record<string, unknown> {
+  if (!('priority' in fields)) return fields;
+  const { priority, ...rest } = fields;
+  if ('important' in rest || 'urgent' in rest) return rest;
+  return { ...rest, ...marksFromPriority(Number(priority), 'captured_at' in rest) };
 }
 
 function fromV1Task(t: V1Task): Task {

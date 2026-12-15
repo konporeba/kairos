@@ -1,6 +1,6 @@
 // The server side of sync against a fake Supabase client: which query each fetch builds,
 // how it pages, and how apply_changes' reply is read.
-import { CURSOR_OVERLAP_MS, supabaseSyncApi } from '@/lib/sync-api';
+import { afterUpdated, CURSOR_OVERLAP_MS, supabaseSyncApi } from '@/lib/sync-api';
 
 type Call = [method: string, ...args: unknown[]];
 type Reply = { data: unknown; error: { message: string } | null; status: number };
@@ -10,7 +10,7 @@ const mockReplies: Reply[] = [];
 
 function mockBuilder(calls: Call[]) {
   const builder: Record<string, unknown> = {};
-  for (const method of ['select', 'or', 'order', 'gte', 'range', 'abortSignal']) {
+  for (const method of ['select', 'or', 'order', 'gte', 'gt', 'limit', 'abortSignal']) {
     builder[method] = (...args: unknown[]) => {
       calls.push([method, ...args]);
       return builder;
@@ -75,8 +75,20 @@ describe('fetchRows', () => {
     expect(calls[0]).toEqual(['from', 'tasks']);
     expect(calls.filter(([m]) => m === 'or')).toHaveLength(2);
     expect(calls).toContainEqual(['order', 'id']);
-    expect(calls).toContainEqual(['range', 0, 499]);
-    expect(calls.some(([m]) => m === 'gte')).toBe(false);
+    expect(calls).toContainEqual(['limit', 500]);
+    expect(calls.some(([m]) => m === 'gte' || m === 'gt')).toBe(false);
+  });
+
+  it('without a cursor continues each page after the last id read, not by offset', async () => {
+    const page = Array.from({ length: 500 }, (_, i) => row(`r${String(i).padStart(3, '0')}`, '2026-12-15T10:00:00Z'));
+    mockReplies.push({ data: page, error: null, status: 200 }, { data: [row('zz', '2026-12-15T10:00:00Z')], error: null, status: 200 });
+    const result = await supabaseSyncApi.fetchRows('task', null, NOW);
+
+    expect(result.ok && result.data.rows).toHaveLength(501);
+    const [first, second] = mockQueries;
+    expect(first.some(([m]) => m === 'gt')).toBe(false);
+    expect(second).toContainEqual(['gt', 'id', 'r499']);
+    expect(second.filter(([m]) => m === 'or')).toHaveLength(2); // the window filters stay
   });
 
   it('with a cursor re-reads 5 minutes before it, by updated_at, and pages to the end', async () => {
@@ -92,7 +104,15 @@ describe('fetchRows', () => {
     expect(first).toContainEqual(['order', 'updated_at']);
     expect(first).toContainEqual(['order', 'id']);
     expect(first.some(([m]) => m === 'or')).toBe(false);
-    expect(second).toContainEqual(['range', 500, 999]);
+    // The next page starts after the last row read, in (updated_at, id) order.
+    expect(second).toContainEqual(['or', afterUpdated(page[499])]);
+    expect(second).toContainEqual(['gte', 'updated_at', new Date(Date.parse(since) - CURSOR_OVERLAP_MS).toISOString()]);
+  });
+
+  it('builds the (updated_at, id) keyset filter with quoted values', () => {
+    expect(afterUpdated(row('b-1', '2026-12-15T10:00:00.123456+00:00'))).toBe(
+      'updated_at.gt."2026-12-15T10:00:00.123456+00:00",and(updated_at.eq."2026-12-15T10:00:00.123456+00:00",id.gt."b-1")',
+    );
   });
 
   it('reports a failed page as an error with its status', async () => {

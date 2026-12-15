@@ -187,12 +187,22 @@ describe('tags on tasks', () => {
     ]);
   });
 
-  it('keeps a task\'s tags a set, like the server', () => {
+  it('keeps a task\'s tags a set of uuids, like the server', () => {
+    const a = '0000000a-0000-4000-8000-000000000000';
+    const b = '0000000b-0000-4000-8000-000000000000';
     const [t] = overlay(taskEntity, [task('x')], [
-      { id: 'c1', entity: 'task', row_id: 'x', edited_at: '2026-12-14T10:00:00.000Z', source: 'owner', fields: { tag_ids: ['a', 'b', 'a', ''] } },
+      { id: 'c1', entity: 'task', row_id: 'x', edited_at: '2026-12-14T10:00:00.000Z', source: 'owner', fields: { tag_ids: [a, b, a.toUpperCase(), '', 'not-a-uuid'] } },
     ]);
-    expect(t.tagIds).toEqual(['a', 'b']);
+    expect(t.tagIds).toEqual([a, b]);
     expect(idSet(null)).toEqual([]);
+  });
+
+  it('keeps a duration in whole positive minutes, like the server', () => {
+    const at = (n: number, v: unknown) => ({ id: `d${n}`, entity: 'task' as const, row_id: 'x', edited_at: `2026-12-14T10:0${n}:00.000Z`, source: 'owner' as const, fields: { duration_minutes: v } });
+    expect(overlay(taskEntity, [task('x')], [at(1, 44.6)])[0].durationMinutes).toBe(45);
+    expect(overlay(taskEntity, [task('x')], [at(2, 0.4)])[0].durationMinutes).toBeNull();
+    expect(overlay(taskEntity, [task('x')], [at(3, -5)])[0].durationMinutes).toBeNull();
+    expect(overlay(taskEntity, [task('x')], [at(4, 3e12)])[0].durationMinutes).toBeNull();
   });
 });
 

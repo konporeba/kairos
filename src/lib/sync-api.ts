@@ -41,6 +41,13 @@ function newestOf(rows: ServerRow[]): string | null {
   return newest;
 }
 
+/** Rows after `row` in (updated_at, id) order, as a PostgREST `or` filter (values quoted). */
+export function afterUpdated(row: ServerRow): string {
+  const at = JSON.stringify(String(row.updated_at));
+  const id = JSON.stringify(String(row.id));
+  return `updated_at.gt.${at},and(updated_at.eq.${at},id.gt.${id})`;
+}
+
 export const supabaseSyncApi: SyncApi = {
   async hasSession(ownerId) {
     try {
@@ -71,18 +78,24 @@ export const supabaseSyncApi: SyncApi = {
     const def = ENTITIES[entity];
     const from = since === null ? null : new Date(Date.parse(since) - CURSOR_OVERLAP_MS).toISOString();
     const raw: ServerRow[] = [];
-    // Paged in a stable order: the server caps each response (max_rows), and an unpaged
-    // read past the cap would silently drop rows.
-    for (let offset = 0; ; offset += PAGE_SIZE) {
+    // Paged by key, not offset: each page continues after the last row read, so a row inserted
+    // or updated while paging cannot shift the pages and be skipped. The server caps each
+    // response (max_rows), and an unpaged read past the cap would silently drop rows.
+    let last: ServerRow | null = null;
+    for (;;) {
+      const after = last;
       const page = await withTimeout<ServerRow[]>((signal) => {
         let query = supabase.from(def.table).select(def.columns);
         if (from === null) {
           for (const filter of def.fullFetchFilters(now)) query = query.or(filter);
+          if (after) query = query.gt('id', after.id);
           query = query.order('id');
         } else {
-          query = query.gte('updated_at', from).order('updated_at').order('id');
+          query = query.gte('updated_at', from);
+          if (after) query = query.or(afterUpdated(after));
+          query = query.order('updated_at').order('id');
         }
-        return query.range(offset, offset + PAGE_SIZE - 1).abortSignal(signal) as unknown as PostgrestLike<ServerRow[]>;
+        return query.limit(PAGE_SIZE).abortSignal(signal) as unknown as PostgrestLike<ServerRow[]>;
       });
       if (!page.ok) return page;
       const rows = page.data ?? [];
@@ -91,6 +104,7 @@ export const supabaseSyncApi: SyncApi = {
         const fetched: Fetched<EntityRows[typeof entity][number]> = { rows: raw.map((r) => def.fromRow(r)), newest: newestOf(raw) };
         return { ok: true, data: fetched };
       }
+      last = rows[rows.length - 1];
     }
   },
 };

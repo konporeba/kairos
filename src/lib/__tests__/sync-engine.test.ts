@@ -1,6 +1,6 @@
 import type { EntityRows } from '@/lib/entities';
 import { createLocalStore, type KeyValue } from '@/lib/local-store-core';
-import { type ApiResult, createSyncEngine, type Fetched, RETRY_DELAYS_MS, type SyncApi } from '@/lib/sync-engine';
+import { type ApiResult, createSyncEngine, type Fetched, RETRY_DELAYS_MS, SEND_BATCH, type SyncApi } from '@/lib/sync-engine';
 import type { Change } from '@/lib/sync-model';
 import type { Task } from '@/lib/tasks';
 
@@ -116,12 +116,16 @@ function fakeApi() {
   };
 }
 
-function setup(now: () => Date = () => new Date(2026, 11, 14, 10, 0)) {
+/** A uuid-shaped id for test number n (tag ids must be uuids, as on the server). */
+const uuidOf = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+function setup(now: () => Date = () => new Date(2026, 11, 14, 10, 0), { uuids = false } = {}) {
   const kv = memoryKeyValue();
   const store = createLocalStore(kv);
   const server = fakeApi();
   let n = 0;
-  const sync = createSyncEngine({ ownerId: OWNER, store, api: server.api, now, newId: () => `id-${++n}` });
+  const newId = () => (uuids ? uuidOf(++n) : `id-${++n}`);
+  const sync = createSyncEngine({ ownerId: OWNER, store, api: server.api, now, newId });
   return { kv, store, server, sync };
 }
 
@@ -299,6 +303,34 @@ describe('task sync', () => {
     expect((await store.loadState(OWNER)).outbox).toHaveLength(1);
     expect((await store.loadState(OWNER)).lastError).toBe('permission denied');
     expect(sync.getState().tasks[0]).toMatchObject({ title: 'buy milk', pending: true });
+    sync.stop();
+  });
+
+  it('sends a large backlog in batches of at most SEND_BATCH, in order', async () => {
+    const { server, sync } = setup();
+    server.setSession(false);
+    for (let i = 0; i < 2 * SEND_BATCH + 10; i += 1) await sync.capture(`task ${i}`);
+    await sync.sync(); // the signed-out runs the captures started finish first
+    server.setSession(true);
+    await sync.sync();
+
+    expect(server.sent.map((batch) => batch.length)).toEqual([SEND_BATCH, SEND_BATCH, 10]);
+    expect(server.sent.flat()).toEqual(Array.from({ length: 2 * SEND_BATCH + 10 }, (_, i) => `id-${2 * i + 2}`));
+    expect(sync.getState()).toMatchObject({ syncState: 'idle', pendingCount: 0 });
+    sync.stop();
+  });
+
+  it('keeps the rest queued when a later batch fails on the network', async () => {
+    const { server, sync } = setup();
+    server.setSession(false);
+    for (let i = 0; i < SEND_BATCH + 5; i += 1) await sync.capture(`task ${i}`);
+    await sync.sync(); // the signed-out runs the captures started finish first
+    server.setSession(true);
+    server.scripted.push({ ok: true, data: {} }, NETWORK_DOWN);
+    await sync.sync();
+
+    expect(server.sent.map((batch) => batch.length)).toEqual([SEND_BATCH, 5]);
+    expect(sync.getState()).toMatchObject({ syncState: 'offline', pendingCount: 5 });
     sync.stop();
   });
 
@@ -545,6 +577,26 @@ describe('device store upgrade from S-01', () => {
     sync.stop();
   });
 
+  it('turns a queued S-01 priority into importance/urgency marks, which the server accepts', async () => {
+    const kv = memoryKeyValue();
+    kv.data.set(v1('outbox'), [
+      // A capture made with "!high" on the S-01 app, and a later priority edit to "none".
+      { id: 'c1', task_id: 't-new', edited_at: '2026-12-14T09:00:00.000Z', fields: { title: 'call bob', raw_input: 'call bob !high', captured_at: '2026-12-14T09:00:00.000Z', priority: 3 } },
+      { id: 'c2', task_id: 't-old', edited_at: '2026-12-14T09:01:00.000Z', fields: { priority: 0 } },
+    ]);
+    kv.data.set(v1('quarantine'), [
+      { change: { id: 'c3', task_id: 't-q', edited_at: '2026-12-14T09:02:00.000Z', fields: { priority: 2, important: false } }, error: 'refused', at: '2026-12-14T09:03:00.000Z' },
+    ]);
+    const store = createLocalStore(kv);
+    const { outbox, quarantine } = await store.loadState(OWNER);
+
+    expect(outbox.map((c) => c.fields)).toEqual([
+      { title: 'call bob', raw_input: 'call bob !high', captured_at: '2026-12-14T09:00:00.000Z', important: true, urgent: true },
+      { important: null, urgent: null },
+    ]);
+    expect(quarantine[0].change.fields).toEqual({ important: false }); // explicit marks win over priority
+  });
+
   it('reruns from the old keys after a crash mid-upgrade, without duplicating changes', async () => {
     const kv = memoryKeyValue();
     seedV1(kv);
@@ -753,7 +805,7 @@ describe('folders and lists', () => {
 
 describe('tags', () => {
   it('creates missing tags before the task that uses them, and reuses existing ones', async () => {
-    const { store, server, sync } = setup();
+    const { store, server, sync } = setup(undefined, { uuids: true });
     server.setSession(false);
     const client = await sync.createTag('Client');
     const before = (await store.loadState(OWNER)).outbox.length;

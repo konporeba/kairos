@@ -112,6 +112,9 @@ const emptyFetchState = () =>
 
 const later = (a: string | null, b: string | null) => (a === null ? b : b === null ? a : Date.parse(b) > Date.parse(a) ? b : a);
 
+/** Most changes sent in one request. */
+export const SEND_BATCH = 100;
+
 export function createSyncEngine({ ownerId, store, api, now = () => new Date(), newId = () => randomUuid() }: SyncEngineDeps) {
   let rows: EntityRows = emptyRows();
   let fetchState: Record<EntityName, FetchState> = emptyFetchState();
@@ -359,8 +362,12 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       }
       if (stopped) return;
 
-      const batch = outbox;
-      if (batch.length > 0) {
+      // In order, at most SEND_BATCH changes per request, so a large backlog (an import, a long
+      // time offline) never exceeds the request or statement timeout and blocks sync for good.
+      // Every round removes its batch from the outbox (sent or set aside), so this ends.
+      while (outbox.length > 0) {
+        if (stopped) return;
+        const batch = outbox.slice(0, SEND_BATCH);
         const sent = await api.applyChanges(batch);
         if (sent.ok) {
           await confirmSent(batch, sent.data ?? {});
