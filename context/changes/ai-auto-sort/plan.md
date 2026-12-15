@@ -381,9 +381,9 @@ migration (available on the Free plan). Secrets are set by the owner before phas
 
 #### Manual
 
-- [ ] 1.5 Activity screen lists simulated AI changes and Undo restores
-- [ ] 1.6 Undo after an owner edit reports "changed since"
-- [ ] 1.7 Same on the iPhone after deploy
+- [x] 1.5 Activity screen lists simulated AI changes and Undo restores — 2e69240
+- [x] 1.6 Undo after an owner edit reports "changed since" — 2e69240
+- [x] 1.7 Same on the iPhone after deploy — 2e69240
 
 ### Phase 2: Sorting function
 
