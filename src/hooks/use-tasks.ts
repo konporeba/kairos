@@ -43,7 +43,7 @@ onSignOut(() => {
   engines.clear();
 });
 
-/** Tasks (snapshot with pending changes applied), sync status and the write actions. */
+/** Tasks, folders and lists (stored rows with pending changes applied), sync status and the write actions. */
 export function useTasks() {
   const ownerId = useOwnerId();
   const engine = useMemo(() => engineFor(ownerId), [ownerId]);
@@ -55,6 +55,14 @@ export function useTasks() {
     complete: engine.complete,
     remove: engine.remove,
     restore: engine.restore,
+    createFolder: engine.createFolder,
+    renameFolder: engine.renameFolder,
+    removeFolder: engine.removeFolder,
+    restoreFolder: engine.restoreFolder,
+    createList: engine.createList,
+    updateList: engine.updateList,
+    removeList: engine.removeList,
+    restoreList: engine.restoreList,
     retry: engine.retry,
     discard: engine.discard,
   };

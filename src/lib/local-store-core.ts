@@ -10,7 +10,7 @@
 // first use, and is crash-safe: the new state is written first (meta, which marks it done,
 // last), the old keys are removed only after that, and the outbox and quarantine are merged
 // by change id, so nothing queued on either side is lost.
-import { emptyRows, type EntityRows } from '@/lib/entities';
+import { emptyRows, ENTITY_NAMES, type EntityRows } from '@/lib/entities';
 import type { Change, EntityName, Source } from '@/lib/sync-model';
 import type { Task } from '@/lib/tasks';
 
@@ -167,17 +167,24 @@ export function createLocalStore(kv: KeyValue): LocalStore {
     // Reads wait for queued writes so they never see a half-applied state.
     loadState: (ownerId) =>
       op(ownerId, async () => {
-        const [task, outbox, quarantine, meta] = await Promise.all([
-          kv.get(rowsKey(ownerId, 'task')) as Promise<Task[] | undefined>,
+        const [stored, outbox, quarantine, meta] = await Promise.all([
+          Promise.all(ENTITY_NAMES.map((entity) => kv.get(rowsKey(ownerId, entity)))),
           readOutbox(ownerId),
           readQuarantine(ownerId),
           readMeta(ownerId),
         ]);
+        // An entity added by a later release starts empty, with no cursor (a full fetch).
+        const rows = emptyRows();
+        const fetch = {} as Record<EntityName, FetchState>;
+        ENTITY_NAMES.forEach((entity, i) => {
+          (rows as Record<EntityName, unknown[]>)[entity] = (stored[i] as unknown[] | undefined) ?? [];
+          fetch[entity] = meta?.fetch[entity] ?? emptyFetch();
+        });
         return {
-          rows: { ...emptyRows(), task: task ?? [] },
+          rows,
           outbox,
           quarantine,
-          fetch: { task: meta?.fetch.task ?? emptyFetch() },
+          fetch,
           lastSyncedAt: meta?.lastSyncedAt ?? null,
           lastError: meta?.lastError ?? null,
         };

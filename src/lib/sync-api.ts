@@ -62,7 +62,7 @@ export const supabaseSyncApi: SyncApi = {
     const data: Partial<EntityRows> = {};
     for (const entity of ENTITY_NAMES) {
       const raw = result.data?.[entity] ?? [];
-      data[entity] = raw.map((row) => ENTITIES[entity].fromRow(row));
+      (data as Record<string, unknown[]>)[entity] = raw.map((row) => ENTITIES[entity].fromRow(row));
     }
     return { ok: true, data };
   },

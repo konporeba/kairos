@@ -23,6 +23,8 @@ export type Task = {
   startTime: string | null;
   /** Expected effort in minutes, positive. */
   durationMinutes: number | null;
+  /** The task's list; null, unknown or deleted = Inbox (see lists.ts). */
+  listId: string | null;
   completedAt: string | null;
   deletedAt: string | null;
   /** Device time of capture (ISO). */
@@ -46,6 +48,7 @@ export type TaskFields = Partial<{
   start_date: string | null;
   start_time: string | null;
   duration_minutes: number | null;
+  list_id: string | null;
   completed_at: string | null;
   deleted_at: string | null;
   captured_at: string;
@@ -62,6 +65,7 @@ export type TaskRow = {
   start_date?: string | null;
   start_time?: string | null;
   duration_minutes?: number | null;
+  list_id?: string | null;
   completed_at: string | null;
   deleted_at: string | null;
   captured_at: string;
@@ -81,6 +85,7 @@ export function taskFromRow(row: TaskRow): Task {
     startDate: row.start_date ?? null,
     startTime: hhmm(row.start_time ?? null),
     durationMinutes: row.duration_minutes ?? null,
+    listId: row.list_id ?? null,
     completedAt: row.completed_at,
     deletedAt: row.deleted_at,
     capturedAt: row.captured_at,
@@ -103,6 +108,7 @@ const FIELD_TO_KEY = {
   start_date: 'startDate',
   start_time: 'startTime',
   duration_minutes: 'durationMinutes',
+  list_id: 'listId',
   completed_at: 'completedAt',
   deleted_at: 'deletedAt',
   captured_at: 'capturedAt',
@@ -115,7 +121,7 @@ export const taskEntity: EntityDef<Task> = {
   name: 'task',
   table: 'tasks',
   columns:
-    'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, ' +
+    'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, ' +
     'completed_at, deleted_at, captured_at, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
@@ -133,6 +139,7 @@ export const taskEntity: EntityDef<Task> = {
       startDate: f.start_date ?? null,
       startTime: f.start_time ?? null,
       durationMinutes: f.duration_minutes ?? null,
+      listId: f.list_id ?? null,
       completedAt: f.completed_at ?? null,
       deletedAt: f.deleted_at ?? null,
       capturedAt: f.captured_at,

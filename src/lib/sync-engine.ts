@@ -9,7 +9,17 @@
 import { parseCapture, type TokenKind } from '@/lib/capture-parser';
 import { emptyRows, ENTITIES, ENTITY_NAMES, type EntityRows } from '@/lib/entities';
 import type { FetchState, LocalStore, QuarantinedChange } from '@/lib/local-store-core';
-import { type Change, type EntityName, mergeRows, overlay, type Source, type SyncRow } from '@/lib/sync-model';
+import type { Folder, FolderFields, List, ListFields } from '@/lib/lists';
+import {
+  type Change,
+  type EntityDef,
+  type EntityName,
+  mergeRows,
+  overlay,
+  type Pending,
+  type Source,
+  type SyncRow,
+} from '@/lib/sync-model';
 import type { PendingTask, TaskFields } from '@/lib/tasks';
 import { randomUuid } from '@/lib/uuid';
 
@@ -56,6 +66,8 @@ export type SyncState = 'idle' | 'syncing' | 'offline' | 'failing';
 export type SyncEngineState = {
   loaded: boolean;
   tasks: PendingTask[];
+  folders: Pending<Folder>[];
+  lists: Pending<List>[];
   pendingCount: number;
   /** Edit time of the oldest unsynced change. */
   oldestPendingAt: string | null;
@@ -79,11 +91,25 @@ export type SyncEngineDeps = {
 
 export type SyncEngine = ReturnType<typeof createSyncEngine>;
 
+type VisibleRows = { [E in EntityName]: Pending<EntityRows[E][number]>[] };
+
+/** Every entity's rows with the queued changes applied. */
+function overlayAll(rows: EntityRows, outbox: Change[]): VisibleRows {
+  const visible = {} as Record<EntityName, unknown>;
+  for (const entity of ENTITY_NAMES) {
+    visible[entity] = overlay(ENTITIES[entity] as unknown as EntityDef<SyncRow>, rows[entity] as SyncRow[], outbox);
+  }
+  return visible as VisibleRows;
+}
+
+const emptyFetchState = () =>
+  Object.fromEntries(ENTITY_NAMES.map((e) => [e, { cursor: null, fullFetchedAt: null }])) as Record<EntityName, FetchState>;
+
 const later = (a: string | null, b: string | null) => (a === null ? b : b === null ? a : Date.parse(b) > Date.parse(a) ? b : a);
 
 export function createSyncEngine({ ownerId, store, api, now = () => new Date(), newId = () => randomUuid() }: SyncEngineDeps) {
   let rows: EntityRows = emptyRows();
-  let fetchState: Record<EntityName, FetchState> = { task: { cursor: null, fullFetchedAt: null } };
+  let fetchState: Record<EntityName, FetchState> = emptyFetchState();
   let outbox: Change[] = [];
   let quarantine: QuarantinedChange[] = [];
   let syncState: SyncState = 'idle';
@@ -101,21 +127,28 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
   let needsRefetch = false;
 
   const listeners = new Set<() => void>();
-  let visible: { task: PendingTask[] } = { task: [] };
+  let visible: VisibleRows = overlayAll(rows, []);
   let state: SyncEngineState = compute();
 
   function compute(): SyncEngineState {
-    visible = { task: overlay(ENTITIES.task, rows.task, outbox) };
+    visible = overlayAll(rows, outbox);
     return {
       loaded,
       tasks: visible.task,
+      folders: visible.folder,
+      lists: visible.list,
       pendingCount: outbox.length,
       oldestPendingAt: outbox[0]?.edited_at ?? null,
       syncState,
       lastError,
       lastSyncedAt,
       quarantined: quarantine.map(({ change, error }) => {
-        const title = typeof change.fields.title === 'string' ? change.fields.title : undefined;
+        const title =
+          typeof change.fields.title === 'string'
+            ? change.fields.title
+            : typeof change.fields.name === 'string'
+              ? change.fields.name
+              : undefined;
         const isCapture = change.entity === 'task' && title !== undefined && change.fields.captured_at !== undefined;
         const known = change.entity === 'task' ? rows.task.find((t) => t.id === change.row_id) : undefined;
         return { changeId: change.id, taskId: change.row_id, title: title ?? known?.title ?? 'A task', isCapture, error };
@@ -158,7 +191,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
    */
   function editTime(entity: EntityName, rowId: string, fieldNames: string[]): string {
     let floor = lastEditMs;
-    const row: SyncRow | undefined = visible[entity].find((r) => r.id === rowId);
+    const row: SyncRow | undefined = (visible[entity] as SyncRow[]).find((r) => r.id === rowId);
     for (const name of fieldNames) {
       const stamp = row?.fieldEditedAt[name];
       if (stamp) floor = Math.max(floor, Date.parse(stamp) || 0);
@@ -230,8 +263,8 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     for (const entity of ENTITY_NAMES) {
       const incoming = returned[entity] ?? [];
       if (incoming.length === 0) continue;
-      const merged = mergeRows(rows[entity], incoming);
-      await store.saveRows(ownerId, entity, merged, at);
+      const merged = mergeRows(rows[entity] as SyncRow[], incoming as SyncRow[]);
+      await store.saveRows(ownerId, entity, merged as EntityRows[typeof entity], at);
       rows = { ...rows, [entity]: merged };
       lastSyncedAt = at;
     }
@@ -289,14 +322,16 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       if (!stopped) await fail({ network: true, message: 'Waiting for sign-in to refresh' });
       return false;
     }
-    const next = (full ? fetched.data.rows : mergeRows(rows[entity], fetched.data.rows)).filter((r) => def.keep(r, at));
+    const keep = def.keep as (row: SyncRow, now: Date) => boolean;
+    const fetchedRows = fetched.data.rows as SyncRow[];
+    const next = (full ? fetchedRows : mergeRows(rows[entity] as SyncRow[], fetchedRows)).filter((r) => keep(r, at));
     const nextFetch: FetchState = {
       cursor: full ? fetched.data.newest : later(cursor, fetched.data.newest),
       fullFetchedAt: full ? at.toISOString() : fullFetchedAt,
       columns: full ? def.columns : columns,
     };
     const syncedAt = at.toISOString();
-    await store.saveRows(ownerId, entity, next, syncedAt, nextFetch);
+    await store.saveRows(ownerId, entity, next as EntityRows[typeof entity], syncedAt, nextFetch);
     rows = { ...rows, [entity]: next };
     fetchState = { ...fetchState, [entity]: nextFetch };
     lastSyncedAt = syncedAt;
@@ -369,6 +404,13 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
 
   const task = (id: string, fields: TaskFields | ((editedAt: string) => TaskFields), names?: string[]) =>
     enqueue('task', id, fields, names);
+  const folder = (id: string, fields: FolderFields | ((editedAt: string) => FolderFields), names?: string[]) =>
+    enqueue('folder', id, fields, names);
+  const list = (id: string, fields: ListFields | ((editedAt: string) => ListFields), names?: string[]) =>
+    enqueue('list', id, fields, names);
+
+  /** Open and recently completed tasks pointing at a list (deleted tasks are left alone). */
+  const taskIdsIn = (listId: string) => visible.task.filter((t) => t.listId === listId && !t.deletedAt).map((t) => t.id);
 
   return {
     getState: () => state,
@@ -405,12 +447,15 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       clearRetry();
     },
 
-    /** Saves a one-line capture. Resolves with the task id once stored on the device, or null for blank input. */
-    async capture(text: string, ignored: TokenKind[] = []): Promise<string | null> {
+    /**
+     * Saves a one-line capture, into `listId` (null = Inbox) unless a `~list` in the text names
+     * another. Resolves with the task id once stored on the device, or null for blank input.
+     */
+    async capture(text: string, ignored: TokenKind[] = [], listId: string | null = null): Promise<string | null> {
       if (!text.trim()) return null;
       const taskId = newId();
       await task(taskId, (editedAt) => {
-        const parsed = parseCapture(text, new Date(editedAt), ignored);
+        const parsed = parseCapture(text, new Date(editedAt), ignored, visible.list);
         // Only what the owner wrote is sent: a field left empty gets no "set by the owner" stamp,
         // so the AI (S-04) may still fill it.
         const fields: TaskFields = { title: parsed.title, raw_input: parsed.rawInput, captured_at: editedAt };
@@ -418,6 +463,8 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
         if (parsed.dueTime !== null) fields.due_time = parsed.dueTime;
         if (parsed.important !== null) fields.important = parsed.important;
         if (parsed.urgent !== null) fields.urgent = parsed.urgent;
+        const target = parsed.listId ?? listId;
+        if (target !== null) fields.list_id = target;
         return fields;
       });
       return taskId;
@@ -426,6 +473,49 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     complete: (id: string, done: boolean) => task(id, (editedAt) => ({ completed_at: done ? editedAt : null }), ['completed_at']),
     remove: (id: string) => task(id, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']),
     restore: (id: string) => task(id, { deleted_at: null }),
+
+    /** Creates a folder; resolves with its id. */
+    async createFolder(name: string): Promise<string> {
+      const id = newId();
+      await folder(id, { name });
+      return id;
+    },
+    renameFolder: (id: string, name: string) => folder(id, { name }),
+    /** Deletes a folder; its lists stay, outside any folder. Resolves with those lists' ids, for Undo. */
+    async removeFolder(id: string): Promise<string[]> {
+      await ready;
+      const listIds = visible.list.filter((l) => l.folderId === id && !l.deletedAt).map((l) => l.id);
+      for (const listId of listIds) await list(listId, { folder_id: null });
+      await folder(id, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']);
+      return listIds;
+    },
+    async restoreFolder(id: string, listIds: string[]): Promise<void> {
+      await folder(id, { deleted_at: null });
+      for (const listId of listIds) await list(listId, { folder_id: id });
+    },
+
+    /** Creates a list (in a folder, or none); resolves with its id. */
+    async createList(name: string, folderId: string | null = null): Promise<string> {
+      const id = newId();
+      await list(id, folderId ? { name, folder_id: folderId } : { name });
+      return id;
+    },
+    updateList: (id: string, fields: ListFields) => list(id, fields),
+    /**
+     * Deletes a list: its tasks move to the Inbox first (so none points at a deleted list on
+     * another device), then the list. Resolves with the moved tasks' ids, for Undo.
+     */
+    async removeList(id: string): Promise<string[]> {
+      await ready;
+      const taskIds = taskIdsIn(id);
+      for (const taskId of taskIds) await task(taskId, { list_id: null });
+      await list(id, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']);
+      return taskIds;
+    },
+    async restoreList(id: string, taskIds: string[]): Promise<void> {
+      await list(id, { deleted_at: null });
+      for (const taskId of taskIds) await task(taskId, { list_id: id });
+    },
   };
 }
 

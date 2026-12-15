@@ -415,20 +415,20 @@ One level of subtasks and a checklist on each task; then remove S-01 compatibili
 
 #### Manual
 
-- [x] 1.6 Existing local data and queued captures survive the upgrade on web
-- [x] 1.7 Offline capture on the iPhone syncs to web
-- [x] 1.8 Later syncs fetch only changed rows; full fetch at most daily
+- [x] 1.6 Existing local data and queued captures survive the upgrade on web — 963f30f
+- [x] 1.7 Offline capture on the iPhone syncs to web — 963f30f
+- [x] 1.8 Later syncs fetch only changed rows; full fetch at most daily — 963f30f
 - [ ] 1.9 Old app version still syncs after the hosted migration
 
 ### Phase 2: Priority and dates
 
 #### Automated
 
-- [x] 2.1 Migration applies locally and pgTAP passes
-- [x] 2.2 Unit tests pass (quadrant rule, parser marks, Today/List with start dates)
-- [x] 2.3 Type checking passes
-- [x] 2.4 Linting passes
-- [x] 2.5 Web build succeeds
+- [x] 2.1 Migration applies locally and pgTAP passes — 963f30f
+- [x] 2.2 Unit tests pass (quadrant rule, parser marks, Today/List with start dates) — 963f30f
+- [x] 2.3 Type checking passes — 963f30f
+- [x] 2.4 Linting passes — 963f30f
+- [x] 2.5 Web build succeeds — 963f30f
 
 #### Manual
 
@@ -441,11 +441,11 @@ One level of subtasks and a checklist on each task; then remove S-01 compatibili
 
 #### Automated
 
-- [ ] 3.1 Migration applies locally and pgTAP passes
-- [ ] 3.2 Unit tests pass (list matching, Inbox membership, delete-list and undo)
-- [ ] 3.3 Type checking passes
-- [ ] 3.4 Linting passes
-- [ ] 3.5 Web build succeeds
+- [x] 3.1 Migration applies locally and pgTAP passes
+- [x] 3.2 Unit tests pass (list matching, Inbox membership, delete-list and undo)
+- [x] 3.3 Type checking passes
+- [x] 3.4 Linting passes
+- [x] 3.5 Web build succeeds
 
 #### Manual
 

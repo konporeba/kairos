@@ -30,6 +30,7 @@ function task(over: Partial<Task> = {}): Task {
     startDate: null,
     startTime: null,
     durationMinutes: null,
+    listId: null,
     completedAt: null,
     deletedAt: null,
     capturedAt: at(14, 9),

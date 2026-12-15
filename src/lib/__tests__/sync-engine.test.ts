@@ -73,6 +73,7 @@ function fakeApi() {
           startDate: pick('start_date', 'startDate', null),
           startTime: pick('start_time', 'startTime', null),
           durationMinutes: pick('duration_minutes', 'durationMinutes', null),
+          listId: pick('list_id', 'listId', null),
           completedAt: pick('completed_at', 'completedAt', null),
           deletedAt: pick('deleted_at', 'deletedAt', null),
           capturedAt: pick('captured_at', 'capturedAt', ''),
@@ -85,7 +86,9 @@ function fakeApi() {
       const ids = new Set(changes.map((c) => c.row_id));
       return { ok: true, data: { task: [...rows.values()].filter((t) => ids.has(t.id)) } };
     },
-    async fetchRows(_entity, since) {
+    async fetchRows(entity, since) {
+      // Folders and lists live on this fake server only as empty tables.
+      if (entity !== 'task') return { ok: true, data: { rows: [], newest: null } } as never;
       fetches.push(since);
       const next = fetchScript.shift();
       if (next) return next as never;
@@ -169,7 +172,7 @@ describe('task sync', () => {
     // The failed refetch is retried even though nothing is queued.
     const fetch = jest.spyOn(server.api, 'fetchRows');
     await jest.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'task']); // one retry run
     expect(sync.getState().syncState).toBe('idle');
     sync.stop();
   });
@@ -666,5 +669,81 @@ describe('phase 2 capture and refetch', () => {
     expect(server.fetches[0]).toBeNull(); // full, despite a fresh cursor
     expect(server.fetches[1]).not.toBeNull(); // then incremental again
     sync.stop();
+  });
+});
+
+describe('folders and lists', () => {
+  it('captures into a list named with ~, or into the screen\'s list', async () => {
+    const { server, sync } = setup();
+    server.setSession(false);
+    const home = await sync.createList('Home');
+    const work = await sync.createList('Work');
+    const a = (await sync.capture('call plumber ~home tomorrow')) as string;
+    const b = (await sync.capture('write report', [], work)) as string;
+    const c = (await sync.capture('fix tap ~home', [], work)) as string; // ~ wins over the screen
+    const d = (await sync.capture('a ~nosuchlist')) as string;
+    const byId = new Map(sync.getState().tasks.map((t) => [t.id, t]));
+    expect(byId.get(a)).toMatchObject({ title: 'call plumber', listId: home, dueDate: '2026-12-15' });
+    expect(byId.get(b)?.listId).toBe(work);
+    expect(byId.get(c)?.listId).toBe(home);
+    expect(byId.get(d)).toMatchObject({ title: 'a ~nosuchlist', listId: null });
+    sync.stop();
+  });
+
+  it('deleting a list moves its tasks to the Inbox first, and Undo restores both', async () => {
+    const { store, server, sync } = setup();
+    server.setSession(false);
+    const home = await sync.createList('Home');
+    const t1 = (await sync.capture('one ~home')) as string;
+    const t2 = (await sync.capture('two ~home')) as string;
+    await sync.capture('elsewhere');
+    const before = (await store.loadState(OWNER)).outbox.length;
+
+    const moved = await sync.removeList(home);
+    expect(moved.sort()).toEqual([t1, t2].sort());
+    const added = (await store.loadState(OWNER)).outbox.slice(before);
+    // Task moves are queued before the list's delete, so no device sees a task in a deleted list.
+    expect(added.map((c) => [c.entity, Object.keys(c.fields)[0]])).toEqual([
+      ['task', 'list_id'],
+      ['task', 'list_id'],
+      ['list', 'deleted_at'],
+    ]);
+    expect(sync.getState().tasks.filter((t) => t.listId === home)).toEqual([]);
+    expect(sync.getState().lists.find((l) => l.id === home)?.deletedAt).not.toBeNull();
+
+    await sync.restoreList(home, moved);
+    expect(sync.getState().lists.find((l) => l.id === home)?.deletedAt).toBeNull();
+    expect(sync.getState().tasks.filter((t) => t.listId === home).map((t) => t.id).sort()).toEqual([t1, t2].sort());
+    sync.stop();
+  });
+
+  it('deleting a folder keeps its lists, outside any folder; Undo puts them back', async () => {
+    const { server, sync } = setup();
+    server.setSession(false);
+    const work = await sync.createFolder('Work');
+    const admin = await sync.createList('Admin', work);
+    const moved = await sync.removeFolder(work);
+    expect(moved).toEqual([admin]);
+    expect(sync.getState().lists.find((l) => l.id === admin)).toMatchObject({ folderId: null, deletedAt: null });
+    await sync.restoreFolder(work, moved);
+    expect(sync.getState().lists.find((l) => l.id === admin)?.folderId).toBe(work);
+    expect(sync.getState().folders.find((f) => f.id === work)?.deletedAt).toBeNull();
+    sync.stop();
+  });
+
+  it('stores folders and lists on the device and restores them on the next launch', async () => {
+    const kv = memoryKeyValue();
+    const server = fakeApi();
+    server.setSession(false);
+    const first = createSyncEngine({ ownerId: OWNER, store: createLocalStore(kv), api: server.api });
+    await first.createFolder('Work');
+    await first.createList('Home');
+    first.stop();
+    const second = createSyncEngine({ ownerId: OWNER, store: createLocalStore(kv), api: server.api });
+    await second.ready;
+    expect(second.getState().folders.map((f) => f.name)).toEqual(['Work']);
+    expect(second.getState().lists.map((l) => l.name)).toEqual(['Home']);
+    expect(second.getState().pendingCount).toBe(2);
+    second.stop();
   });
 });

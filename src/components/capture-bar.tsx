@@ -13,20 +13,24 @@ import { parseCapture, type TokenKind } from '@/lib/capture-parser';
 const keepFocusOnSubmit = (Platform.OS === 'web' ? { blurOnSubmit: false } : { submitBehavior: 'submit' }) as object;
 
 /**
- * One-line capture pinned to the bottom of Today and List. While typing, understood dates,
- * times and priority show as chips; tapping a chip's × keeps those words as typed. Enter
- * stores the task on the device, then clears the field and keeps focus.
+ * One-line capture pinned to the bottom of the task screens. While typing, understood dates,
+ * times, priority and `~list` show as chips; tapping a chip's × keeps those words as typed.
+ * Enter stores the task on the device (in `listId`, or the Inbox, unless `~list` names
+ * another), then clears the field and keeps focus.
  */
-export function CaptureBar() {
+export function CaptureBar({ listId = null }: { listId?: string | null }) {
   const theme = useTheme();
-  const { capture } = useTasks();
+  const { capture, lists } = useTasks();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [text, setText] = useState('');
   const [ignored, setIgnored] = useState<TokenKind[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const preview = useMemo(() => (text.trim() ? parseCapture(text, new Date(), ignored) : null), [text, ignored]);
+  const preview = useMemo(
+    () => (text.trim() ? parseCapture(text, new Date(), ignored, lists) : null),
+    [text, ignored, lists],
+  );
 
   async function submit() {
     if (!text.trim() || saving) {
@@ -35,7 +39,7 @@ export function CaptureBar() {
     }
     setSaving(true);
     try {
-      await capture(text, ignored); // resolves once stored on the device
+      await capture(text, ignored, listId); // resolves once stored on the device
       setText('');
       setIgnored([]);
       setError(null);

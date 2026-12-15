@@ -1,55 +1,205 @@
-import { StyleSheet } from 'react-native';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { TaskRow } from '@/components/task-row';
+import { Choice, choiceStyles } from '@/components/choice';
 import { TaskScreen } from '@/components/task-screen';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { ThemedTextInput } from '@/components/themed-text-input';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
-import { listTasks } from '@/lib/tasks';
+import { useTheme } from '@/hooks/use-theme';
+import { listTree } from '@/lib/lists';
 
-export default function ListScreen() {
-  const { tasks, loaded } = useTasks();
-  const now = new Date();
-  const { open, completed } = listTasks(tasks, now);
+function NavRow({ label, count, href, indent = false }: { label: string; count: number; href: string; indent?: boolean }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      role="link"
+      accessibilityLabel={`${label}, ${count} open`}
+      onPress={() => router.push(href as never)}
+      style={[styles.row, { borderBottomColor: theme.backgroundSelected }, indent && styles.indent]}>
+      <ThemedText>{label}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {count}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+/** New list (optionally in a folder) or new folder, typed inline. */
+function NewItem() {
+  const theme = useTheme();
+  const { createList, createFolder, folders } = useTasks();
+  const [kind, setKind] = useState<'list' | 'folder' | null>(null);
+  const [name, setName] = useState('');
+  const [folderId, setFolderId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const liveFolders = folders.filter((f) => !f.deletedAt).sort((a, b) => a.name.localeCompare(b.name));
+
+  async function create() {
+    const trimmed = name.trim();
+    if (!trimmed) return setError('Give it a name.');
+    try {
+      if (kind === 'folder') await createFolder(trimmed);
+      else await createList(trimmed, folderId);
+      setKind(null);
+      setName('');
+      setFolderId(null);
+      setError(null);
+    } catch {
+      setError("Couldn't save on this device. Try again.");
+    }
+  }
+
+  if (!kind) {
+    return (
+      <View style={[choiceStyles.choices, styles.newButtons]}>
+        <Pressable role="button" onPress={() => setKind('list')}>
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            + New list
+          </ThemedText>
+        </Pressable>
+        <Pressable role="button" onPress={() => setKind('folder')}>
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            + New folder
+          </ThemedText>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
-    <TaskScreen header={<ThemedText type="subtitle">List</ThemedText>}>
-      {open.map((task) => (
-        <TaskRow key={task.id} task={task} now={now} />
+    <View style={styles.form}>
+      <ThemedText type="smallBold">{kind === 'folder' ? 'New folder' : 'New list'}</ThemedText>
+      <ThemedTextInput
+        value={name}
+        onChangeText={setName}
+        onSubmitEditing={() => void create()}
+        placeholder={kind === 'folder' ? 'Folder name — e.g. Work' : 'List name — e.g. Home'}
+        accessibilityLabel={kind === 'folder' ? 'Folder name' : 'List name'}
+        autoFocus
+      />
+      {kind === 'list' && liveFolders.length > 0 ? (
+        <View style={choiceStyles.choices} role="radiogroup" accessibilityLabel="Folder">
+          <Choice label="No folder" selected={folderId === null} onPress={() => setFolderId(null)} />
+          {liveFolders.map((f) => (
+            <Choice key={f.id} label={f.name} selected={folderId === f.id} onPress={() => setFolderId(f.id)} />
+          ))}
+        </View>
+      ) : null}
+      {error ? (
+        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+          {error}
+        </ThemedText>
+      ) : null}
+      <View style={choiceStyles.choices}>
+        <Choice label="Create" selected onPress={() => void create()} />
+        <Choice
+          label="Cancel"
+          selected={false}
+          onPress={() => {
+            setKind(null);
+            setName('');
+            setError(null);
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** All tasks, the Inbox, folders with their lists, and lists outside folders. */
+export default function ListsScreen() {
+  const theme = useTheme();
+  const { tasks, folders, lists } = useTasks();
+  const tree = listTree(folders, lists, tasks);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+
+  const toggle = (id: string) =>
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  return (
+    <TaskScreen header={<ThemedText type="subtitle">Lists</ThemedText>}>
+      <NavRow label="All tasks" count={tree.all} href="/lists/all" />
+      <NavRow label="Inbox" count={tree.inbox} href="/lists/inbox" />
+
+      {tree.folders.map(({ folder, lists: inFolder }) => {
+        const open = !collapsed.has(folder.id);
+        return (
+          <View key={folder.id}>
+            <View style={[styles.row, { borderBottomColor: theme.backgroundSelected }]}>
+              <Pressable
+                role="button"
+                aria-expanded={open}
+                accessibilityLabel={`${folder.name} folder, ${inFolder.length} lists`}
+                onPress={() => toggle(folder.id)}
+                style={styles.folderName}>
+                <ThemedText type="smallBold">
+                  {open ? '▾' : '▸'} {folder.name}
+                </ThemedText>
+              </Pressable>
+              <Pressable
+                role="link"
+                accessibilityLabel={`Edit folder ${folder.name}`}
+                onPress={() => router.push(`/folders/${folder.id}` as never)}>
+                <ThemedText type="small" style={{ color: theme.accent }}>
+                  Edit
+                </ThemedText>
+              </Pressable>
+            </View>
+            {open
+              ? inFolder.map(({ list, open: count }) => (
+                  <NavRow key={list.id} label={list.name} count={count} href={`/lists/${list.id}`} indent />
+                ))
+              : null}
+            {open && inFolder.length === 0 ? (
+              <ThemedText type="small" themeColor="textSecondary" style={[styles.indent, styles.emptyFolder]}>
+                No lists yet
+              </ThemedText>
+            ) : null}
+          </View>
+        );
+      })}
+
+      {tree.loose.map(({ list, open: count }) => (
+        <NavRow key={list.id} label={list.name} count={count} href={`/lists/${list.id}`} />
       ))}
 
-      {loaded && open.length === 0 ? (
-        <ThemedView type="backgroundElement" style={styles.empty}>
-          <ThemedText type="smallBold">No open tasks</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Type below to capture.
-          </ThemedText>
-        </ThemedView>
-      ) : null}
-
-      {completed.length > 0 ? (
-        <ThemedView style={styles.section}>
-          <ThemedText type="smallBold" themeColor="textSecondary">
-            Completed in the last 7 days
-          </ThemedText>
-          {completed.map((task) => (
-            <TaskRow key={task.id} task={task} now={now} />
-          ))}
-        </ThemedView>
-      ) : null}
+      <NewItem />
     </TaskScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  empty: {
-    gap: Spacing.one,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+    paddingVertical: Spacing.three,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  section: {
-    gap: Spacing.one,
+  indent: {
+    paddingLeft: Spacing.four,
+  },
+  folderName: {
+    flex: 1,
+  },
+  emptyFolder: {
+    paddingVertical: Spacing.two,
+  },
+  newButtons: {
+    paddingTop: Spacing.four,
+    gap: Spacing.four,
+  },
+  form: {
+    gap: Spacing.two,
     paddingTop: Spacing.four,
   },
 });

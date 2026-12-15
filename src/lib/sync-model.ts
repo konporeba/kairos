@@ -8,7 +8,7 @@
 export type Source = 'owner' | 'ai';
 
 /** Kinds of data that sync. */
-export type EntityName = 'task';
+export type EntityName = 'task' | 'folder' | 'list';
 
 /** One queued change; mirrors the apply_changes change shape. `id` identifies the change itself. */
 export type Change = {

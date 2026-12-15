@@ -113,6 +113,9 @@ describe('applyChanges', () => {
     const result = await supabaseSyncApi.applyChanges([change]);
 
     expect(mockQueries[0][0]).toEqual(['rpc', 'apply_changes', { changes: [change] }]);
-    expect(result).toEqual({ ok: true, data: { task: [expect.objectContaining({ id: 'a', fieldSource: { title: 'owner' } })] } });
+    expect(result).toEqual({
+      ok: true,
+      data: { folder: [], list: [], task: [expect.objectContaining({ id: 'a', fieldSource: { title: 'owner' } })] },
+    });
   });
 });

@@ -9,10 +9,18 @@ import { UndoToast } from '@/components/undo-toast';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 
 /**
- * Shared frame of Today and List: header, sync banner, scrolling content and the capture
- * field pinned to the bottom (kept above the keyboard on iPhone).
+ * Shared frame of the task screens: header, sync banner, scrolling content and the capture
+ * field pinned to the bottom (kept above the keyboard on iPhone), capturing into `listId`.
  */
-export function TaskScreen({ header, children }: { header: ReactNode; children: ReactNode }) {
+export function TaskScreen({
+  header,
+  children,
+  listId = null,
+}: {
+  header: ReactNode;
+  children: ReactNode;
+  listId?: string | null;
+}) {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
@@ -29,7 +37,7 @@ export function TaskScreen({ header, children }: { header: ReactNode; children: 
             {children}
           </ScrollView>
           <UndoToast />
-          <CaptureBar />
+          <CaptureBar listId={listId} />
         </KeyboardAvoidingView>
       </SafeAreaView>
     </ThemedView>

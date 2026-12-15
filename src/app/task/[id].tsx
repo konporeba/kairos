@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/action-button';
+import { Choice } from '@/components/choice';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { ThemedView } from '@/components/themed-view';
@@ -12,6 +13,7 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { parseCapture } from '@/lib/capture-parser';
+import { liveListId, liveListIds, listTree } from '@/lib/lists';
 import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
 import { formatDay, formatDuration, type PendingTask, type TaskFields } from '@/lib/tasks';
 
@@ -20,21 +22,6 @@ const DURATIONS = [15, 30, 60, 90];
 function goBack() {
   if (router.canGoBack()) router.back();
   else router.replace('/');
-}
-
-function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      role="radio"
-      aria-checked={selected}
-      onPress={onPress}
-      style={[styles.choice, { backgroundColor: selected ? theme.accent : theme.backgroundElement }]}>
-      <ThemedText type="small" style={{ color: selected ? theme.onAccent : theme.text }}>
-        {label}
-      </ThemedText>
-    </Pressable>
-  );
 }
 
 export default function TaskDetailScreen() {
@@ -151,8 +138,10 @@ function DateFields({
 
 function TaskEditor({ task }: { task: PendingTask }) {
   const theme = useTheme();
-  const { update, remove, restore } = useTasks();
+  const { update, remove, restore, folders, lists, tasks } = useTasks();
   const now = new Date();
+  const tree = listTree(folders, lists, tasks);
+  const currentList = liveListId(task, liveListIds(lists));
 
   const [title, setTitle] = useState(task.title);
   const [due, setDue] = useState<DateDraft>({ date: task.dueDate, phrase: '', time: task.dueTime ?? '' });
@@ -160,6 +149,7 @@ function TaskEditor({ task }: { task: PendingTask }) {
   const [important, setImportant] = useState<boolean | null>(task.important ?? null);
   const [urgent, setUrgent] = useState<boolean | null>(task.urgent ?? null);
   const [durationText, setDurationText] = useState(task.durationMinutes ? String(task.durationMinutes) : '');
+  const [listId, setListId] = useState<string | null>(currentList);
   const [error, setError] = useState<string | null>(null);
 
   const dueResolved = resolveDate(due, now);
@@ -200,6 +190,7 @@ function TaskEditor({ task }: { task: PendingTask }) {
     if (important !== (task.important ?? null)) fields.important = important;
     if (urgent !== (task.urgent ?? null)) fields.urgent = urgent;
     if (duration !== (task.durationMinutes ?? null)) fields.duration_minutes = duration;
+    if (listId !== currentList) fields.list_id = listId;
 
     try {
       if (Object.keys(fields).length > 0) await update(task.id, fields);
@@ -229,6 +220,30 @@ function TaskEditor({ task }: { task: PendingTask }) {
             Captured as “{task.rawInput}”
           </ThemedText>
         ) : null}
+      </View>
+
+      <View style={styles.section}>
+        <ThemedText type="smallBold">List</ThemedText>
+        <View style={styles.choices} role="radiogroup" accessibilityLabel="List">
+          <Choice label="Inbox" selected={listId === null} onPress={() => setListId(null)} />
+          {tree.loose.map(({ list }) => (
+            <Choice key={list.id} label={list.name} selected={listId === list.id} onPress={() => setListId(list.id)} />
+          ))}
+        </View>
+        {tree.folders
+          .filter(({ lists: inFolder }) => inFolder.length > 0)
+          .map(({ folder, lists: inFolder }) => (
+            <View key={folder.id} style={styles.section}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {folder.name}
+              </ThemedText>
+              <View style={styles.choices} role="radiogroup" accessibilityLabel={`Lists in ${folder.name}`}>
+                {inFolder.map(({ list }) => (
+                  <Choice key={list.id} label={list.name} selected={listId === list.id} onPress={() => setListId(list.id)} />
+                ))}
+              </View>
+            </View>
+          ))}
       </View>
 
       <View style={styles.section}>
