@@ -14,12 +14,12 @@ import { formatDay, formatDue, liveParent, type PendingTask, startedToday } from
 /**
  * Checkbox, title, due date/time (overdue in the accent colour), start date when that is why
  * the task is on Today, its parent's title (for a subtask), tags, checklist and subtask progress,
- * quadrant badge (Q1–Q4) and a "not synced" mark. The checkbox
+ * quadrant badge (Q1–Q4), an "AI suggests" mark and a "not synced" mark. The checkbox
  * completes / un-completes; tapping the row opens the editor.
  */
 export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; now: Date; hideParent?: boolean }) {
   const theme = useTheme();
-  const { tags: allTags, taskById, subtasks } = useTasks();
+  const { tags: allTags, taskById, subtasks, suggestedTaskIds } = useTasks();
   const completeTask = useCompleteTask();
   const tags = tagsOf(task, allTags);
   const parent = hideParent ? null : liveParent(task, taskById);
@@ -34,6 +34,7 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
   const due = formatDue(task, now);
   const done = task.completedAt !== null;
   const { quadrant } = quadrantOf(task, now);
+  const suggests = !done && suggestedTaskIds.has(task.id);
   const started = !done && startedToday(task, now) && task.startDate ? formatDay(task.startDate, task.startTime, now) : null;
 
   return (
@@ -85,7 +86,7 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
             ))}
           </View>
         ) : null}
-        {due || started || task.pending ? (
+        {due || started || suggests || task.pending ? (
           <View style={styles.meta}>
             {due ? (
               <ThemedText
@@ -98,6 +99,11 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
             {started ? (
               <ThemedText type="small" themeColor="textSecondary">
                 {started === 'Today' ? 'Starts today' : `Started ${started}`}
+              </ThemedText>
+            ) : null}
+            {suggests ? (
+              <ThemedText type="small" style={{ color: theme.accent }} accessibilityLabel="The AI has a suggestion">
+                ✦ AI suggests
               </ThemedText>
             ) : null}
             {task.pending ? (

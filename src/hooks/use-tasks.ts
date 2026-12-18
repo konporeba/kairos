@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
+import type { AiChange } from '@/lib/ai-changes';
 import { onSignOut, useOwnerId } from '@/lib/session';
 import { localStore } from '@/lib/local-store';
 import { supabaseSyncApi } from '@/lib/sync-api';
@@ -67,6 +68,18 @@ function indexOf(tasks: PendingTask[]): TaskIndex {
   return index;
 }
 
+// Tasks with an open AI suggestion, built once per log change (for the rows' "AI suggests" mark).
+const suggested = new WeakMap<AiChange[], Set<string>>();
+
+function suggestedIdsOf(changes: AiChange[]): Set<string> {
+  let ids = suggested.get(changes);
+  if (!ids) {
+    ids = new Set(changes.filter((c) => c.kind === 'suggested' && c.status === 'active').map((c) => c.rowId));
+    suggested.set(changes, ids);
+  }
+  return ids;
+}
+
 /** Tasks, folders and lists (stored rows with pending changes applied), sync status and the write actions. */
 export function useTasks() {
   const ownerId = useOwnerId();
@@ -97,6 +110,9 @@ export function useTasks() {
     undoAi: engine.undoAi,
     acceptSuggestion: engine.acceptSuggestion,
     dismissSuggestion: engine.dismissSuggestion,
+    dismissSuggestionsFor: engine.dismissSuggestionsFor,
+    sortWithAi: engine.sortWithAi,
+    suggestedTaskIds: suggestedIdsOf(state.aiChanges),
   };
 }
 

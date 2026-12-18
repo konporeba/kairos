@@ -3,7 +3,7 @@
 // reported as an error and also retried.
 import { ENTITIES, ENTITY_NAMES, type EntityRows } from '@/lib/entities';
 import { supabase } from '@/lib/supabase';
-import type { ApiResult, Fetched, SyncApi } from '@/lib/sync-engine';
+import type { ApiResult, Fetched, SortOutcome, SyncApi } from '@/lib/sync-engine';
 import type { ServerRow } from '@/lib/sync-model';
 
 const TIMEOUT_MS = 10_000;
@@ -112,6 +112,25 @@ export const supabaseSyncApi: SyncApi = {
     }
   },
 
+  async sortNow(taskIds) {
+    let sorted = 0;
+    let failed = 0;
+    for (let i = 0; i < taskIds.length; i += SORT_BATCH) {
+      try {
+        const { data, error } = await supabase.functions.invoke<{ sorted?: number; failed?: number }>('ai-sort', {
+          body: { taskIds: taskIds.slice(i, i + SORT_BATCH), force: true },
+          timeout: SORT_TIMEOUT_MS,
+        });
+        if (error) return partial(sorted, failed, "The AI couldn't sort right now. Try again later.");
+        sorted += data?.sorted ?? 0;
+        failed += data?.failed ?? 0;
+      } catch {
+        return partial(sorted, failed, "Can't reach the server. Try again when online.");
+      }
+    }
+    return { ok: true, sorted, failed };
+  },
+
   async sortTasks(taskIds) {
     let ran = false;
     for (let i = 0; i < taskIds.length; i += SORT_BATCH) {
@@ -129,3 +148,8 @@ export const supabaseSyncApi: SyncApi = {
     return ran;
   },
 };
+
+/** A failure part-way through a batched sort still reports what the earlier batches did. */
+function partial(sorted: number, failed: number, message: string): SortOutcome {
+  return sorted + failed > 0 ? { ok: true, sorted, failed: failed + 1 } : { ok: false, message };
+}

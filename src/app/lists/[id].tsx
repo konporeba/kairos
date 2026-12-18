@@ -79,6 +79,58 @@ function ListEditor({ list, onDone }: { list: List; onDone: () => void }) {
   );
 }
 
+/**
+ * "Sort with AI" for a list's open tasks (S-04), asked once more before it runs: the AI may set
+ * the list, tags, priority and keywords of every task here that the owner has not set by hand.
+ * Each change is logged on the AI activity screen and can be undone.
+ */
+function SortList({ taskIds }: { taskIds: string[] }) {
+  const theme = useTheme();
+  const { sortWithAi } = useTasks();
+  const [stage, setStage] = useState<'idle' | 'confirm' | 'sorting'>('idle');
+  const [note, setNote] = useState<string | null>(null);
+  const n = taskIds.length;
+  if (n === 0) return null;
+
+  async function run() {
+    setStage('sorting');
+    setNote(null);
+    const outcome = await sortWithAi(taskIds);
+    setStage('idle');
+    if (!outcome.ok) return setNote(outcome.message);
+    setNote(
+      `Sorted ${outcome.sorted} of ${outcome.sorted + outcome.failed}.` +
+        (outcome.failed > 0 ? ' The rest will be tried again later.' : '') +
+        ' Changes are on the AI activity screen.',
+    );
+  }
+
+  return (
+    <View style={styles.editor}>
+      {stage === 'confirm' ? (
+        <View style={choiceStyles.choices}>
+          <ThemedText type="small">
+            Sort {n} open {n === 1 ? 'task' : 'tasks'} with AI? Fields you set stay as they are.
+          </ThemedText>
+          <Choice label="Sort" selected onPress={() => void run()} />
+          <Choice label="Cancel" selected={false} onPress={() => setStage('idle')} />
+        </View>
+      ) : (
+        <Pressable role="button" disabled={stage === 'sorting'} onPress={() => setStage('confirm')}>
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            {stage === 'sorting' ? 'Sorting…' : 'Sort with AI'}
+          </ThemedText>
+        </Pressable>
+      )}
+      {note ? (
+        <ThemedText type="small" role="status" themeColor="textSecondary">
+          {note}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
 /** One list (or "all" / "inbox"): its tasks, capturing into it. */
 export default function ListScreen() {
   const theme = useTheme();
@@ -114,6 +166,7 @@ export default function ListScreen() {
           </View>
           <ThemedText type="subtitle">{title}</ThemedText>
           {list && editing ? <ListEditor key={list.id} list={list} onDone={() => setEditing(false)} /> : null}
+          {id !== 'all' && !editing && !missing ? <SortList taskIds={open.map((t) => t.id)} /> : null}
         </View>
       }>
       {missing ? (

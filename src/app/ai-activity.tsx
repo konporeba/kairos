@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -16,6 +16,9 @@ import {
   pendingSuggestions,
   recentApplied,
 } from '@/lib/ai-changes';
+import { type AiLearning, fetchAiLearning, groupLabel } from '@/lib/ai-api';
+
+const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 function goBack() {
   if (router.canGoBack()) router.back();
@@ -34,6 +37,19 @@ export default function AiActivityScreen() {
   const theme = useTheme();
   const { tasks, lists, tags, aiChanges, taskById, undoAi, acceptSuggestion, dismissSuggestion } = useTasks();
   const [note, setNote] = useState<string | null>(null);
+  const [learning, setLearning] = useState<AiLearning | null>(null);
+
+  // Read when the screen opens and again after the log changes (an undo may move a bar on the
+  // next sort, so this is only ever as fresh as the last sort).
+  useEffect(() => {
+    let live = true;
+    void fetchAiLearning().then((l) => {
+      if (live && l) setLearning(l);
+    });
+    return () => {
+      live = false;
+    };
+  }, [aiChanges.length]);
 
   const suggestions = pendingSuggestions(aiChanges, tasks);
   const groups = recentApplied(aiChanges);
@@ -155,6 +171,34 @@ export default function AiActivityScreen() {
               );
             })
           )}
+          {learning ? (
+            <>
+              <ThemedText type="smallBold" style={styles.section}>
+                How sure the AI must be
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                At or above the first number it applies a change on its own; from the second it
+                suggests. Your undos raise the first; accepting suggestions lowers it.
+              </ThemedText>
+              <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+                {learning.bars.map((b) => (
+                  <View key={b.group} style={styles.row}>
+                    <ThemedText type="small" style={styles.grow}>
+                      {groupLabel(b.group)}
+                    </ThemedText>
+                    <ThemedText type="small" accessibilityLabel={`${groupLabel(b.group)}: applies at ${pct(b.autoAt)}, suggests from ${pct(b.suggestAt)}`}>
+                      {pct(b.autoAt)} · {pct(b.suggestAt)}
+                    </ThemedText>
+                  </View>
+                ))}
+              </View>
+              {learning.moves.map((m) => (
+                <ThemedText key={m.id} type="small" themeColor="textSecondary">
+                  {when(m.at)} · {groupLabel(m.group)} {pct(m.before)} → {pct(m.after)}: {m.reason}.
+                </ThemedText>
+              ))}
+            </>
+          ) : null}
         </ScrollView>
       </SafeAreaView>
     </ThemedView>

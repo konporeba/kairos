@@ -963,6 +963,22 @@ describe('AI change log (S-04)', () => {
     sync.stop();
   });
 
+  it('dismisses every open suggestion on a task at once', async () => {
+    const { sync } = await withLog(base, [
+      log('s1', 'important', null, true, 'suggested'),
+      log('s2', 'urgent', null, true, 'suggested'),
+      log('a1', 'title', 'call bob re invoce', base.title),
+    ]);
+    await sync.dismissSuggestionsFor(T1);
+    expect(sync.getState().aiChanges.map((c) => [c.id, c.status])).toEqual([
+      ['s1', 'dismissed'],
+      ['s2', 'dismissed'],
+      ['a1', 'active'],
+    ]);
+    expect(sync.getState().tasks[0]).toMatchObject({ important: null, urgent: null });
+    sync.stop();
+  });
+
   it('accepts a suggestion as the owner\'s own value, and dismisses another', async () => {
     const { sync } = await withLog(base, [log('s1', 'important', null, true, 'suggested'), log('s2', 'urgent', null, true, 'suggested')]);
     expect(await sync.acceptSuggestion('s1')).toBe(true);
@@ -970,6 +986,49 @@ describe('AI change log (S-04)', () => {
     expect(sync.getState().tasks[0]).toMatchObject({ important: true, urgent: null, fieldSource: { important: 'owner' } });
     expect(sync.getState().aiChanges.map((c) => [c.id, c.status])).toEqual([['s1', 'accepted'], ['s2', 'dismissed']]);
     expect(await sync.acceptSuggestion('s1')).toBe(false);
+    sync.stop();
+  });
+});
+
+describe('Sort with AI on request (S-04)', () => {
+  it('syncs first, sorts only tasks the server has, then syncs the result down', async () => {
+    const { server, sync } = setup();
+    const synced = await sync.capture('buy milk');
+    await sync.sync();
+    server.setSession(false); // the next capture stays on the device
+    const local = await sync.capture('call mum');
+    const sortNow = jest.fn(async () => ({ ok: true as const, sorted: 1, failed: 0 }));
+    server.api.sortNow = sortNow;
+    const fetchesBefore = server.fetches.length;
+    server.setSession(true);
+    const outcome = await sync.sortWithAi([synced as string, local as string]);
+    expect(outcome).toEqual({ ok: true, sorted: 1, failed: 0 });
+    // The sync before sorting sent the second capture too, so both are sorted.
+    expect(sortNow.mock.calls).toEqual([[[synced, local]]]);
+    expect(server.fetches.length).toBeGreaterThan(fetchesBefore);
+    sync.stop();
+  });
+
+  it('says why when nothing can be sorted (offline, or no AI here)', async () => {
+    const { server, sync } = setup();
+    server.setSession(false);
+    const id = (await sync.capture('buy milk')) as string;
+    expect(await sync.sortWithAi([id])).toEqual({ ok: false, message: 'AI sorting is not available here.' });
+    server.api.sortNow = jest.fn(async () => ({ ok: true as const, sorted: 0, failed: 0 }));
+    const outcome = await sync.sortWithAi([id]);
+    expect(outcome.ok).toBe(false);
+    expect(server.api.sortNow).not.toHaveBeenCalled();
+    sync.stop();
+  });
+
+  it('a server failure is reported, not thrown', async () => {
+    const { server, sync } = setup();
+    const id = (await sync.capture('buy milk')) as string;
+    await sync.sync();
+    server.api.sortNow = jest.fn(async () => {
+      throw new Error('boom');
+    });
+    expect(await sync.sortWithAi([id])).toEqual({ ok: false, message: 'boom' });
     sync.stop();
   });
 });

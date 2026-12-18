@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/action-button';
+import { AiMark, AiSuggestions } from '@/components/ai-suggestions';
 import { Choice } from '@/components/choice';
 import { TagChip } from '@/components/tag-chip';
 import { TaskChecklist } from '@/components/task-checklist';
@@ -15,11 +16,12 @@ import { showUndo } from '@/components/undo-toast';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
+import { aiFieldsOf } from '@/lib/ai-changes';
 import { parseCapture } from '@/lib/capture-parser';
 import { liveListId, liveListIds, listTree } from '@/lib/lists';
 import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
 import { liveTags, matchTag } from '@/lib/tags';
-import { formatDay, formatDuration, liveParent, type PendingTask, type TaskFields } from '@/lib/tasks';
+import { formatDay, formatDuration, liveParent, type PendingTask, type TaskFields, taskEntity } from '@/lib/tasks';
 
 const DURATIONS = [15, 30, 60, 90];
 
@@ -33,6 +35,8 @@ export default function TaskDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { tasks, loaded } = useTasks();
   const task = tasks.find((t) => t.id === id && !t.deletedAt);
+  // Bumped after "Sort with AI" so the form starts again from the sorted task.
+  const [version, setVersion] = useState(0);
 
   return (
     <ThemedView style={styles.container}>
@@ -43,7 +47,7 @@ export default function TaskDetailScreen() {
           </ThemedText>
         </Pressable>
         {!loaded ? null : task ? (
-          <TaskEditor key={task.id} task={task} />
+          <TaskEditor key={`${task.id}:${version}`} task={task} onSorted={() => setVersion((v) => v + 1)} />
         ) : (
           <ThemedView style={styles.section}>
             <ThemedText type="subtitle">Task not found</ThemedText>
@@ -140,16 +144,31 @@ function DateFields({
   );
 }
 
-function TaskEditor({ task }: { task: PendingTask }) {
+/** Keywords as the owner types them: separated by commas. */
+function parseKeywords(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of text.split(',')) {
+    const k = raw.trim();
+    if (k && !seen.has(k.toLowerCase())) {
+      seen.add(k.toLowerCase());
+      out.push(k);
+    }
+  }
+  return out;
+}
+
+function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => void }) {
   const theme = useTheme();
-  const { update, remove, restore, folders, lists, tasks, tags, createTag, taskById } = useTasks();
+  const { update, remove, restore, folders, lists, tasks, tags, createTag, taskById, aiChanges, sortWithAi } = useTasks();
+  const aiFields = aiFieldsOf(task, aiChanges);
   const parent = liveParent(task, taskById);
   const now = new Date();
   const tree = listTree(folders, lists, tasks);
   const currentList = liveListId(task, liveListIds(lists));
   // What the form started from. Save sends only fields the owner changed from these, so an edit
   // that syncs in from another device (or the AI) while the screen is open is not reverted.
-  const [initial] = useState(() => ({ task, listId: currentList }));
+  const [initial, setInitial] = useState(() => ({ task, listId: currentList }));
 
   const [title, setTitle] = useState(task.title);
   const [due, setDue] = useState<DateDraft>({ date: task.dueDate, phrase: '', time: task.dueTime ?? '' });
@@ -161,7 +180,39 @@ function TaskEditor({ task }: { task: PendingTask }) {
   // The whole stored set, so ids of tags not synced yet are kept when others are toggled.
   const [tagIds, setTagIds] = useState<string[]>(task.tagIds ?? []);
   const [newTag, setNewTag] = useState('');
+  const [keywordsText, setKeywordsText] = useState((task.keywords ?? []).join(', '));
   const [error, setError] = useState<string | null>(null);
+  const [sortNote, setSortNote] = useState<string | null>(null);
+  const [sorting, setSorting] = useState(false);
+
+  /**
+   * A field took a value from the AI log (accepted suggestion or undo): show it, and treat it as
+   * the form's starting value, so it is neither "unsaved" nor sent again on Save.
+   */
+  function takeAiValue(field: string, value: unknown) {
+    const key = taskEntity.fieldToKey[field];
+    if (key) setInitial((was) => ({ task: { ...was.task, [key]: value }, listId: field === 'list_id' ? ((value as string | null) ?? null) : was.listId }));
+    switch (field) {
+      case 'title':
+        if (typeof value === 'string') setTitle(value);
+        break;
+      case 'list_id':
+        setListId(typeof value === 'string' ? value : null);
+        break;
+      case 'tag_ids':
+        setTagIds(Array.isArray(value) ? (value as string[]) : []);
+        break;
+      case 'important':
+        setImportant(typeof value === 'boolean' ? value : null);
+        break;
+      case 'urgent':
+        setUrgent(typeof value === 'boolean' ? value : null);
+        break;
+      case 'keywords':
+        setKeywordsText(Array.isArray(value) ? value.join(', ') : '');
+        break;
+    }
+  }
 
   const toggleTag = (id: string) =>
     setTagIds((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
@@ -198,14 +249,15 @@ function TaskEditor({ task }: { task: PendingTask }) {
           ? `due ${formatDay(nextDue, null, now).toLowerCase()}`
           : null;
 
-  async function save() {
+  /** The fields the owner changed from where the form started, or what stops saving them. */
+  function collect(): { fields: TaskFields } | { error: string } {
     const nextTitle = title.trim();
-    if (!nextTitle) return setError('A task needs a title.');
+    if (!nextTitle) return { error: 'A task needs a title.' };
     for (const [name, r] of [['due', dueResolved], ['start', startResolved]] as const) {
-      if (r.phraseInvalid) return setError(`Couldn't understand the ${name} date.`);
-      if (r.timeInvalid) return setError(`Couldn't understand the ${name} time.`);
+      if (r.phraseInvalid) return { error: `Couldn't understand the ${name} date.` };
+      if (r.timeInvalid) return { error: `Couldn't understand the ${name} time.` };
     }
-    if (durationInvalid) return setError('Duration is a number of minutes, e.g. 45.');
+    if (durationInvalid) return { error: 'Duration is a number of minutes, e.g. 45.' };
 
     const fields: TaskFields = {};
     const was = initial.task;
@@ -221,13 +273,36 @@ function TaskEditor({ task }: { task: PendingTask }) {
     if (listId !== initial.listId) fields.list_id = listId;
     const before = was.tagIds ?? [];
     if (tagIds.length !== before.length || tagIds.some((id) => !before.includes(id))) fields.tag_ids = tagIds;
+    const nextKeywords = parseKeywords(keywordsText);
+    if (nextKeywords.join('\u0000') !== (was.keywords ?? []).join('\u0000')) fields.keywords = nextKeywords;
+    return { fields };
+  }
 
+  async function save() {
+    const collected = collect();
+    if ('error' in collected) return setError(collected.error);
+    const { fields } = collected;
     try {
       if (Object.keys(fields).length > 0) await update(task.id, fields);
       goBack();
     } catch {
       setError("Couldn't save on this device. Try again.");
     }
+  }
+
+  /** Sorts this task with AI now, even if it was sorted before; fields the owner set stay. */
+  async function sortNow() {
+    const collected = collect();
+    if ('error' in collected || Object.keys(collected.fields).length > 0) {
+      return setSortNote('Save or undo your changes first, then sort.');
+    }
+    setSorting(true);
+    setSortNote('Sorting…');
+    const outcome = await sortWithAi([task.id]);
+    setSorting(false);
+    if (!outcome.ok) return setSortNote(outcome.message);
+    if (outcome.failed > 0) return setSortNote("The AI couldn't sort it right now. Try again later.");
+    onSorted();
   }
 
   async function handleDelete() {
@@ -253,8 +328,13 @@ function TaskEditor({ task }: { task: PendingTask }) {
         </Pressable>
       ) : null}
 
+      <AiSuggestions task={task} onValue={takeAiValue} />
+
       <View style={styles.section}>
-        <ThemedText type="smallBold">Title</ThemedText>
+        <View style={styles.labelRow}>
+          <ThemedText type="smallBold">Title</ThemedText>
+          <AiMark change={aiFields.get('title')} onValue={takeAiValue} />
+        </View>
         <ThemedTextInput value={title} onChangeText={setTitle} accessibilityLabel="Title" autoCapitalize="sentences" />
         {task.rawInput !== task.title ? (
           <ThemedText type="small" themeColor="textSecondary">
@@ -269,7 +349,10 @@ function TaskEditor({ task }: { task: PendingTask }) {
       {task.parentId ? null : <TaskSubtasks task={task} listId={currentList} />}
 
       <View style={styles.section}>
-        <ThemedText type="smallBold">List</ThemedText>
+        <View style={styles.labelRow}>
+          <ThemedText type="smallBold">List</ThemedText>
+          <AiMark change={aiFields.get('list_id')} onValue={takeAiValue} />
+        </View>
         <View style={styles.choices} role="radiogroup" accessibilityLabel="List">
           <Choice label="Inbox" selected={listId === null} onPress={() => setListId(null)} />
           {tree.loose.map(({ list }) => (
@@ -293,7 +376,10 @@ function TaskEditor({ task }: { task: PendingTask }) {
       </View>
 
       <View style={styles.section}>
-        <ThemedText type="smallBold">Tags</ThemedText>
+        <View style={styles.labelRow}>
+          <ThemedText type="smallBold">Tags</ThemedText>
+          <AiMark change={aiFields.get('tag_ids')} onValue={takeAiValue} />
+        </View>
         {liveTags(tags).length > 0 ? (
           <View style={styles.choices}>
             {liveTags(tags).map((t) => (
@@ -317,18 +403,38 @@ function TaskEditor({ task }: { task: PendingTask }) {
       </View>
 
       <View style={styles.section}>
+        <View style={styles.labelRow}>
+          <ThemedText type="smallBold">Keywords</ThemedText>
+          <AiMark change={aiFields.get('keywords')} onValue={takeAiValue} />
+        </View>
+        <ThemedTextInput
+          value={keywordsText}
+          onChangeText={setKeywordsText}
+          placeholder="Words that help find and sort it, separated by commas"
+          accessibilityLabel="Keywords"
+          autoCapitalize="none"
+        />
+      </View>
+
+      <View style={styles.section}>
         <ThemedText type="smallBold">Priority</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          Important
-        </ThemedText>
+        <View style={styles.labelRow}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Important
+          </ThemedText>
+          <AiMark change={aiFields.get('important')} onValue={takeAiValue} />
+        </View>
         <View style={styles.choices} role="radiogroup" accessibilityLabel="Important">
           <Choice label="Yes" selected={important === true} onPress={() => setImportant(true)} />
           <Choice label="No" selected={important === false} onPress={() => setImportant(false)} />
           <Choice label="Not set" selected={important === null} onPress={() => setImportant(null)} />
         </View>
-        <ThemedText type="small" themeColor="textSecondary">
-          Urgent
-        </ThemedText>
+        <View style={styles.labelRow}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Urgent
+          </ThemedText>
+          <AiMark change={aiFields.get('urgent')} onValue={takeAiValue} />
+        </View>
         <View style={styles.choices} role="radiogroup" accessibilityLabel="Urgent">
           <Choice label="Auto" selected={urgent === null} onPress={() => setUrgent(null)} />
           <Choice label="Yes" selected={urgent === true} onPress={() => setUrgent(true)} />
@@ -382,6 +488,12 @@ function TaskEditor({ task }: { task: PendingTask }) {
       ) : null}
 
       <ActionButton label="Save" onPress={() => void save()} />
+      <ActionButton label={sorting ? 'Sorting…' : 'Sort with AI'} variant="secondary" onPress={() => void (sorting ? null : sortNow())} />
+      {sortNote ? (
+        <ThemedText type="small" role="status" themeColor="textSecondary">
+          {sortNote}
+        </ThemedText>
+      ) : null}
       <ActionButton label="Delete task" variant="secondary" onPress={() => void handleDelete()} />
     </ScrollView>
   );
@@ -405,6 +517,12 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.five,
   },
   section: {
+    gap: Spacing.two,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: Spacing.two,
   },
   choices: {

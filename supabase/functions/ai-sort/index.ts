@@ -92,6 +92,16 @@ function deps(db: SupabaseClient): SortDeps {
   };
 }
 
+/**
+ * Moves the owner's confidence bars from their latest corrections (migration
+ * 20261218090000) before sorting, so the next decisions use them. A failure only delays
+ * learning; it never stops sorting.
+ */
+async function learn(db: SupabaseClient, owner: string): Promise<void> {
+  const { error } = await db.rpc('adjust_ai_thresholds', { p_owner: owner });
+  if (error) console.error('ai-sort: could not adjust thresholds', error.message);
+}
+
 async function sweep(db: SupabaseClient): Promise<Response> {
   const { data, error } = await db.auth.admin.listUsers({ perPage: 50 });
   if (error) return json({ error: 'could not list owners' }, 500);
@@ -99,6 +109,7 @@ async function sweep(db: SupabaseClient): Promise<Response> {
   const results = [];
   for (const user of data.users) {
     const startedAt = new Date().toISOString();
+    await learn(db, user.id);
     const report = await sortOwnerTasks(d, user.id, { limit: SWEEP_LIMIT });
     const run = sweepRun(report);
     const { error: logError } = await db.from('job_runs').insert({
@@ -149,6 +160,7 @@ Deno.serve(async (req) => {
   const ids = Array.isArray(body.taskIds) ? body.taskIds.filter((id): id is string => typeof id === 'string' && UUID.test(id)) : [];
   if (ids.length === 0 || ids.length > MAX_IDS) return json({ error: `taskIds: 1 to ${MAX_IDS} task ids` }, 400);
 
+  await learn(db, auth.user.id);
   const report = await sortOwnerTasks(deps(db), auth.user.id, { ids, force: body.force === true, limit: ids.length });
   return json({ claimed: report.claimed, sorted: report.sorted, failed: report.failed });
 });

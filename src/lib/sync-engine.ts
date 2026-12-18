@@ -67,7 +67,15 @@ export type SyncApi = {
    * tasks a failed request missed, so the device never retries. Optional: absent in tests.
    */
   sortTasks?(taskIds: string[]): Promise<boolean>;
+  /**
+   * "Sort with AI" on the owner's request (S-04): sorts these tasks again even if they were
+   * sorted before, in batches, and says how it went. Optional: absent in tests.
+   */
+  sortNow?(taskIds: string[]): Promise<SortOutcome>;
 };
+
+/** How an on-request AI sort went. */
+export type SortOutcome = { ok: true; sorted: number; failed: number } | { ok: false; message: string };
 
 export type SyncState = 'idle' | 'syncing' | 'offline' | 'failing';
 
@@ -639,6 +647,34 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       return true;
     },
     dismissSuggestion: (changeId: string) => aiChange(changeId, 'dismissed'),
+    /** Dismisses every open suggestion on a task. */
+    async dismissSuggestionsFor(taskId: string): Promise<void> {
+      await ready;
+      const open = visible.ai_change.filter((c) => c.rowId === taskId && c.kind === 'suggested' && c.status === 'active');
+      for (const c of open) await aiChange(c.id, 'dismissed');
+    },
+
+    /**
+     * "Sort with AI" for existing tasks: syncs first (the server only sorts what it has), asks
+     * the server to sort them again, then syncs to bring the result down. Fields the owner set
+     * stay as they are; every AI change is logged and can be undone.
+     */
+    async sortWithAi(taskIds: string[]): Promise<SortOutcome> {
+      await ready;
+      if (!api.sortNow) return { ok: false, message: 'AI sorting is not available here.' };
+      await sync();
+      // A run already in flight may have started before the latest edits: one more pass.
+      const pending = () => visible.task.some((t) => t.pending && taskIds.includes(t.id));
+      if (pending()) await sync();
+      const onServer = new Set(visible.task.filter((t) => !t.pending && !t.deletedAt).map((t) => t.id));
+      const ids = taskIds.filter((id) => onServer.has(id));
+      if (ids.length === 0) {
+        return { ok: false, message: syncState === 'idle' ? 'Nothing to sort.' : "Can't reach the server. Try again when online." };
+      }
+      const outcome = await api.sortNow(ids).catch((error: unknown): SortOutcome => ({ ok: false, message: messageOf(error) }));
+      if (!stopped) await sync();
+      return outcome;
+    },
   };
 }
 
