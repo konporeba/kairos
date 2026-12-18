@@ -456,6 +456,9 @@
   "functions": {
     "ai-sort": {
       "verify_jwt": false
+    },
+    "ai-preview": {
+      "verify_jwt": false
     }
   },
 

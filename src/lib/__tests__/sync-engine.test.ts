@@ -990,6 +990,21 @@ describe('AI change log (S-04)', () => {
   });
 });
 
+describe('Capture with removed AI preview chips (S-04)', () => {
+  it('saves the removed fields as the owner\'s choice, unless the text sets them', async () => {
+    const { server, sync } = setup();
+    const id = (await sync.capture('call bob !!', [], { declined: { list_id: null, tag_ids: ['T-1'], important: null } })) as string;
+    await sync.sync();
+    expect(server.rows.get(id)).toMatchObject({
+      listId: null,
+      tagIds: ['T-1'],
+      important: true, // from the text's !!
+      fieldSource: { list_id: 'owner', tag_ids: 'owner', important: 'owner' },
+    });
+    sync.stop();
+  });
+});
+
 describe('Sort with AI on request (S-04)', () => {
   it('syncs first, sorts only tasks the server has, then syncs the result down', async () => {
     const { server, sync } = setup();

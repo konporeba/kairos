@@ -1,7 +1,25 @@
 // Read-only server lookups for the AI screens that are not part of offline sync: the
 // confidence bars and how learning moved them (S-04 phase 3). Online only; a failure just
 // leaves that part of the screen out.
+import type { AiPreview, PreviewRequest } from '@/lib/ai-preview';
 import { supabase } from '@/lib/supabase';
+
+const PREVIEW_TIMEOUT_MS = 8_000;
+
+/** The AI's guess for text still being typed; null on any failure (the bar just shows no chips). */
+export async function fetchPreview(request: PreviewRequest, signal: AbortSignal): Promise<AiPreview | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke<AiPreview>('ai-preview', {
+      body: request,
+      signal,
+      timeout: PREVIEW_TIMEOUT_MS,
+    });
+    if (error || !data || !Array.isArray(data.tags)) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
 
 export type AiBar = { group: string; autoAt: number; suggestAt: number };
 export type AiBarMove = { id: string; group: string; before: number; after: number; reason: string; at: string };

@@ -404,9 +404,9 @@ migration (available on the Free plan). Secrets are set by the owner before phas
 
 #### Automated
 
-- [x] 3.1 pgTAP threshold adjustment
-- [x] 3.2 Unit tests for suggestions and badges
-- [x] 3.3 npm test, test:db, typecheck, lint, build pass
+- [x] 3.1 pgTAP threshold adjustment — 5137ff9
+- [x] 3.2 Unit tests for suggestions and badges — 5137ff9
+- [x] 3.3 npm test, test:db, typecheck, lint, build pass — 5137ff9
 
 #### Manual
 
@@ -418,8 +418,8 @@ migration (available on the Free plan). Secrets are set by the owner before phas
 
 #### Automated
 
-- [ ] 4.1 Unit tests for the preview hook and chip mapping
-- [ ] 4.2 npm test, typecheck, lint, build pass
+- [x] 4.1 Unit tests for the preview hook and chip mapping
+- [x] 4.2 npm test, typecheck, lint, build pass
 
 #### Manual
 

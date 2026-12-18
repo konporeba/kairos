@@ -6,6 +6,7 @@
 // its data is moved to a quarantine the owner sees (never dropped), so it cannot block the
 // rest of the queue. No network or storage code here: both are injected, so the guarantees
 // are unit-tested.
+import type { Declined } from '@/lib/ai-preview';
 import { type AiChange, canUndo } from '@/lib/ai-changes';
 import { type Ignore, parseCapture } from '@/lib/capture-parser';
 import { emptyRows, ENTITIES, ENTITY_NAMES, type EntityRows } from '@/lib/entities';
@@ -111,7 +112,13 @@ export type SyncEngineDeps = {
 export type SyncEngine = ReturnType<typeof createSyncEngine>;
 
 /** Where a capture goes: a list (null = Inbox), extra tags, a parent (it is then a subtask). */
-export type CaptureInto = { listId?: string | null; tagIds?: string[]; parentId?: string | null };
+export type CaptureInto = {
+  listId?: string | null;
+  tagIds?: string[];
+  parentId?: string | null;
+  /** Fields the owner chose by removing AI preview chips (S-04): saved as theirs, so the AI leaves them. */
+  declined?: Declined;
+};
 
 type VisibleRows = { [E in EntityName]: Pending<EntityRows[E][number]>[] };
 
@@ -509,7 +516,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     async capture(
       text: string,
       ignored: Ignore[] = [],
-      { listId = null, tagIds = [], parentId = null }: CaptureInto = {},
+      { listId = null, tagIds = [], parentId = null, declined = {} }: CaptureInto = {},
     ): Promise<string | null> {
       if (!text.trim()) return null;
       await ready;
@@ -535,6 +542,10 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
         if (target !== null) fields.list_id = target;
         if (allTags.length > 0) fields.tag_ids = allTags;
         if (parentId !== null) fields.parent_id = parentId;
+        // What the text sets wins over a removed preview chip.
+        for (const [field, value] of Object.entries(declined) as [keyof Declined, Declined[keyof Declined]][]) {
+          if (!(field in fields)) (fields as Record<string, unknown>)[field] = value;
+        }
         return fields;
       });
       return taskId;

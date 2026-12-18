@@ -5,53 +5,17 @@
 //   x-kairos-cron header. Sorts every owner's unsorted tasks (oldest 20 each) and records the
 //   run in job_runs, so a failing or silent sweep shows as a warning in the app.
 // verify_jwt is off for this function (supabase/config.jsonc); callers are checked here.
-import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
 
+import { adminClient, CORS, json, ownerOf, sameSecret, today } from '../_shared/http.ts';
 import { callJev, type Named } from '../_shared/jev.ts';
 import { createClaude, tidyTask } from '../_shared/claude.ts';
 import { bandsFrom, type SortDeps, sortOwnerTasks, sweepRun, type TaskRow } from './sort.ts';
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_IDS = 50;
 const SWEEP_LIMIT = 20;
 const TASK_COLUMNS = 'id,title,raw_input,due_date,list_id,tag_ids,important,urgent,keywords,field_source,field_edited_at';
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
-}
-
-function secretKey(): string {
-  const keys = Deno.env.get('SUPABASE_SECRET_KEYS');
-  if (keys) {
-    try {
-      const parsed = JSON.parse(keys) as Record<string, string>;
-      if (parsed.default) return parsed.default;
-    } catch {
-      // fall through to the legacy key
-    }
-  }
-  const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!legacy) throw new Error('No Supabase secret key in the environment');
-  return legacy;
-}
-
-/** Compares in time independent of where the strings differ. */
-function sameSecret(given: string, expected: string): boolean {
-  const a = new TextEncoder().encode(given);
-  const b = new TextEncoder().encode(expected);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
-  return diff === 0;
-}
-
-function today(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }).format(new Date());
-}
 
 function deps(db: SupabaseClient): SortDeps {
   let claude: ReturnType<typeof createClaude> | undefined;
@@ -137,9 +101,7 @@ Deno.serve(async (req) => {
 
   let db: SupabaseClient;
   try {
-    db = createClient(Deno.env.get('SUPABASE_URL') ?? '', secretKey(), {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    db = adminClient();
   } catch {
     return json({ error: 'server not configured' }, 500);
   }
@@ -153,14 +115,13 @@ Deno.serve(async (req) => {
     return await sweep(db);
   }
 
-  const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? '';
-  const { data: auth, error: authError } = token ? await db.auth.getUser(token) : { data: null, error: true };
-  if (authError || !auth?.user) return json({ error: 'unauthorised' }, 401);
+  const owner = await ownerOf(db, req);
+  if (!owner) return json({ error: 'unauthorised' }, 401);
 
   const ids = Array.isArray(body.taskIds) ? body.taskIds.filter((id): id is string => typeof id === 'string' && UUID.test(id)) : [];
   if (ids.length === 0 || ids.length > MAX_IDS) return json({ error: `taskIds: 1 to ${MAX_IDS} task ids` }, 400);
 
-  await learn(db, auth.user.id);
-  const report = await sortOwnerTasks(deps(db), auth.user.id, { ids, force: body.force === true, limit: ids.length });
+  await learn(db, owner);
+  const report = await sortOwnerTasks(deps(db), owner, { ids, force: body.force === true, limit: ids.length });
   return json({ claimed: report.claimed, sorted: report.sorted, failed: report.failed });
 });
