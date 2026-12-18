@@ -269,9 +269,9 @@ Additive only (new columns with defaults, new tables). Production: dry run, owne
 
 #### Automated
 
-- [x] 1.1 Migration applies and pgTAP passes
-- [x] 1.2 Unit tests pass (entity round-trips, settings defaults)
-- [x] 1.3 Type checking and lint pass
+- [x] 1.1 Migration applies and pgTAP passes — f0014b0
+- [x] 1.2 Unit tests pass (entity round-trips, settings defaults) — f0014b0
+- [x] 1.3 Type checking and lint pass — f0014b0
 
 #### Manual
 
@@ -281,8 +281,8 @@ Additive only (new columns with defaults, new tables). Production: dry run, owne
 
 #### Automated
 
-- [ ] 2.1 Planner tests pass
-- [ ] 2.2 Type checking, lint and web build pass
+- [x] 2.1 Planner tests pass
+- [x] 2.2 Type checking, lint and web build pass
 
 #### Manual
 

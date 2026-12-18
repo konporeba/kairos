@@ -1,16 +1,22 @@
 import { Link } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { BuildVersion } from '@/components/build-version';
 import { JobWarning } from '@/components/job-warning';
+import { MeetingEditor } from '@/components/meeting-editor';
+import { PlanSlot } from '@/components/plan-slot';
 import { TaskRow } from '@/components/task-row';
 import { TaskScreen } from '@/components/task-screen';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
-import { todayTasks } from '@/lib/tasks';
+import { buildDayPlan } from '@/lib/day-plan';
+import { planFor } from '@/lib/day-plans';
+import { localDay } from '@/lib/tasks';
 
 const dateLabel = new Intl.DateTimeFormat(undefined, {
   weekday: 'long',
@@ -18,11 +24,28 @@ const dateLabel = new Intl.DateTimeFormat(undefined, {
   month: 'short',
 });
 
+function freeLabel(minutes: number): string {
+  if (minutes <= 0) return 'No free time left today';
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${h > 0 ? `${h}h` : ''}${h > 0 && m > 0 ? ' ' : ''}${m > 0 ? `${m}m` : ''} free`;
+}
+
+/**
+ * Today's plan (S-05): meetings as busy blocks and today's tasks in time slots between them,
+ * inside the work day, by priority. It re-flows on every change and every minute. Tasks that
+ * fit nowhere are listed under "Doesn't fit today"; tasks done today are listed below.
+ */
 export default function TodayScreen() {
   const theme = useTheme();
-  const { tasks, loaded } = useTasks();
-  const now = new Date();
-  const today = todayTasks(tasks, now);
+  const { tasks, meetings, dayPlans, settings, loaded } = useTasks();
+  const now = useNow();
+  const date = localDay(now);
+  const plan = buildDayPlan({ tasks, meetings, settings, plan: planFor(dayPlans, date), now });
+  // 'new' = adding a meeting, a meeting id = editing it.
+  const [editing, setEditing] = useState<string | null>(null);
+  const editedMeeting = editing && editing !== 'new' ? meetings.find((m) => m.id === editing) : undefined;
+  const nothing = plan.slots.length === 0 && plan.overflow.length === 0 && plan.done.length === 0;
 
   return (
     <TaskScreen
@@ -40,15 +63,57 @@ export default function TodayScreen() {
               </Link>
             </ThemedView>
             <ThemedText type="subtitle">Today</ThemedText>
+            <ThemedView style={styles.topRow}>
+              <ThemedText type="small" themeColor="textSecondary">
+                Work day {plan.hours.workStart}–{plan.hours.workEnd} · {freeLabel(plan.freeMinutes)}
+              </ThemedText>
+              {editing === null ? (
+                <Pressable role="button" onPress={() => setEditing('new')}>
+                  <ThemedText type="small" style={{ color: theme.accent }}>
+                    Add meeting
+                  </ThemedText>
+                </Pressable>
+              ) : null}
+            </ThemedView>
           </ThemedView>
           <JobWarning />
         </>
       }>
-      {today.map((task) => (
-        <TaskRow key={task.id} task={task} now={now} />
+      {editing === 'new' || editedMeeting ? (
+        <MeetingEditor key={editing} planDate={date} meeting={editedMeeting} onDone={() => setEditing(null)} />
+      ) : null}
+
+      {plan.slots.map((slot) => (
+        <PlanSlot
+          key={slot.kind === 'task' ? slot.task.id : slot.meeting.id}
+          slot={slot}
+          now={now}
+          onEditMeeting={() => slot.kind === 'meeting' && setEditing(slot.meeting.id)}
+        />
       ))}
 
-      {loaded && today.length === 0 ? (
+      {plan.overflow.length > 0 ? (
+        <ThemedView style={styles.section}>
+          <ThemedText type="smallBold">Doesn&apos;t fit today</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Not enough free time in your work day for these.
+          </ThemedText>
+          {plan.overflow.map((task) => (
+            <TaskRow key={task.id} task={task} now={now} />
+          ))}
+        </ThemedView>
+      ) : null}
+
+      {plan.done.length > 0 ? (
+        <ThemedView style={styles.section}>
+          <ThemedText type="smallBold">Done today</ThemedText>
+          {plan.done.map((task) => (
+            <TaskRow key={task.id} task={task} now={now} />
+          ))}
+        </ThemedView>
+      ) : null}
+
+      {loaded && nothing ? (
         <ThemedView type="backgroundElement" style={styles.empty}>
           <ThemedText type="smallBold">Nothing for today</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
@@ -70,6 +135,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: Spacing.two,
+  },
+  section: {
+    gap: Spacing.one,
+    paddingTop: Spacing.three,
   },
   empty: {
     gap: Spacing.one,

@@ -1,0 +1,169 @@
+import { buildDayPlan, DEFAULT_TASK_MINUTES, type DayPlanResult, type TaskSlot, usableHours } from '@/lib/day-plan';
+import type { DayPlan } from '@/lib/day-plans';
+import type { Meeting } from '@/lib/meetings';
+import { DEFAULT_HOURS } from '@/lib/settings';
+import type { Task } from '@/lib/tasks';
+
+// Friday 18 Dec 2026, device time.
+const TODAY = '2026-12-18';
+const at = (h: number, m = 0) => new Date(2026, 11, 18, h, m);
+let seq = 0;
+
+function task(over: Partial<Task> = {}): Task {
+  seq += 1;
+  return {
+    id: `t${String(seq).padStart(3, '0')}`,
+    title: `task ${seq}`,
+    rawInput: `task ${seq}`,
+    dueDate: TODAY,
+    dueTime: null,
+    important: null,
+    urgent: null,
+    startDate: null,
+    startTime: null,
+    durationMinutes: null,
+    listId: null,
+    tagIds: [],
+    parentId: null,
+    checklist: [],
+    keywords: [],
+    completedAt: null,
+    deletedAt: null,
+    capturedAt: new Date(2026, 11, 17, 9, seq).toISOString(),
+    fieldEditedAt: {},
+    fieldSource: {},
+    ...over,
+  };
+}
+
+function meeting(startsAt: string, endsAt: string, over: Partial<Meeting> = {}): Meeting {
+  seq += 1;
+  return {
+    id: `m${seq}`,
+    planDate: TODAY,
+    startsAt,
+    endsAt,
+    title: `meeting ${seq}`,
+    source: 'owner',
+    deletedAt: null,
+    fieldEditedAt: {},
+    fieldSource: {},
+    ...over,
+  };
+}
+
+type Hours = { workStart: string; workEnd: string; bestStart: string; bestEnd: string };
+const plan = (tasks: Task[], meetings: Meeting[] = [], now = at(7, 0), settings: Hours = DEFAULT_HOURS, dayPlan: DayPlan | null = null) =>
+  buildDayPlan({ tasks, meetings, settings, plan: dayPlan, now });
+
+const taskSlots = (r: DayPlanResult) => r.slots.filter((s): s is TaskSlot => s.kind === 'task');
+const when = (r: DayPlanResult) => taskSlots(r).map((s) => `${s.task.title} ${s.start}-${s.end}`);
+
+// Q1 = important + urgent; Q2 = important; Q3 = urgent; Q4 = neither (explicitly not urgent).
+const q1 = (over: Partial<Task> = {}) => task({ important: true, urgent: true, ...over });
+const q2 = (over: Partial<Task> = {}) => task({ important: true, urgent: false, ...over });
+const q3 = (over: Partial<Task> = {}) => task({ important: false, urgent: true, ...over });
+const q4 = (over: Partial<Task> = {}) => task({ important: false, urgent: false, ...over });
+
+beforeEach(() => {
+  seq = 0;
+});
+
+describe('buildDayPlan', () => {
+  it('places tasks in free time around meetings, from the start of the work day', () => {
+    const a = q1({ title: 'a', durationMinutes: 60 });
+    const b = q1({ title: 'b', durationMinutes: 60 });
+    const r = plan([a, b], [meeting('09:00', '10:00')]);
+    expect(when(r)).toEqual(['a 08:00-09:00', 'b 10:00-11:00']);
+    expect(r.slots.map((s) => s.kind)).toEqual(['task', 'meeting', 'task']);
+  });
+
+  it('a task does not split: it waits for a gap long enough', () => {
+    const big = q1({ title: 'big', durationMinutes: 90 });
+    const r = plan([big], [meeting('09:00', '10:00')]);
+    expect(when(r)).toEqual(['big 10:00-11:30']);
+  });
+
+  it('a task without a duration counts as 30 minutes and is marked estimated', () => {
+    const r = plan([q1({ title: 'a' })]);
+    expect(DEFAULT_TASK_MINUTES).toBe(30);
+    expect(taskSlots(r)[0]).toMatchObject({ start: '08:00', end: '08:30', estimated: true });
+  });
+
+  it('orders Q1, then Q2 (in best hours), then Q3, then Q4; ties keep Today order', () => {
+    const tasks = [q4({ title: 'q4' }), q3({ title: 'q3' }), q2({ title: 'q2' }), q1({ title: 'q1a' }), q1({ title: 'q1b' })];
+    expect(when(plan(tasks))).toEqual(['q1a 08:00-08:30', 'q1b 08:30-09:00', 'q2 09:00-09:30', 'q3 09:30-10:00', 'q4 10:00-10:30']);
+  });
+
+  it('puts Q2 work in the best hours even when an earlier gap is free', () => {
+    const settings = { ...DEFAULT_HOURS, bestStart: '13:00', bestEnd: '15:00' };
+    const r = plan([q2({ title: 'deep' }), q3({ title: 'call' })], [], at(7), settings);
+    expect(when(r)).toEqual(['call 08:00-08:30', 'deep 13:00-13:30']);
+  });
+
+  it('keeps a task with its own start time at that time, marking a clash with a meeting', () => {
+    const fixed = q4({ title: 'dentist', startDate: TODAY, startTime: '09:30', durationMinutes: 60 });
+    const r = plan([fixed, q1({ title: 'a' })], [meeting('09:00', '10:00')]);
+    expect(taskSlots(r).find((s) => s.task.title === 'dentist')).toMatchObject({ start: '09:30', end: '10:30', fixed: true, conflict: true });
+    expect(when(r)).toContain('a 08:00-08:30');
+  });
+
+  it('places a task due at a time first, ending by that time', () => {
+    const r = plan([q1({ title: 'q1', durationMinutes: 60 }), q4({ title: 'report', dueTime: '09:00', durationMinutes: 60 })]);
+    expect(when(r)).toEqual(['report 08:00-09:00', 'q1 09:00-10:00']);
+  });
+
+  it('plans only from now on when opened later in the day', () => {
+    const r = plan([q1({ title: 'a' })], [meeting('09:00', '10:00')], at(14, 5));
+    expect(when(r)).toEqual(['a 14:05-14:35']);
+    expect(r.slots[0]).toMatchObject({ kind: 'meeting', start: '09:00' }); // past meetings still show
+  });
+
+  it('lists what does not fit, lowest priority last out; after the work day everything open', () => {
+    const tasks = [q1({ title: 'a', durationMinutes: 240 }), q2({ title: 'b', durationMinutes: 240 }), q3({ title: 'c', durationMinutes: 120 })];
+    const r = plan(tasks);
+    expect(when(r)).toEqual(['a 08:00-12:00', 'b 12:00-16:00']);
+    expect(r.overflow.map((t) => t.title)).toEqual(['c']);
+    expect(r.freeMinutes).toBe(60);
+
+    const late = plan([q1({ title: 'x' })], [], at(17, 30));
+    expect(taskSlots(late)).toEqual([]);
+    expect(late.overflow.map((t) => t.title)).toEqual(['x']);
+  });
+
+  it('shows tasks completed today as done, not in a slot', () => {
+    const finished = q1({ title: 'done', completedAt: at(8, 15).toISOString() });
+    const r = plan([finished, q1({ title: 'open' })], [], at(8, 20));
+    expect(r.done.map((t) => t.title)).toEqual(['done']);
+    expect(when(r)).toEqual(['open 08:20-08:50']);
+  });
+
+  it('completing a task re-flows the rest earlier', () => {
+    const a = q1({ title: 'a', durationMinutes: 60 });
+    const b = q1({ title: 'b', durationMinutes: 60 });
+    expect(when(plan([a, b], [], at(8)))).toEqual(['a 08:00-09:00', 'b 09:00-10:00']);
+    expect(when(plan([{ ...a, completedAt: at(8, 20).toISOString() }, b], [], at(8, 20)))).toEqual(['b 08:20-09:20']);
+  });
+
+  it('fills free best hours with undated important tasks, oldest first, and only there', () => {
+    const today = q1({ title: 'today' });
+    const old = q2({ title: 'old', dueDate: null, capturedAt: new Date(2026, 11, 1).toISOString() });
+    const newer = q2({ title: 'newer', dueDate: null, capturedAt: new Date(2026, 11, 10).toISOString(), durationMinutes: 180 });
+    const notImportant = q4({ title: 'meh', dueDate: null, capturedAt: new Date(2026, 11, 1).toISOString() });
+    const sub = q2({ title: 'sub', dueDate: null, parentId: 'x', capturedAt: new Date(2026, 11, 1).toISOString() });
+    const r = plan([today, newer, old, notImportant, sub]);
+    expect(when(r)).toEqual(['today 08:00-08:30', 'old 08:30-09:00']); // newer (3 h) no longer fits 09:00-11:00
+    expect(taskSlots(r)[1]).toMatchObject({ fill: true });
+  });
+
+  it('ignores meetings that make no sense, and other days\' meetings', () => {
+    const r = plan([q1({ title: 'a' })], [meeting('09:00', '08:00'), meeting('08:00', '09:00', { planDate: '2026-12-19' })]);
+    expect(r.slots.filter((s) => s.kind === 'meeting')).toEqual([]);
+    expect(when(r)).toEqual(['a 08:00-08:30']);
+  });
+
+  it('falls back to the default hours when the owner\'s make no sense', () => {
+    expect(usableHours({ workStart: '18:00', workEnd: '09:00', bestStart: '08:00', bestEnd: '11:00' })).toEqual(DEFAULT_HOURS);
+    expect(usableHours({ workStart: '08:00', workEnd: '17:00', bestStart: '06:00', bestEnd: '10:00' })).toMatchObject({ bestStart: '08:00', bestEnd: '10:00' });
+  });
+});
