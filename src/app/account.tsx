@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useLockGate } from '@/components/lock-gate';
 import { ScheduledJobs } from '@/components/scheduled-jobs';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { WorkHours } from '@/components/work-hours';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { hasPending } from '@/hooks/use-tasks';
@@ -94,6 +95,7 @@ export default function AccountScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Pressable role="link" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
           <ThemedText type="small" style={{ color: theme.accent }}>
             ‹ Today
@@ -108,6 +110,8 @@ export default function AccountScreen() {
         </ThemedView>
 
         <ScheduledJobs />
+
+        <WorkHours />
 
         <Pressable
           role="link"
@@ -174,6 +178,7 @@ export default function AccountScreen() {
             </ThemedText>
           </Pressable>
         </ThemedView>
+        </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -189,7 +194,10 @@ const styles = StyleSheet.create({
     flex: 1,
     maxWidth: MaxContentWidth,
     paddingHorizontal: Spacing.three,
+  },
+  content: {
     paddingTop: Spacing.four,
+    paddingBottom: Spacing.four,
     gap: Spacing.four,
   },
   header: {

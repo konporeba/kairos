@@ -1,12 +1,24 @@
 // The kinds of data that sync, in the order the engine fetches them.
 import { type AiChange, aiChangeEntity } from '@/lib/ai-changes';
+import { type DayPlan, dayPlanEntity } from '@/lib/day-plans';
 import { type Folder, folderEntity, type List, listEntity } from '@/lib/lists';
+import { type Meeting, meetingEntity } from '@/lib/meetings';
+import { type Settings, settingEntity } from '@/lib/settings';
 import type { EntityDef, EntityName } from '@/lib/sync-model';
 import { type Tag, tagEntity } from '@/lib/tags';
 import { type Task, taskEntity } from '@/lib/tasks';
 
 /** Rows per entity, as stored on the device. */
-export type EntityRows = { folder: Folder[]; list: List[]; tag: Tag[]; task: Task[]; ai_change: AiChange[] };
+export type EntityRows = {
+  folder: Folder[];
+  list: List[];
+  tag: Tag[];
+  task: Task[];
+  ai_change: AiChange[];
+  setting: Settings[];
+  meeting: Meeting[];
+  day_plan: DayPlan[];
+};
 
 export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } = {
   folder: folderEntity,
@@ -14,10 +26,13 @@ export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } =
   tag: tagEntity,
   task: taskEntity,
   ai_change: aiChangeEntity,
+  setting: settingEntity,
+  meeting: meetingEntity,
+  day_plan: dayPlanEntity,
 };
 
 export const ENTITY_NAMES = Object.keys(ENTITIES) as EntityName[];
 
 export function emptyRows(): EntityRows {
-  return { folder: [], list: [], tag: [], task: [], ai_change: [] };
+  return { folder: [], list: [], tag: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [] };
 }

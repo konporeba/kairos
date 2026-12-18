@@ -181,7 +181,7 @@ describe('task sync', () => {
     // The failed refetch is retried even though nothing is queued.
     const fetch = jest.spyOn(server.api, 'fetchRows');
     await jest.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
-    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'task', 'ai_change']); // one retry run
+    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'task', 'ai_change', 'setting', 'meeting', 'day_plan']); // one retry run
     expect(sync.getState().syncState).toBe('idle');
     sync.stop();
   });
@@ -986,6 +986,31 @@ describe('AI change log (S-04)', () => {
     expect(sync.getState().tasks[0]).toMatchObject({ important: true, urgent: null, fieldSource: { important: 'owner' } });
     expect(sync.getState().aiChanges.map((c) => [c.id, c.status])).toEqual([['s1', 'accepted'], ['s2', 'dismissed']]);
     expect(await sync.acceptSuggestion('s1')).toBe(false);
+    sync.stop();
+  });
+});
+
+describe('Hours, meetings and day plans (S-05)', () => {
+  it('queues settings, meetings and the day plan and shows them at once', async () => {
+    const { server, sync } = setup();
+    server.setSession(false); // keep the changes queued, to inspect them
+    expect(sync.getState().settings).toMatchObject({ id: OWNER, workStart: '08:00', workEnd: '17:00' });
+    await sync.setHours({ work_end: '16:00' });
+    const meetingId = await sync.addMeeting({ planDate: '2026-12-14', startsAt: '10:00', endsAt: '11:00', title: 'Standup' });
+    await sync.saveDayPlan('2026-12-14', { task_order: [uuidOf(1)], approved_at: '2026-12-14T09:00:00.000Z' });
+    await sync.saveDayPlan('2026-12-14', { pins: { [uuidOf(1)]: '15:00' } });
+    await sync.removeMeeting(meetingId);
+    const state = sync.getState();
+    expect(state.settings).toMatchObject({ workEnd: '16:00' });
+    expect(state.meetings).toEqual([expect.objectContaining({ id: meetingId, title: 'Standup', deletedAt: expect.any(String) })]);
+    expect(state.dayPlans).toHaveLength(1);
+    expect(state.dayPlans[0]).toMatchObject({
+      planDate: '2026-12-14',
+      taskOrder: [uuidOf(1)],
+      pins: { [uuidOf(1)]: '15:00' },
+      approvedAt: '2026-12-14T09:00:00.000Z',
+    });
+    expect(state.pendingCount).toBe(5);
     sync.stop();
   });
 });

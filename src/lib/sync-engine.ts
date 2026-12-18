@@ -6,6 +6,9 @@
 // its data is moved to a quarantine the owner sees (never dropped), so it cannot block the
 // rest of the queue. No network or storage code here: both are injected, so the guarantees
 // are unit-tested.
+import { type DayPlan, type DayPlanFields, dayPlanId } from '@/lib/day-plans';
+import type { Meeting, MeetingFields, MeetingSource } from '@/lib/meetings';
+import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
 import type { Declined } from '@/lib/ai-preview';
 import { type AiChange, canUndo } from '@/lib/ai-changes';
 import { type Ignore, parseCapture } from '@/lib/capture-parser';
@@ -88,6 +91,10 @@ export type SyncEngineState = {
   tags: Pending<Tag>[];
   /** The AI change log (S-04): applied changes and suggestions. */
   aiChanges: Pending<AiChange>[];
+  /** The owner's hours (S-05), defaults until stored. */
+  settings: Settings;
+  meetings: Pending<Meeting>[];
+  dayPlans: Pending<DayPlan>[];
   pendingCount: number;
   /** Edit time of the oldest unsynced change. */
   oldestPendingAt: string | null;
@@ -171,6 +178,9 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       lists: visible.list,
       tags: visible.tag,
       aiChanges: visible.ai_change,
+      settings: settingsOf(visible.setting, ownerId),
+      meetings: visible.meeting,
+      dayPlans: visible.day_plan,
       pendingCount: outbox.length,
       oldestPendingAt: outbox[0]?.edited_at ?? null,
       syncState,
@@ -467,6 +477,10 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
   const tag = (id: string, fields: TagFields | ((editedAt: string) => TagFields), names?: string[]) =>
     enqueue('tag', id, fields, names);
 
+  const setting = (fields: SettingFields) => enqueue('setting', ownerId, fields);
+  const meeting = (id: string, fields: MeetingFields | ((editedAt: string) => MeetingFields), names?: string[]) =>
+    enqueue('meeting', id, fields, names);
+
   const aiChange = (id: string, status: AiChange['status']) => enqueue('ai_change', id, { status });
 
   /** Open and recently completed tasks pointing at a list (deleted tasks are left alone). */
@@ -611,6 +625,29 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       await list(id, { deleted_at: null });
       for (const taskId of taskIds) await task(taskId, { list_id: id });
     },
+
+    /** Sets the owner's work day and best hours (S-05). */
+    setHours: (fields: SettingFields) => setting(fields),
+
+    /** Adds a meeting to a day; resolves with its id. */
+    async addMeeting(m: { planDate: string; startsAt: string; endsAt: string; title?: string; source?: MeetingSource }): Promise<string> {
+      const id = newId();
+      await meeting(id, {
+        plan_date: m.planDate,
+        starts_at: m.startsAt,
+        ends_at: m.endsAt,
+        title: m.title ?? '',
+        source: m.source ?? 'owner',
+      });
+      return id;
+    },
+    updateMeeting: (id: string, fields: MeetingFields) => meeting(id, fields),
+    removeMeeting: (id: string) => meeting(id, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']),
+    restoreMeeting: (id: string) => meeting(id, { deleted_at: null }),
+
+    /** Stores the owner's choices for a day's plan (one row per day, the same id on every device). */
+    saveDayPlan: (planDate: string, fields: DayPlanFields) =>
+      enqueue('day_plan', dayPlanId(ownerId, planDate), { plan_date: planDate, ...fields }),
 
     /** Creates a tag; resolves with its id. */
     async createTag(name: string, colour: string | null = null): Promise<string> {

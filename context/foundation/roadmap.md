@@ -3,7 +3,7 @@ project: "Task Manager"
 version: 1
 status: draft
 created: 2026-12-13
-updated: 2026-12-15
+updated: 2026-12-18
 prd_version: 1
 main_goal: quality
 top_blocker: none
@@ -47,7 +47,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-02 | organise-tasks               | organise tasks in folders, lists, tags, subtasks, checklists and dates | S-01           | FR-011                           | done        |
 | S-03 | import-active-tasks          | import lists, tags and active tasks from the current task app          | S-02, F-03     | FR-019                           | proposed |
 | S-04 | ai-auto-sort                 | have new tasks sorted automatically, confirm unsure ones, undo any AI change | S-02     | FR-007, FR-008                   | in-progress |
-| S-05 | ai-day-plan                  | approve an AI-built, re-flowing day plan around meetings read from a calendar screenshot | S-04, F-03 | US-01, FR-021, FR-035 | proposed |
+| S-05 | ai-day-plan                  | approve an AI-built, re-flowing day plan around meetings read from a calendar screenshot | S-04, F-03 | US-01, FR-021, FR-035 | in-progress |
 | S-06 | overdue-replan-and-postpones | see overdue tasks re-placed with a reason and each task's postpone count | S-05         | FR-024, FR-028                   | proposed |
 | S-07 | overload-warning             | be warned when a day or week is overbooked, with deferral suggestions  | S-05           | FR-023                           | proposed |
 | S-08 | calendar-board-matrix-views  | view tasks as Calendar blocks, Kanban and Eisenhower matrix            | S-04           | FR-020                           | proposed |
@@ -201,7 +201,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - Where do the owner's working hours and "best hours" for important-not-urgent work come from? — Owner: user. Block: no.
 - **Risk:** Proves the core rule end to end; placed right after sorting so the planner works on real, sorted tasks rather than a stub. Free plan: calendar screenshots are compressed on the device before upload (1 GB storage), and the morning job runs as an Edge Function or pg_cron job within Free's limits, recording `job_runs`.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-06: Overdue re-planning and postpone count
 
