@@ -21,7 +21,9 @@ async function pickImage(source: 'library' | 'camera'): Promise<string | null> {
   }
   const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1 };
   const result =
-    source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+    source === 'camera'
+      ? await ImagePicker.launchCameraAsync(options)
+      : await ImagePicker.launchImageLibraryAsync(options);
   if (result.canceled || !result.assets?.[0]) return null;
   const asset = result.assets[0];
   const context = ImageManipulator.manipulate(asset.uri);
@@ -40,7 +42,7 @@ async function pickImage(source: 'library' | 'camera'): Promise<string | null> {
  */
 export function CalendarImport({ date }: { date: string }) {
   const theme = useTheme();
-  const { meetings, addMeeting, removeMeeting } = useTasks();
+  const { currentMeetings, addMeeting, removeMeeting } = useTasks();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -55,14 +57,21 @@ export function CalendarImport({ date }: { date: string }) {
     }
     if (!image) return;
     setBusy(true);
-    const reading = await readCalendar({ image, mediaType: 'image/jpeg', date });
-    if (reading) {
-      const { remove, add } = replaceScreenshotMeetings(meetings, date, reading.meetings);
-      for (const id of remove) await removeMeeting(id);
-      for (const m of add) await addMeeting({ planDate: date, startsAt: m.start, endsAt: m.end, title: m.title, source: 'screenshot' });
+    try {
+      const reading = await readCalendar({ image, mediaType: 'image/jpeg', date });
+      if (reading) {
+        const { remove, add } = replaceScreenshotMeetings(currentMeetings(), date, reading.meetings); // as they are now: the reading can take a minute
+        for (const id of remove) await removeMeeting(id);
+        for (const m of add) {
+          await addMeeting({ planDate: date, startsAt: m.start, endsAt: m.end, title: m.title, source: 'screenshot' });
+        }
+      }
+      setMessage(readingMessage(reading));
+    } catch {
+      setMessage("Couldn't save the meetings. Try again.");
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
-    setMessage(readingMessage(reading));
   }
 
   const link = (label: string, onPress: () => void, hint: string) => (
@@ -76,11 +85,17 @@ export function CalendarImport({ date }: { date: string }) {
   return (
     <View style={styles.box}>
       <View style={styles.row}>
-        {link('Read calendar screenshot', () => void run('library'), "Reads today's meetings from a picture of your work calendar")}
+        {link(
+          'Read calendar screenshot',
+          () => void run('library'),
+          "Reads today's meetings from a picture of your work calendar",
+        )}
         {Platform.OS !== 'web'
           ? link('Take photo', () => void run('camera'), 'Photographs your calendar and reads the meetings')
           : null}
-        {busy ? <ActivityIndicator size="small" color={theme.textSecondary} accessibilityLabel="Reading the screenshot" /> : null}
+        {busy ? (
+          <ActivityIndicator size="small" color={theme.textSecondary} accessibilityLabel="Reading the screenshot" />
+        ) : null}
       </View>
       {message ? (
         <ThemedText type="small" themeColor="textSecondary" role="status">

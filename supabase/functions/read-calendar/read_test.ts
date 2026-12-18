@@ -88,9 +88,11 @@ Deno.test('passes on a note about uncertain readings', async () => {
   assert.deepEqual(await readCalendar(deps, input), { meetings: [], note: 'Afternoon was cut off.' });
 });
 
-Deno.test('a refusal reads as no meetings', async () => {
-  const { deps } = fake(() => ({ stop_reason: 'refusal', parsed_output: null }));
-  assert.deepEqual(await readCalendar(deps, input), { meetings: [], note: 'The screenshot could not be read.' });
+Deno.test('a refusal or unreadable answer is an error, never "no meetings"', async () => {
+  for (const reply of [{ stop_reason: 'refusal', parsed_output: null }, { stop_reason: 'end_turn', parsed_output: null }]) {
+    const { deps } = fake(() => reply);
+    await assert.rejects(readCalendar(deps, input), (error) => error instanceof ProviderError);
+  }
 });
 
 Deno.test('without a key it fails as a provider error, before calling anyone', async () => {

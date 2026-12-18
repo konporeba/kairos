@@ -25,12 +25,18 @@ describe('replaceScreenshotMeetings', () => {
     const read = [{ title: 'Standup', start: '09:30', end: '09:45' }];
     expect(replaceScreenshotMeetings(existing, '2026-12-21', read)).toEqual({ remove: ['old-shot'], add: read });
   });
+
+  it('a reading with no meetings removes nothing', () => {
+    expect(replaceScreenshotMeetings([meeting('old-shot')], '2026-12-21', [])).toEqual({ remove: [], add: [] });
+  });
 });
 
 describe('readingMessage', () => {
   it('says how many meetings were read, or why not', () => {
     expect(readingMessage({ meetings: [{ title: 'a', start: '09:00', end: '10:00' }] })).toBe('Read 1 meeting.');
-    expect(readingMessage({ meetings: [], note: 'Afternoon was cut off.' })).toBe('No meetings found for today. Afternoon was cut off.');
+    expect(readingMessage({ meetings: [], note: 'Afternoon was cut off.' })).toBe(
+      'No meetings found for today; your meetings were left as they were. Afternoon was cut off.',
+    );
     expect(readingMessage(null)).toBe("Couldn't read the screenshot. Add meetings by hand or try again.");
   });
 });

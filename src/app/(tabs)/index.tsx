@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BuildVersion } from '@/components/build-version';
@@ -15,7 +15,8 @@ import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
-import { buildDayPlan, canMove, movedOrder, needsApproval, plannedOrder } from '@/lib/day-plan';
+import { buildDayPlan, canMove, dayIsOver, movedOrder, needsApproval, pinFits, plannedOrder } from '@/lib/day-plan';
+import { minutesOf } from '@/lib/settings';
 import { planFor } from '@/lib/day-plans';
 import { localDay } from '@/lib/tasks';
 
@@ -42,8 +43,12 @@ export default function TodayScreen() {
   const { tasks, meetings, dayPlans, settings, loaded, saveDayPlan } = useTasks();
   const now = useNow();
   const date = localDay(now);
-  const stored = planFor(dayPlans, date);
-  const plan = buildDayPlan({ tasks, meetings, settings, plan: stored, now });
+  const stored = useMemo(() => planFor(dayPlans, date), [dayPlans, date]);
+  const plan = useMemo(
+    () => buildDayPlan({ tasks, meetings, settings, plan: stored, now }),
+    [tasks, meetings, settings, stored, now],
+  );
+  const over = dayIsOver(plan, now);
   const unapproved = needsApproval(plan, stored);
   const hasTasks = plan.slots.some((s) => s.kind === 'task') || plan.overflow.length > 0;
   const approve = (taskOrder = plannedOrder(plan)) =>
@@ -134,6 +139,16 @@ export default function TodayScreen() {
                       ? () => approve(movedOrder(plan, slot.task.id, 'down') ?? undefined)
                       : undefined,
                   pin: (at) => setPin(slot.task.id, at),
+                  pinProblem: (at) => {
+                    const minutes = slot.task.durationMinutes || 30;
+                    if (!pinFits(minutesOf(at), minutes, plan.hours)) {
+                      return `Pick a time inside your work day (${plan.hours.workStart}–${plan.hours.workEnd}).`;
+                    }
+                    if (minutesOf(at) + minutes <= now.getHours() * 60 + now.getMinutes()) {
+                      return 'That time is already over today.';
+                    }
+                    return null;
+                  },
                   unpin: () => setPin(slot.task.id, null),
                 }
               : undefined
@@ -143,9 +158,9 @@ export default function TodayScreen() {
 
       {plan.overflow.length > 0 ? (
         <ThemedView style={styles.section}>
-          <ThemedText type="smallBold">Doesn&apos;t fit today</ThemedText>
+          <ThemedText type="smallBold">{over ? 'Left for tomorrow' : "Doesn't fit today"}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Not enough free time in your work day for these.
+            {over ? 'Your work day is over; these are still open.' : 'Not enough free time in your work day for these.'}
           </ThemedText>
           {plan.overflow.map((task) => (
             <View key={task.id}>

@@ -261,6 +261,19 @@ Additive only (new columns with defaults, new tables). Production: dry run, owne
 - Roadmap: `context/foundation/roadmap.md` (S-05)
 - Similar: `src/lib/tags.ts` (entity), `supabase/migrations/20261215220000_tags.sql` (sync table), `supabase/functions/ai-preview/` (owner-JWT function)
 
+## Deviations from this plan (recorded after implementation review)
+
+These replace the matching text above; the phase blocks are kept as written.
+
+- **Time zone**: "Today" and slot times follow the device's clock, like the rest of the app (`localDay` in `src/lib/tasks.ts`), not `owner_settings.time_zone`. `Settings` has no `timeZone`.
+- **Done tasks**: tasks completed today are listed under "Done today" below the plan, not greyed in a slot. `day_plans` stores no slot times, so "the slot they had" can't be recovered.
+- **Range checks**: the database does not check start < end for hours or meetings (a merged row from two devices could otherwise block the outbox). The Account screen and the meeting editor validate; the planner falls back to default hours and skips meetings that make no sense.
+- **Day-plan id**: derived from owner + date (the same on every device), not random; `unique (owner_id, plan_date)` stays as a safety net.
+- **Pins**: a pin holds until its slot has ended (a task pinned at 10:00 stays there while it is being worked on); the pin field refuses times outside the work day or already over.
+- **Q2 fill**: only when every Today task fits; fill slots have no Move/Pin controls.
+- **Screenshot reading**: a refusal or unreadable answer is an error (503), and a reading with no meetings never removes existing ones. Editing a screenshot meeting makes it the owner's, so later readings keep it.
+- **Evening**: once the work day is over, open tasks are listed as "Left for tomorrow" instead of "Doesn't fit today".
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.
@@ -305,8 +318,8 @@ Additive only (new columns with defaults, new tables). Production: dry run, owne
 
 #### Automated
 
-- [x] 4.1 Function tests pass
-- [x] 4.2 Unit tests, typecheck, lint and web build pass
+- [x] 4.1 Function tests pass — 057a760
+- [x] 4.2 Unit tests, typecheck, lint and web build pass — 057a760
 
 #### Manual
 

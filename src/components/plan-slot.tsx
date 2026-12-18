@@ -15,6 +15,8 @@ export type SlotActions = {
   moveUp?: () => void;
   moveDown?: () => void;
   pin: (at: string) => void;
+  /** Why a pin at this time would not hold (outside the work day, already over), or null. */
+  pinProblem: (at: string) => string | null;
   unpin: () => void;
 };
 
@@ -101,7 +103,7 @@ export function PlanSlot({
           <View style={styles.task}>
             <TaskRow task={slot.task} now={now} />
           </View>
-          {actions && !slot.fixed ? (
+          {actions && !slot.fixed && !slot.fill ? (
             <Pressable
               role="button"
               accessibilityLabel={`Adjust "${title}" in the plan`}
@@ -171,6 +173,11 @@ export function PlanSlot({
     const at = hhmm(pinAt === '' ? slot.start : pinAt);
     if (!at) {
       setProblem('Use a time like 15:00.');
+      return;
+    }
+    const why = actions?.pinProblem(at);
+    if (why) {
+      setProblem(why);
       return;
     }
     actions?.pin(at);

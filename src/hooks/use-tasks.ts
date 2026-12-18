@@ -110,6 +110,8 @@ export function useTasks() {
     updateMeeting: engine.updateMeeting,
     removeMeeting: engine.removeMeeting,
     restoreMeeting: engine.restoreMeeting,
+    /** The meetings right now (for work that awaited, e.g. reading a screenshot). */
+    currentMeetings: () => engine.getState().meetings,
     saveDayPlan: engine.saveDayPlan,
     retry: engine.retry,
     discard: engine.discard,

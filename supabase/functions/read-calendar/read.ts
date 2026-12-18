@@ -80,7 +80,7 @@ Return:
 
 export type ReadDeps = { client: () => Anthropic };
 
-/** Asks Claude for the meetings in the image. A refusal reads as no meetings, with a note. */
+/** Asks Claude for the meetings in the image. A refusal or unreadable answer is an error. */
 export async function readCalendar(deps: ReadDeps, input: ReadInput): Promise<ReadResult> {
   const weekday = new Date(`${input.date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
   let response;
@@ -112,7 +112,8 @@ export async function readCalendar(deps: ReadDeps, input: ReadInput): Promise<Re
     throw new ProviderError('claude', 'Claude reply could not be read');
   }
   if (response.stop_reason === 'refusal' || response.parsed_output === null) {
-    return { meetings: [], note: 'The screenshot could not be read.' };
+    // A failure, not "no meetings": the device must keep the meetings it already has.
+    throw new ProviderError('claude', 'Claude could not read the screenshot');
   }
   const meetings = cleanMeetings(response.parsed_output.meetings);
   const note = response.parsed_output.note.trim();

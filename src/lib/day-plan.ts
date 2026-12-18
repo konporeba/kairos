@@ -197,23 +197,29 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
     slots.push(taskSlot(task, range.start, { fixed: true, conflict }));
   }
 
-  // 2. Pins: at the pinned time when it is still ahead and inside the work day.
+  // 2. Pins: at the pinned time when it is inside the work day and has not ended yet (a task
+  // pinned at 10:00 stays there while the owner works on it).
   for (const task of open) {
     if (placed.has(task.id)) continue;
     const pin = hhmm(todayPlan?.pins[task.id]);
     if (!pin) continue;
     const range = { start: minutesOf(pin), end: minutesOf(pin) + lengthOf(task).minutes };
-    if (range.start < work.start || range.end > work.end) continue;
+    if (!pinFits(range.start, range.end - range.start, hours) || range.end <= nowMin) continue;
     const conflict = busy.some((r) => overlaps(r, range));
     busy.push(range);
     placed.add(task.id);
-    slots.push(taskSlot(task, range.start, { pinned: true, conflict, isNew: approved !== null && !approved.has(task.id) }));
+    slots.push(
+      taskSlot(task, range.start, { pinned: true, conflict, isNew: approved !== null && !approved.has(task.id) }),
+    );
   }
 
   // 3–4. The order to place the rest in.
   const dueAt = (t: T) => (t.dueDate === date ? hhmm(t.dueTime) : null);
   const remaining = open.filter((t) => !placed.has(t.id));
-  const inApproved = todayPlan && approved ? todayPlan.taskOrder.map((id) => remaining.find((t) => t.id === id)).filter((t): t is T => !!t) : [];
+  const inApproved =
+    todayPlan && approved
+      ? todayPlan.taskOrder.map((id) => remaining.find((t) => t.id === id)).filter((t): t is T => !!t)
+      : [];
   const byRule = remaining
     .filter((t) => !inApproved.includes(t))
     .map((t, i) => ({ t, i }))
@@ -257,29 +263,37 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
   for (const task of inApproved) place(task, false, true);
   for (const task of byRule) place(task, approved !== null);
 
-  // 5. Fill free best hours with undated important-not-urgent tasks.
+  // 5. Fill free best hours with undated important-not-urgent tasks, only when all of Today's
+  // tasks fit (a filler never takes time a Today task needs).
   const onTodayIds = new Set(onToday.map((t) => t.id));
-  const fillers = tasks
-    .filter(
-      (t) =>
-        !onTodayIds.has(t.id) &&
-        !t.deletedAt &&
-        !t.completedAt &&
-        t.parentId == null &&
-        t.dueDate == null &&
-        t.startDate == null &&
-        quadrantOf(t, now).quadrant === 2,
-    )
-    .sort((a, b) => Date.parse(a.capturedAt) - Date.parse(b.capturedAt) || (a.id < b.id ? -1 : 1));
+  const fillers =
+    overflow.length > 0
+      ? []
+      : tasks
+          .filter(
+            (t) =>
+              !onTodayIds.has(t.id) &&
+              !t.deletedAt &&
+              !t.completedAt &&
+              t.parentId == null &&
+              t.dueDate == null &&
+              t.startDate == null &&
+              quadrantOf(t, now).quadrant === 2,
+          )
+          .sort((a, b) => Date.parse(a.capturedAt) - Date.parse(b.capturedAt) || (a.id < b.id ? -1 : 1));
   for (const task of fillers) {
     const { minutes } = lengthOf(task);
-    const start = firstFit(subtract(work, busy), minutes, best);
+    const free = subtract(work, busy);
+    if (!free.some((r) => Math.min(r.end, best.end) > Math.max(r.start, best.start))) break; // best hours full
+    const start = firstFit(free, minutes, best);
     if (start === null) continue;
     busy.push({ start, end: start + minutes });
     slots.push(taskSlot(task, start, { fill: true, isNew: approved !== null && !approved.has(task.id) }));
   }
 
-  slots.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : a.kind === 'meeting' ? -1 : b.kind === 'meeting' ? 1 : 0));
+  slots.sort((a, b) =>
+    a.start < b.start ? -1 : a.start > b.start ? 1 : a.kind === 'meeting' ? -1 : b.kind === 'meeting' ? 1 : 0,
+  );
   const freeMinutes = subtract(work, busy).reduce((sum, r) => sum + (r.end - r.start), 0);
   const newTaskIds = approved
     ? [
@@ -298,9 +312,19 @@ export function plannedOrder(result: DayPlanResult): string[] {
   ];
 }
 
-/** Whether the owner can move this slot up or down (not at its own start time, not pinned). */
+/** Whether the owner can move this slot up or down (not at its own start time, pinned or a filler). */
 export function canMove(slot: Slot): slot is TaskSlot {
-  return slot.kind === 'task' && !slot.fixed && !slot.pinned;
+  return slot.kind === 'task' && !slot.fixed && !slot.pinned && !slot.fill;
+}
+
+/** Whether a pin at `at` for `minutes` fits inside the work day (else the planner ignores it). */
+export function pinFits(at: number, minutes: number, hours: DayPlanResult['hours']): boolean {
+  return at >= minutesOf(hours.workStart) && at + minutes <= minutesOf(hours.workEnd);
+}
+
+/** Whether the work day is over (nothing more can be planned today). */
+export function dayIsOver(result: DayPlanResult, now: Date): boolean {
+  return now.getHours() * 60 + now.getMinutes() >= minutesOf(result.hours.workEnd);
 }
 
 /**

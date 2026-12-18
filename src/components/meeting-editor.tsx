@@ -22,7 +22,15 @@ export function meetingProblem(startsAt: string, endsAt: string): string | null 
  * Adds a meeting to a day, or edits / removes one. Meetings are busy time for the day plan; a
  * meeting read from a screenshot can be fixed here like any other.
  */
-export function MeetingEditor({ planDate, meeting, onDone }: { planDate: string; meeting?: Meeting; onDone: () => void }) {
+export function MeetingEditor({
+  planDate,
+  meeting,
+  onDone,
+}: {
+  planDate: string;
+  meeting?: Meeting;
+  onDone: () => void;
+}) {
   const theme = useTheme();
   const { addMeeting, updateMeeting, removeMeeting } = useTasks();
   const [title, setTitle] = useState(meeting?.title ?? '');
@@ -44,6 +52,8 @@ export function MeetingEditor({ planDate, meeting, onDone }: { planDate: string;
       if (s !== meeting.startsAt) fields.starts_at = s;
       if (e !== meeting.endsAt) fields.ends_at = e;
       if (t !== meeting.title) fields.title = t;
+      // A screenshot meeting the owner corrects becomes theirs, so the next reading keeps it.
+      if (Object.keys(fields).length > 0 && meeting.source === 'screenshot') fields.source = 'owner';
       if (Object.keys(fields).length > 0) await updateMeeting(meeting.id, fields);
     } else {
       await addMeeting({ planDate, startsAt: s, endsAt: e, title: t });
@@ -54,7 +64,12 @@ export function MeetingEditor({ planDate, meeting, onDone }: { planDate: string;
   return (
     <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
       <ThemedText type="smallBold">{meeting ? 'Edit meeting' : 'Add meeting'}</ThemedText>
-      <ThemedTextInput accessibilityLabel="Meeting title" placeholder="Title (optional)" value={title} onChangeText={setTitle} />
+      <ThemedTextInput
+        accessibilityLabel="Meeting title"
+        placeholder="Title (optional)"
+        value={title}
+        onChangeText={setTitle}
+      />
       <View style={styles.row}>
         <ThemedTextInput
           accessibilityLabel="Starts"
