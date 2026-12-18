@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BuildVersion } from '@/components/build-version';
 import { JobWarning } from '@/components/job-warning';
@@ -14,7 +14,7 @@ import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
-import { buildDayPlan } from '@/lib/day-plan';
+import { buildDayPlan, canMove, movedOrder, needsApproval, plannedOrder } from '@/lib/day-plan';
 import { planFor } from '@/lib/day-plans';
 import { localDay } from '@/lib/tasks';
 
@@ -38,10 +38,24 @@ function freeLabel(minutes: number): string {
  */
 export default function TodayScreen() {
   const theme = useTheme();
-  const { tasks, meetings, dayPlans, settings, loaded } = useTasks();
+  const { tasks, meetings, dayPlans, settings, loaded, saveDayPlan } = useTasks();
   const now = useNow();
   const date = localDay(now);
-  const plan = buildDayPlan({ tasks, meetings, settings, plan: planFor(dayPlans, date), now });
+  const stored = planFor(dayPlans, date);
+  const plan = buildDayPlan({ tasks, meetings, settings, plan: stored, now });
+  const unapproved = needsApproval(plan, stored);
+  const hasTasks = plan.slots.some((s) => s.kind === 'task') || plan.overflow.length > 0;
+  const approve = (taskOrder = plannedOrder(plan)) =>
+    void saveDayPlan(date, {
+      task_order: taskOrder,
+      approved_at: new Date().toISOString(),
+    });
+  const setPin = (taskId: string, at: string | null) => {
+    const pins = { ...(stored?.pins ?? {}) };
+    if (at) pins[taskId] = at;
+    else delete pins[taskId];
+    void saveDayPlan(date, { pins });
+  };
   // 'new' = adding a meeting, a meeting id = editing it.
   const [editing, setEditing] = useState<string | null>(null);
   const editedMeeting = editing && editing !== 'new' ? meetings.find((m) => m.id === editing) : undefined;
@@ -77,6 +91,23 @@ export default function TodayScreen() {
             </ThemedView>
           </ThemedView>
           <JobWarning />
+          {hasTasks ? (
+            unapproved ? (
+              <Pressable
+                role="button"
+                accessibilityHint="Keeps this order; tasks added later are marked new"
+                onPress={() => approve()}
+                style={[styles.approve, { backgroundColor: theme.accent }]}>
+                <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
+                  {stored?.approvedAt ? 'Approve again' : 'Approve plan'}
+                </ThemedText>
+              </Pressable>
+            ) : (
+              <ThemedText type="small" themeColor="textSecondary">
+                ✓ Plan approved
+              </ThemedText>
+            )
+          ) : null}
         </>
       }>
       {editing === 'new' || editedMeeting ? (
@@ -89,6 +120,22 @@ export default function TodayScreen() {
           slot={slot}
           now={now}
           onEditMeeting={() => slot.kind === 'meeting' && setEditing(slot.meeting.id)}
+          actions={
+            slot.kind === 'task'
+              ? {
+                  moveUp:
+                    canMove(slot) && movedOrder(plan, slot.task.id, 'up')
+                      ? () => approve(movedOrder(plan, slot.task.id, 'up') ?? undefined)
+                      : undefined,
+                  moveDown:
+                    canMove(slot) && movedOrder(plan, slot.task.id, 'down')
+                      ? () => approve(movedOrder(plan, slot.task.id, 'down') ?? undefined)
+                      : undefined,
+                  pin: (at) => setPin(slot.task.id, at),
+                  unpin: () => setPin(slot.task.id, null),
+                }
+              : undefined
+          }
         />
       ))}
 
@@ -99,7 +146,14 @@ export default function TodayScreen() {
             Not enough free time in your work day for these.
           </ThemedText>
           {plan.overflow.map((task) => (
-            <TaskRow key={task.id} task={task} now={now} />
+            <View key={task.id}>
+              <TaskRow task={task} now={now} />
+              {plan.newTaskIds.includes(task.id) ? (
+                <ThemedText type="small" themeColor="textSecondary" style={styles.newMark}>
+                  New
+                </ThemedText>
+              ) : null}
+            </View>
           ))}
         </ThemedView>
       ) : null}
@@ -136,6 +190,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: Spacing.two,
+  },
+  newMark: {
+    paddingLeft: Spacing.five,
+    paddingBottom: Spacing.two,
+  },
+  approve: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: Spacing.two,
   },
   section: {
     gap: Spacing.one,

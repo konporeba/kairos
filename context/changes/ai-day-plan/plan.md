@@ -281,8 +281,8 @@ Additive only (new columns with defaults, new tables). Production: dry run, owne
 
 #### Automated
 
-- [x] 2.1 Planner tests pass
-- [x] 2.2 Type checking, lint and web build pass
+- [x] 2.1 Planner tests pass — c439501
+- [x] 2.2 Type checking, lint and web build pass — c439501
 
 #### Manual
 
@@ -293,8 +293,8 @@ Additive only (new columns with defaults, new tables). Production: dry run, owne
 
 #### Automated
 
-- [ ] 3.1 Planner tests pass for approval, pins and new tasks
-- [ ] 3.2 Typecheck, lint and unit tests pass
+- [x] 3.1 Planner tests pass for approval, pins and new tasks
+- [x] 3.2 Typecheck, lint and unit tests pass
 
 #### Manual
 

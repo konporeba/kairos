@@ -1,4 +1,13 @@
-import { buildDayPlan, DEFAULT_TASK_MINUTES, type DayPlanResult, type TaskSlot, usableHours } from '@/lib/day-plan';
+import {
+  buildDayPlan,
+  DEFAULT_TASK_MINUTES,
+  type DayPlanResult,
+  movedOrder,
+  needsApproval,
+  plannedOrder,
+  type TaskSlot,
+  usableHours,
+} from '@/lib/day-plan';
 import type { DayPlan } from '@/lib/day-plans';
 import type { Meeting } from '@/lib/meetings';
 import { DEFAULT_HOURS } from '@/lib/settings';
@@ -165,5 +174,90 @@ describe('buildDayPlan', () => {
   it('falls back to the default hours when the owner\'s make no sense', () => {
     expect(usableHours({ workStart: '18:00', workEnd: '09:00', bestStart: '08:00', bestEnd: '11:00' })).toEqual(DEFAULT_HOURS);
     expect(usableHours({ workStart: '08:00', workEnd: '17:00', bestStart: '06:00', bestEnd: '10:00' })).toMatchObject({ bestStart: '08:00', bestEnd: '10:00' });
+  });
+});
+
+describe('approving and adjusting the plan', () => {
+  const stored = (over: Partial<DayPlan> = {}): DayPlan => ({
+    id: 'p',
+    planDate: TODAY,
+    taskOrder: [],
+    pins: {},
+    approvedAt: at(7, 30).toISOString(),
+    fieldEditedAt: {},
+    fieldSource: {},
+    ...over,
+  });
+
+  it('approving the plan as shown changes nothing, even with Q2 waiting for the best hours', () => {
+    const settings = { ...DEFAULT_HOURS, bestStart: '13:00', bestEnd: '15:00' };
+    const tasks = [q3({ title: 'call' }), q2({ title: 'deep' }), q4({ title: 'tidy' })];
+    const before = plan(tasks, [], at(7), settings);
+    const after = plan(tasks, [], at(7), settings, stored({ taskOrder: plannedOrder(before) }));
+    expect(when(after)).toEqual(when(before));
+    expect(needsApproval(before, null)).toBe(true);
+    expect(needsApproval(after, stored())).toBe(false);
+  });
+
+  it('keeps the approved order after a task completes', () => {
+    const a = q4({ title: 'a' });
+    const b = q1({ title: 'b' });
+    const c = q3({ title: 'c' });
+    const approved = stored({ taskOrder: [a.id, b.id, c.id] }); // the owner put the Q4 task first
+    expect(when(plan([a, b, c], [], at(8), DEFAULT_HOURS, approved))).toEqual(['a 08:00-08:30', 'b 08:30-09:00', 'c 09:00-09:30']);
+    const doneA = { ...a, completedAt: at(8, 10).toISOString() };
+    expect(when(plan([doneA, b, c], [], at(8, 10), DEFAULT_HOURS, approved))).toEqual(['b 08:10-08:40', 'c 08:40-09:10']);
+  });
+
+  it('keeps a pinned task at its time and plans the rest around it', () => {
+    const a = q1({ title: 'a', durationMinutes: 60 });
+    const pinned = q4({ title: 'pinned' });
+    const r = plan([a, pinned], [], at(7), DEFAULT_HOURS, stored({ approvedAt: null, pins: { [pinned.id]: '08:30' } }));
+    expect(when(r)).toEqual(['pinned 08:30-09:00', 'a 09:00-10:00']); // a (1 h) no longer fits before the pin
+    expect(taskSlots(r).find((s) => s.task.title === 'pinned')).toMatchObject({ pinned: true });
+  });
+
+  it('ignores a pin in the past or outside the work day', () => {
+    const t = q1({ title: 't' });
+    expect(when(plan([t], [], at(10), DEFAULT_HOURS, stored({ pins: { [t.id]: '09:00' } })))).toEqual(['t 10:00-10:30']);
+    expect(when(plan([t], [], at(7), DEFAULT_HOURS, stored({ pins: { [t.id]: '19:00' } })))).toEqual(['t 08:00-08:30']);
+  });
+
+  it('places a task added after approval by the rules and marks it new', () => {
+    const a = q3({ title: 'a' });
+    const approved = stored({ taskOrder: [a.id] });
+    const late = q1({ title: 'late' });
+    const r = plan([a, late], [], at(7), DEFAULT_HOURS, approved);
+    expect(taskSlots(r).map((s) => [s.task.title, s.isNew])).toEqual([
+      ['a', false],
+      ['late', true],
+    ]);
+    expect(r.newTaskIds).toEqual([late.id]);
+    expect(needsApproval(r, approved)).toBe(true);
+  });
+
+  it('a task added after approval that does not fit is new too', () => {
+    const a = q1({ title: 'a', durationMinutes: 540 });
+    const approved = stored({ taskOrder: [a.id] });
+    const late = q1({ title: 'late' });
+    const r = plan([a, late], [], at(8), DEFAULT_HOURS, approved);
+    expect(r.overflow.map((t) => t.title)).toEqual(['late']);
+    expect(r.newTaskIds).toEqual([late.id]);
+    expect(needsApproval(r, approved)).toBe(true);
+  });
+
+  it('moving a task down swaps it with the next movable task and keeps the rest in order', () => {
+    const tasks = [q1({ title: 'a' }), q1({ title: 'b' }), q1({ title: 'c' }), q1({ title: 'd' })];
+    const fixed = q4({ title: 'fixed', startDate: TODAY, startTime: '08:30' });
+    const r = plan([...tasks, fixed]);
+    expect(when(r)).toEqual(['a 08:00-08:30', 'fixed 08:30-09:00', 'b 09:00-09:30', 'c 09:30-10:00', 'd 10:00-10:30']);
+    const order = movedOrder(r, tasks[1].id, 'down') as string[];
+    const byId = (ids: string[]) => ids.map((id) => [...tasks, fixed].find((t) => t.id === id)?.title);
+    expect(byId(order)).toEqual(['a', 'fixed', 'c', 'b', 'd']);
+    const moved = plan([...tasks, fixed], [], at(7), DEFAULT_HOURS, stored({ taskOrder: order }));
+    expect(when(moved)).toEqual(['a 08:00-08:30', 'fixed 08:30-09:00', 'c 09:00-09:30', 'b 09:30-10:00', 'd 10:00-10:30']);
+    expect(movedOrder(r, tasks[0].id, 'up')).toBeNull();
+    expect(movedOrder(r, tasks[3].id, 'down')).toBeNull();
+    expect(movedOrder(r, fixed.id, 'up')).toBeNull();
   });
 });

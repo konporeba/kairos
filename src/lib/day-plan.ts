@@ -50,6 +50,8 @@ export type DayPlanResult<T extends Task = Task> = {
   slots: Slot<T>[];
   /** Today's open tasks that fit in no free time, in priority order. */
   overflow: T[];
+  /** Ids of tasks (placed or not fitting) that arrived after the plan was approved. */
+  newTaskIds: string[];
   /** Tasks completed today. */
   done: T[];
   /** Free minutes left in the work day from now on. */
@@ -226,23 +228,33 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
     .map(({ t }) => t);
 
   const overflow: T[] = [];
-  const place = (task: T, isNew: boolean) => {
+  // `after`: the approved order is replayed in time order, so each approved task starts no
+  // earlier than the one before it (when it can; else it takes any free time rather than not fit).
+  let after = work.start;
+  const place = (task: T, isNew: boolean, inOrder = false) => {
     const { minutes } = lengthOf(task);
-    const free = subtract(work, busy);
-    const due = dueAt(task);
-    const endBy = due ? minutesOf(due) : undefined;
-    let start: number | null = null;
-    if (endBy !== undefined) start = firstFit(free, minutes, undefined, endBy);
-    if (start === null && quadrant.get(task.id) === 2) start = firstFit(free, minutes, best);
-    if (start === null) start = firstFit(free, minutes);
+    const all = subtract(work, busy);
+    const later = all.map((r) => ({ start: Math.max(r.start, after), end: r.end })).filter((r) => r.end > r.start);
+    const start = (inOrder ? pick(later) : null) ?? pick(all);
     if (start === null) {
       overflow.push(task);
       return;
     }
+    if (inOrder) after = start;
     busy.push({ start, end: start + minutes });
     slots.push(taskSlot(task, start, { isNew }));
+
+    function pick(free: Range[]): number | null {
+      const due = dueAt(task);
+      const endBy = due ? minutesOf(due) : undefined;
+      let at: number | null = null;
+      if (endBy !== undefined) at = firstFit(free, minutes, undefined, endBy);
+      if (at === null && quadrant.get(task.id) === 2) at = firstFit(free, minutes, best);
+      if (at === null) at = firstFit(free, minutes);
+      return at;
+    }
   };
-  for (const task of inApproved) place(task, false);
+  for (const task of inApproved) place(task, false, true);
   for (const task of byRule) place(task, approved !== null);
 
   // 5. Fill free best hours with undated important-not-urgent tasks.
@@ -269,10 +281,47 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
 
   slots.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : a.kind === 'meeting' ? -1 : b.kind === 'meeting' ? 1 : 0));
   const freeMinutes = subtract(work, busy).reduce((sum, r) => sum + (r.end - r.start), 0);
-  return { date, slots, overflow, done, freeMinutes, hours };
+  const newTaskIds = approved
+    ? [
+        ...slots.filter((s): s is TaskSlot<T> => s.kind === 'task' && s.isNew).map((s) => s.task.id),
+        ...overflow.filter((t) => !approved.has(t.id)).map((t) => t.id),
+      ]
+    : [];
+  return { date, slots, overflow, newTaskIds, done, freeMinutes, hours };
 }
 
-/** Task ids in the plan's current order (for approving it). */
+/** Task ids in the plan's current order, then those that don't fit: what "Approve plan" stores. */
 export function plannedOrder(result: DayPlanResult): string[] {
-  return result.slots.filter((s): s is TaskSlot => s.kind === 'task').map((s) => s.task.id);
+  return [
+    ...result.slots.filter((s): s is TaskSlot => s.kind === 'task').map((s) => s.task.id),
+    ...result.overflow.map((t) => t.id),
+  ];
+}
+
+/** Whether the owner can move this slot up or down (not at its own start time, not pinned). */
+export function canMove(slot: Slot): slot is TaskSlot {
+  return slot.kind === 'task' && !slot.fixed && !slot.pinned;
+}
+
+/**
+ * The order to store when the owner moves a task one place up or down among the movable tasks
+ * (others keep their relative order), or null when it is already first / last.
+ */
+export function movedOrder(result: DayPlanResult, taskId: string, direction: 'up' | 'down'): string[] | null {
+  const order = plannedOrder(result);
+  const movable = new Set(result.slots.filter(canMove).map((s) => s.task.id));
+  const positions = order.map((id, i) => (movable.has(id) ? i : -1)).filter((i) => i >= 0);
+  const at = positions.findIndex((i) => order[i] === taskId);
+  if (at < 0) return null;
+  const other = direction === 'up' ? at - 1 : at + 1;
+  if (other < 0 || other >= positions.length) return null;
+  const next = [...order];
+  [next[positions[at]], next[positions[other]]] = [next[positions[other]], next[positions[at]]];
+  return next;
+}
+
+/** Whether the plan needs (re-)approving: never approved, or tasks arrived since. */
+export function needsApproval(result: DayPlanResult, plan: DayPlan | null): boolean {
+  if (!plan?.approvedAt || plan.planDate !== result.date) return true;
+  return result.newTaskIds.length > 0;
 }

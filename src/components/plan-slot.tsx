@@ -1,15 +1,42 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { TaskRow } from '@/components/task-row';
 import { ThemedText } from '@/components/themed-text';
+import { ThemedTextInput } from '@/components/themed-text-input';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { Slot } from '@/lib/day-plan';
+import { hhmm } from '@/lib/settings';
 import type { PendingTask } from '@/lib/tasks';
 
-/** One slot of the day plan: its time on the left, then the task (or the meeting block). */
-export function PlanSlot({ slot, now, onEditMeeting }: { slot: Slot<PendingTask>; now: Date; onEditMeeting: () => void }) {
+export type SlotActions = {
+  /** Undefined when the task can't move that way. */
+  moveUp?: () => void;
+  moveDown?: () => void;
+  pin: (at: string) => void;
+  unpin: () => void;
+};
+
+/**
+ * One slot of the day plan: its time on the left, then the task (or the meeting block). A task's
+ * "⋯" opens Move up / Move down / Pin time / Unpin.
+ */
+export function PlanSlot({
+  slot,
+  now,
+  onEditMeeting,
+  actions,
+}: {
+  slot: Slot<PendingTask>;
+  now: Date;
+  onEditMeeting: () => void;
+  actions?: SlotActions;
+}) {
   const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const [pinAt, setPinAt] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const time = (
     <View style={styles.time}>
@@ -47,11 +74,81 @@ export function PlanSlot({ slot, now, onEditMeeting }: { slot: Slot<PendingTask>
     slot.isNew ? 'New' : null,
   ].filter((n): n is string => n !== null);
 
+  const title = slot.task.title;
+  const close = () => {
+    setOpen(false);
+    setPinAt(null);
+    setProblem(null);
+  };
+  const link = (label: string, onPress: () => void, hint?: string) => (
+    <Pressable
+      key={label}
+      role="button"
+      accessibilityLabel={`${label}: ${title}`}
+      accessibilityHint={hint}
+      onPress={onPress}>
+      <ThemedText type="small" style={{ color: theme.accent }}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+
   return (
     <View style={styles.row}>
       {time}
       <View style={styles.task}>
-        <TaskRow task={slot.task} now={now} />
+        <View style={styles.taskLine}>
+          <View style={styles.task}>
+            <TaskRow task={slot.task} now={now} />
+          </View>
+          {actions && !slot.fixed ? (
+            <Pressable
+              role="button"
+              accessibilityLabel={`Adjust "${title}" in the plan`}
+              accessibilityState={{ expanded: open }}
+              hitSlop={8}
+              onPress={() => (open ? close() : setOpen(true))}
+              style={styles.more}>
+              <ThemedText type="smallBold" themeColor="textSecondary">
+                ⋯
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
+        {open && actions ? (
+          <View style={styles.actions}>
+            {pinAt === null ? (
+              <>
+                {actions.moveUp ? link('Move up', () => (actions.moveUp?.(), close())) : null}
+                {actions.moveDown ? link('Move down', () => (actions.moveDown?.(), close())) : null}
+                {slot.pinned
+                  ? link('Unpin', () => (actions.unpin(), close()))
+                  : link('Pin time', () => setPinAt(''), 'Keeps it at a time you choose')}
+              </>
+            ) : (
+              <>
+                <ThemedTextInput
+                  accessibilityLabel={`Pin "${title}" at`}
+                  value={pinAt}
+                  inputMode="numeric"
+                  maxLength={5}
+                  autoFocus
+                  placeholder={slot.start}
+                  onChangeText={setPinAt}
+                  onSubmitEditing={() => savePin()}
+                  style={styles.pinInput}
+                />
+                {link('Pin', savePin)}
+                {link('Cancel', close)}
+              </>
+            )}
+            {problem ? (
+              <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+                {problem}
+              </ThemedText>
+            ) : null}
+          </View>
+        ) : null}
         {notes.length > 0 || slot.conflict ? (
           <View style={styles.notes}>
             {slot.conflict ? (
@@ -69,6 +166,16 @@ export function PlanSlot({ slot, now, onEditMeeting }: { slot: Slot<PendingTask>
       </View>
     </View>
   );
+
+  function savePin() {
+    const at = hhmm(pinAt === '' ? slot.start : pinAt);
+    if (!at) {
+      setProblem('Use a time like 15:00.');
+      return;
+    }
+    actions?.pin(at);
+    close();
+  }
 }
 
 const styles = StyleSheet.create({
@@ -83,6 +190,26 @@ const styles = StyleSheet.create({
   },
   task: {
     flex: 1,
+  },
+  taskLine: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  more: {
+    paddingHorizontal: Spacing.two,
+    paddingTop: Spacing.two,
+  },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingLeft: Spacing.five,
+    paddingBottom: Spacing.two,
+  },
+  pinInput: {
+    width: 80,
+    paddingVertical: Spacing.one,
   },
   notes: {
     flexDirection: 'row',
