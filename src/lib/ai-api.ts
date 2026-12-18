@@ -2,6 +2,7 @@
 // confidence bars and how learning moved them (S-04 phase 3). Online only; a failure just
 // leaves that part of the screen out.
 import type { AiPreview, PreviewRequest } from '@/lib/ai-preview';
+import type { CalendarReading } from '@/lib/calendar-import';
 import { supabase } from '@/lib/supabase';
 
 const PREVIEW_TIMEOUT_MS = 8_000;
@@ -72,6 +73,29 @@ export async function fetchAiLearning(): Promise<AiLearning | null> {
         at: r.created_at as string,
       })),
     };
+  } catch {
+    return null;
+  }
+}
+
+const READ_CALENDAR_TIMEOUT_MS = 60_000;
+
+/**
+ * Sends a compressed calendar image to the read-calendar function. The image is not stored.
+ * Null when it couldn't be read (offline, no key, provider down, bad reply).
+ */
+export async function readCalendar(body: {
+  image: string;
+  mediaType: 'image/jpeg';
+  date: string;
+}): Promise<CalendarReading | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke<CalendarReading>('read-calendar', {
+      body,
+      timeout: READ_CALENDAR_TIMEOUT_MS,
+    });
+    if (error || !data || !Array.isArray(data.meetings)) return null;
+    return data;
   } catch {
     return null;
   }

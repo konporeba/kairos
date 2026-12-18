@@ -459,6 +459,9 @@
     },
     "ai-preview": {
       "verify_jwt": false
+    },
+    "read-calendar": {
+      "verify_jwt": false
     }
   },
 

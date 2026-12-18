@@ -31,7 +31,15 @@
           "imageWidth": 76
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Kairos reads meetings from a calendar screenshot you choose.",
+          "cameraPermission": "Kairos reads meetings from a photo of your work calendar.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

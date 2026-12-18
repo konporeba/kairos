@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BuildVersion } from '@/components/build-version';
+import { CalendarImport } from '@/components/calendar-import';
 import { JobWarning } from '@/components/job-warning';
 import { MeetingEditor } from '@/components/meeting-editor';
 import { PlanSlot } from '@/components/plan-slot';
@@ -91,6 +92,7 @@ export default function TodayScreen() {
             </ThemedView>
           </ThemedView>
           <JobWarning />
+          <CalendarImport date={date} />
           {hasTasks ? (
             unapproved ? (
               <Pressable
