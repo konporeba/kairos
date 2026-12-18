@@ -389,9 +389,9 @@ migration (available on the Free plan). Secrets are set by the owner before phas
 
 #### Automated
 
-- [ ] 2.1 Function unit tests (bands, parsing, retry)
-- [ ] 2.2 pgTAP: sweep schedule, columns, job_runs path
-- [ ] 2.3 npm test, typecheck, lint, build pass
+- [x] 2.1 Function unit tests (bands, parsing, retry)
+- [x] 2.2 pgTAP: sweep schedule, columns, job_runs path
+- [x] 2.3 npm test, typecheck, lint, build pass
 
 #### Manual
 

@@ -61,6 +61,12 @@ export type SyncApi = {
    * committed late).
    */
   fetchRows<E extends EntityName>(entity: E, since: string | null, now: Date): Promise<ApiResult<Fetched<EntityRows[E][number]>>>;
+  /**
+   * Asks the server to sort these new captures with AI (S-04). Resolves true when the run
+   * finished (some tasks may have changed), false on any failure: the server's sweep catches
+   * tasks a failed request missed, so the device never retries. Optional: absent in tests.
+   */
+  sortTasks?(taskIds: string[]): Promise<boolean>;
 };
 
 export type SyncState = 'idle' | 'syncing' | 'offline' | 'failing';
@@ -286,6 +292,24 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     const drop = new Set(ids);
     outbox = outbox.filter((c) => !drop.has(c.id)); // keeps changes appended meanwhile
     emit();
+    requestSort(changes);
+  }
+
+  /**
+   * New captures now on the server: have the AI sort them right away (fire and forget), then
+   * sync again to bring the result down. A capture is saved before any AI step, and an AI
+   * failure only delays sorting until the server's 5-minute sweep.
+   */
+  function requestSort(sent: Change[]) {
+    if (!api.sortTasks) return;
+    const captured = sent.filter((c) => c.entity === 'task' && c.source === 'owner' && 'captured_at' in c.fields).map((c) => c.row_id);
+    if (captured.length === 0) return;
+    void api
+      .sortTasks(captured)
+      .catch(() => false)
+      .then((ran) => {
+        if (ran && !stopped) void sync();
+      });
   }
 
   /**

@@ -4,7 +4,8 @@
  * failed or no successful run happened within its interval plus grace.
  */
 
-const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
 
 export type JobDefinition = {
   /** `job_runs.job_name` */
@@ -20,6 +21,8 @@ export type JobDefinition = {
 /** The jobs that should be running. Add every new scheduled job here. */
 export const JOBS: readonly JobDefinition[] = [
   { name: 'nightly-backup', label: 'Nightly backup', intervalMs: 24 * HOUR_MS, graceMs: 2 * HOUR_MS },
+  // S-04: sorts captures the device did not get sorted (app closed, offline, AI was down).
+  { name: 'ai-sort-sweep', label: 'AI sorting', intervalMs: 5 * MINUTE_MS, graceMs: 30 * MINUTE_MS },
 ];
 
 export type JobRun = {

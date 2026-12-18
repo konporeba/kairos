@@ -973,3 +973,54 @@ describe('AI change log (S-04)', () => {
     sync.stop();
   });
 });
+
+describe('AI sorting after sync (S-04)', () => {
+  /** Lets fire-and-forget promises settle. */
+  const settle = async () => {
+    for (let i = 0; i < 200; i++) await Promise.resolve();
+  };
+
+  it('asks the server to sort new captures once they are saved, then syncs again for the result', async () => {
+    const { server, sync } = setup();
+    const sort = deferred<boolean>();
+    const sortTasks = jest.fn(() => sort.promise);
+    server.api.sortTasks = sortTasks;
+    const taskId = await sync.capture('buy milk');
+    await sync.sync();
+    expect(sortTasks.mock.calls).toEqual([[[taskId]]]);
+    const fetchesBefore = server.fetches.length;
+    sort.resolve(true);
+    await settle();
+    // A fetch after the sort, so the AI's changes reach the device.
+    expect(server.fetches.length).toBeGreaterThan(fetchesBefore);
+    sync.stop();
+  });
+
+  it('does not ask for edits of existing tasks', async () => {
+    const { server, sync } = setup();
+    const taskId = await sync.capture('buy milk');
+    await sync.sync();
+    const sortTasks = jest.fn(async () => true);
+    server.api.sortTasks = sortTasks;
+    await sync.update(taskId as string, { title: 'buy oat milk' });
+    await sync.sync();
+    await settle();
+    expect(sortTasks).not.toHaveBeenCalled();
+    sync.stop();
+  });
+
+  it('a failed sort request changes nothing on the device (the server sweep retries)', async () => {
+    const { server, sync } = setup();
+    server.api.sortTasks = jest.fn(async () => {
+      throw new Error('offline');
+    });
+    await sync.capture('buy milk');
+    await sync.sync();
+    const fetchesBefore = server.fetches.length;
+    await settle();
+    expect(server.fetches.length).toBe(fetchesBefore);
+    expect(sync.getState()).toMatchObject({ pendingCount: 0, syncState: 'idle', lastError: null });
+    expect(sync.getState().tasks).toEqual([expect.objectContaining({ title: 'buy milk', pending: false })]);
+    sync.stop();
+  });
+});

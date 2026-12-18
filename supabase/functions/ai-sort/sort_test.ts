@@ -1,0 +1,215 @@
+import assert from 'node:assert/strict';
+
+import { ProviderError } from '../_shared/jev.ts';
+import {
+  band,
+  bandsFrom,
+  decide,
+  type Decision,
+  DEFAULT_BAND,
+  isTitleFix,
+  type SortDeps,
+  sortOwnerTasks,
+  sweepRun,
+  type TaskRow,
+  titleUntouched,
+} from './sort.ts';
+
+const CAPTURED = '2026-12-15T08:00:00.000Z';
+const bands = bandsFrom([]);
+
+function task(over: Partial<TaskRow> = {}): TaskRow {
+  return {
+    id: 'task-1',
+    title: 'call bob re invoce',
+    raw_input: 'call bob re invoce',
+    due_date: null,
+    list_id: null,
+    tag_ids: [],
+    important: null,
+    urgent: null,
+    keywords: [],
+    field_source: { title: 'owner', raw_input: 'owner', captured_at: 'owner' },
+    field_edited_at: { title: CAPTURED, raw_input: CAPTURED, captured_at: CAPTURED },
+    ...over,
+  };
+}
+
+const jev = (over: object = {}) => ({ model: 'jev-1.14.0', ...over });
+
+Deno.test('bands: at auto_at applies, at suggest_at suggests, below is ignored', () => {
+  assert.equal(band(0.9, DEFAULT_BAND), 'applied');
+  assert.equal(band(0.899, DEFAULT_BAND), 'suggested');
+  assert.equal(band(0.67, DEFAULT_BAND), 'suggested');
+  assert.equal(band(0.669, DEFAULT_BAND), null);
+  const custom = bandsFrom([{ field_group: 'list', auto_at: '0.95', suggest_at: '0.5' }]);
+  assert.deepEqual(custom.list, { autoAt: 0.95, suggestAt: 0.5 });
+  assert.deepEqual(custom.urgent, DEFAULT_BAND);
+});
+
+Deno.test('list, important and urgent follow their bands', () => {
+  const decisions = decide(
+    task(),
+    jev({
+      list: { value: 'L-work', confidence: 0.95 },
+      important: { value: true, confidence: 0.7 },
+      urgent: { value: true, confidence: 0.5 },
+    }),
+    null,
+    bands,
+  );
+  assert.deepEqual(decisions, [
+    { field: 'list_id', kind: 'applied', value: 'L-work', confidence: 0.95, model: 'jev-1.14.0' },
+    { field: 'important', kind: 'suggested', value: true, confidence: 0.7, model: 'jev-1.14.0' },
+  ]);
+});
+
+Deno.test('fields the owner set, or values already in place, produce nothing', () => {
+  const owned = task({
+    list_id: 'L-home',
+    important: false,
+    field_source: { title: 'owner', captured_at: 'owner', list_id: 'owner', important: 'owner' },
+  });
+  assert.deepEqual(
+    decide(owned, jev({ list: { value: 'L-work', confidence: 0.99 }, important: { value: true, confidence: 0.99 } }), null, bands),
+    [],
+  );
+  // Inbox (null) when the task is already in Inbox: no change.
+  assert.deepEqual(decide(task(), jev({ list: { value: null, confidence: 0.99 } }), null, bands), []);
+});
+
+Deno.test('tags: sure ones are added, likely ones suggested on top, existing ones kept', () => {
+  const decisions = decide(
+    task({ tag_ids: ['T-old'] }),
+    jev({
+      tags: [
+        { id: 'T-old', probability: 0.99 },
+        { id: 'T-client', probability: 0.96 },
+        { id: 'T-phone', probability: 0.92 },
+        { id: 'T-money', probability: 0.7 },
+        { id: 'T-home', probability: 0.1 },
+      ],
+    }),
+    null,
+    bands,
+  );
+  assert.deepEqual(decisions, [
+    { field: 'tag_ids', kind: 'applied', value: ['T-old', 'T-client', 'T-phone'], confidence: 0.92, model: 'jev-1.14.0' },
+    { field: 'tag_ids', kind: 'suggested', value: ['T-old', 'T-client', 'T-phone', 'T-money'], confidence: 0.7, model: 'jev-1.14.0' },
+  ]);
+  const owned = task({ field_source: { title: 'owner', captured_at: 'owner', tag_ids: 'owner' } });
+  assert.deepEqual(decide(owned, jev({ tags: [{ id: 'T-client', probability: 0.99 }] }), null, bands), []);
+});
+
+Deno.test('title: fixed only while exactly as captured, and only as a correction', () => {
+  const tidy = { model: 'claude-haiku-5-5', title: 'Call Bob re invoice', keywords: [] };
+  assert.deepEqual(decide(task(), null, tidy, bands), [
+    { field: 'title', kind: 'applied', value: 'Call Bob re invoice', confidence: null, model: 'claude-haiku-5-5' },
+  ]);
+  const edited = task({ field_edited_at: { title: '2026-12-15T09:00:00.000Z', captured_at: CAPTURED } });
+  assert.equal(titleUntouched(edited), false);
+  assert.deepEqual(decide(edited, null, tidy, bands), []);
+  // Same instant written differently still counts as untouched.
+  assert.equal(titleUntouched(task({ field_edited_at: { title: '2026-12-15T08:00:00+00:00', captured_at: CAPTURED } })), true);
+  assert.equal(isTitleFix('call bob', 'Call Bob'), true);
+  assert.equal(isTitleFix('call bob', 'call bob'), false);
+  assert.equal(isTitleFix('call bob', ''), false);
+  assert.equal(isTitleFix('call bob', 'Telephone Robert about the overdue invoice from last month'), false);
+});
+
+Deno.test('keywords: cleaned, at most five, skipped when unchanged', () => {
+  const tidy = { model: 'claude-haiku-5-5', title: null, keywords: [' Invoice', 'bob', 'invoice', '', 'call', 'money', 'billing', 'extra'] };
+  assert.deepEqual(decide(task(), null, tidy, bands), [
+    { field: 'keywords', kind: 'applied', value: ['Invoice', 'bob', 'call', 'money', 'billing'], confidence: null, model: 'claude-haiku-5-5' },
+  ]);
+  assert.deepEqual(decide(task({ keywords: ['bob', 'INVOICE'] }), null, { ...tidy, keywords: ['invoice', 'Bob'] }, bands), []);
+});
+
+type Call = [string, ...unknown[]];
+
+function fakeDeps(tasks: TaskRow[], over: Partial<SortDeps> = {}): { deps: SortDeps; calls: Call[] } {
+  const calls: Call[] = [];
+  const deps: SortDeps = {
+    claim: async (owner, ids, force, limit) => {
+      calls.push(['claim', owner, ids, force, limit]);
+      return tasks;
+    },
+    context: async () => ({ lists: [{ id: 'L-work', name: 'Work' }], tags: [], bands }),
+    jev: async () => ({ model: 'jev-1.14.0', answers: { list: { type: 'choice', choice: 'list_0', confidence: 0.97 } } }),
+    tidy: async () => ({ model: 'claude-haiku-5-5', title: null, keywords: ['invoice'] }),
+    apply: async (owner, taskId, decisions: Decision[]) => {
+      calls.push(['apply', taskId, decisions.map((d) => `${d.field}:${d.kind}`)]);
+    },
+    finish: async (owner, taskId, ok) => {
+      calls.push(['finish', taskId, ok]);
+    },
+    today: () => '2026-12-15',
+    newId: () => 'batch-1',
+    ...over,
+  };
+  return { deps, calls };
+}
+
+Deno.test('sorts claimed tasks and marks them sorted', async () => {
+  const { deps, calls } = fakeDeps([task()]);
+  const report = await sortOwnerTasks(deps, 'owner-1', { ids: ['task-1'], limit: 1 });
+  assert.deepEqual(report, { claimed: 1, sorted: 1, failed: 0, errors: [] });
+  assert.deepEqual(calls, [
+    ['claim', 'owner-1', ['task-1'], false, 1],
+    ['apply', 'task-1', ['list_id:applied', 'keywords:applied']],
+    ['finish', 'task-1', true],
+  ]);
+});
+
+Deno.test('a provider failure writes nothing and leaves the task for the sweep to retry', async () => {
+  const { deps, calls } = fakeDeps([task(), task({ id: 'task-2', title: 'buy milk', raw_input: 'buy milk' })], {
+    jev: async (body) => {
+      if (String(body.state).includes('milk')) throw new ProviderError('jev', 'Jev key rejected (HTTP 401)', 401);
+      return { answers: {} };
+    },
+  });
+  const report = await sortOwnerTasks(deps, 'owner-1');
+  assert.deepEqual(report, { claimed: 2, sorted: 1, failed: 1, errors: ['Jev key rejected (HTTP 401)'] });
+  assert.deepEqual(calls.filter((c) => c[1] === 'task-2'), [['finish', 'task-2', false]]);
+  assert.deepEqual(sweepRun(report), { status: 'failed', detail: 'Sorted 1 of 2 tasks; 1 failed: Jev key rejected (HTTP 401)' });
+});
+
+Deno.test('nothing to sort is a successful, quiet run', async () => {
+  const { deps, calls } = fakeDeps([]);
+  const report = await sortOwnerTasks(deps, 'owner-1');
+  assert.deepEqual(report, { claimed: 0, sorted: 0, failed: 0, errors: [] });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(sweepRun(report), { status: 'ok', detail: 'Sorted 0 of 0 tasks' });
+});
+
+Deno.test('when the owner set every field Jev could answer, only Claude is asked', async () => {
+  let jevCalls = 0;
+  const owned = task({
+    list_id: 'L-work',
+    important: true,
+    urgent: false,
+    tag_ids: ['T-a'],
+    field_source: { title: 'owner', captured_at: 'owner', list_id: 'owner', tag_ids: 'owner', important: 'owner', urgent: 'owner' },
+  });
+  const { deps, calls } = fakeDeps([owned], {
+    jev: async () => {
+      jevCalls++;
+      return { answers: {} };
+    },
+  });
+  await sortOwnerTasks(deps, 'owner-1');
+  assert.equal(jevCalls, 0);
+  assert.deepEqual(calls.at(-2), ['apply', 'task-1', ['keywords:applied']]);
+});
+
+Deno.test('a provider that throws at once (missing key) fails the task cleanly', async () => {
+  const { deps, calls } = fakeDeps([task()], {
+    jev: () => Promise.reject(new ProviderError('jev', 'TYPESAFE_API_KEY is not set')),
+    tidy: () => {
+      throw new ProviderError('claude', 'ANTHROPIC_API_KEY is not set');
+    },
+  });
+  const report = await sortOwnerTasks(deps, 'owner-1');
+  assert.equal(report.failed, 1);
+  assert.deepEqual(calls.at(-1), ['finish', 'task-1', false]);
+});

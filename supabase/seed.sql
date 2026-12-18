@@ -40,3 +40,9 @@ insert into auth.identities (
 
 insert into public.owner_settings (owner_id)
 values ('a0000000-0000-4000-8000-000000000001');
+
+-- Local only: where pg_cron's ai-sort-sweep posts (the edge runtime, seen from the database
+-- container) and the cron secret it sends. Production values are set by the owner in Vault.
+-- The same secret goes in supabase/functions/.env as KAIROS_CRON_SECRET (see .env.example).
+select vault.create_secret('http://host.docker.internal:55321/functions/v1/ai-sort', 'kairos_ai_sort_url');
+select vault.create_secret('kairos-local-cron-secret', 'kairos_cron_secret');

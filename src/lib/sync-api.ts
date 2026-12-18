@@ -7,6 +7,10 @@ import type { ApiResult, Fetched, SyncApi } from '@/lib/sync-engine';
 import type { ServerRow } from '@/lib/sync-model';
 
 const TIMEOUT_MS = 10_000;
+/** An AI sort waits on two providers (8 s each at most, run in parallel) for each task. */
+const SORT_TIMEOUT_MS = 60_000;
+/** The ai-sort function accepts at most this many task ids per call. */
+const SORT_BATCH = 50;
 /** At or below the server's max_rows (1000 on hosted and local Supabase), so a short page means the end. */
 const PAGE_SIZE = 500;
 /**
@@ -106,5 +110,22 @@ export const supabaseSyncApi: SyncApi = {
       }
       last = rows[rows.length - 1];
     }
+  },
+
+  async sortTasks(taskIds) {
+    let ran = false;
+    for (let i = 0; i < taskIds.length; i += SORT_BATCH) {
+      try {
+        const { error } = await supabase.functions.invoke('ai-sort', {
+          body: { taskIds: taskIds.slice(i, i + SORT_BATCH) },
+          timeout: SORT_TIMEOUT_MS,
+        });
+        if (error) return ran;
+        ran = true;
+      } catch {
+        return ran;
+      }
+    }
+    return ran;
   },
 };
