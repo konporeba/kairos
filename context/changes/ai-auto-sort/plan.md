@@ -418,8 +418,8 @@ migration (available on the Free plan). Secrets are set by the owner before phas
 
 #### Automated
 
-- [x] 4.1 Unit tests for the preview hook and chip mapping
-- [x] 4.2 npm test, typecheck, lint, build pass
+- [x] 4.1 Unit tests for the preview hook and chip mapping — e8c6f16
+- [x] 4.2 npm test, typecheck, lint, build pass — e8c6f16
 
 #### Manual
 
