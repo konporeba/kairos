@@ -1,0 +1,14 @@
+---
+change_id: overdue-replan-and-postpones
+title: Overdue tasks roll over to today with a reason, and postpone counts (S-06)
+status: planned
+created: 2026-12-19
+updated: 2026-12-19
+archived_at: null
+---
+
+## Notes
+
+Roadmap S-06 (FR-024, FR-028). Planned 2026-12-19 after S-05's review fixes; S-04/S-05 production setup still waits for the owner's keys.
+
+Owner decisions (2026-12-19): the roll-over moves the due date (a logged, undoable exception to "never change owner-set dates"); every roll-over counts once and adds its days; owner edits count only when the due date moves later; a nightly server job does it; overflow stays in "Doesn't fit today"; fixed-wording reason; row badge + task history, chronic at 3+.

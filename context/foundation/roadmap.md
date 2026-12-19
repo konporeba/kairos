@@ -3,7 +3,7 @@ project: "Task Manager"
 version: 1
 status: draft
 created: 2026-12-13
-updated: 2026-12-18
+updated: 2026-12-19
 prd_version: 1
 main_goal: quality
 top_blocker: none
@@ -48,7 +48,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-03 | import-active-tasks          | import lists, tags and active tasks from the current task app          | S-02, F-03     | FR-019                           | proposed |
 | S-04 | ai-auto-sort                 | have new tasks sorted automatically, confirm unsure ones, undo any AI change | S-02     | FR-007, FR-008                   | in-progress |
 | S-05 | ai-day-plan                  | approve an AI-built, re-flowing day plan around meetings read from a calendar screenshot | S-04, F-03 | US-01, FR-021, FR-035 | in-progress |
-| S-06 | overdue-replan-and-postpones | see overdue tasks re-placed with a reason and each task's postpone count | S-05         | FR-024, FR-028                   | proposed |
+| S-06 | overdue-replan-and-postpones | see overdue tasks re-placed with a reason and each task's postpone count | S-05         | FR-024, FR-028                   | planning |
 | S-07 | overload-warning             | be warned when a day or week is overbooked, with deferral suggestions  | S-05           | FR-023                           | proposed |
 | S-08 | calendar-board-matrix-views  | view tasks as Calendar blocks, Kanban and Eisenhower matrix            | S-04           | FR-020                           | proposed |
 | S-09 | ai-week-plan                 | approve an AI plan for next week placed as blocks in the calendar view | S-05, S-08     | FR-022                           | proposed |
@@ -213,7 +213,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Auto-moves must count as postponements, or the motivation features downstream measure nothing.
-- **Status:** proposed
+- **Status:** planning
 
 ### S-07: Overload warning
 
