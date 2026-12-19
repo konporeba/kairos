@@ -38,49 +38,112 @@ Deno.test('refuses an image over 4 MB', () => {
 });
 
 Deno.test('keeps only meetings with sensible times, sorted, without duplicates', () => {
+  const T = '2026-12-21';
   assert.deepEqual(
-    cleanMeetings([
-      { title: ' Standup ', start: '9:30', end: '09:45' },
-      { title: 'Backwards', start: '11:00', end: '10:00' },
-      { title: 'Zero', start: '12:00', end: '12:00' },
-      { title: 'Bad', start: '25:00', end: '26:00' },
-      { title: 'Late', start: '23:00', end: '24:00' },
-      { title: 'Early', start: '08:00', end: '08:30' },
-      { title: 'standup', start: '09:30', end: '09:45' },
-      { start: '14:00', end: '15:00' },
-    ]),
+    cleanMeetings(
+      [
+        { title: ' Standup ', date: T, start: '9:30', end: '09:45' },
+        { title: 'Backwards', date: T, start: '11:00', end: '10:00' },
+        { title: 'Zero', date: T, start: '12:00', end: '12:00' },
+        { title: 'Bad', date: T, start: '25:00', end: '26:00' },
+        { title: 'Late', date: T, start: '23:00', end: '24:00' },
+        { title: 'Early', date: T, start: '08:00', end: '08:30' },
+        { title: 'standup', date: T, start: '09:30', end: '09:45' },
+        { date: T, start: '14:00', end: '15:00' },
+      ],
+      T,
+    ).meetings,
     [
-      { title: 'Early', start: '08:00', end: '08:30' },
-      { title: 'Standup', start: '09:30', end: '09:45' },
-      { title: '', start: '14:00', end: '15:00' },
-      { title: 'Late', start: '23:00', end: '23:59' },
+      { title: 'Early', date: T, start: '08:00', end: '08:30' },
+      { title: 'Standup', date: T, start: '09:30', end: '09:45' },
+      { title: '', date: T, start: '14:00', end: '15:00' },
+      { title: 'Late', date: T, start: '23:00', end: '23:59' },
     ],
   );
 });
 
-Deno.test('sends the image and the date to Claude Haiku and returns cleaned meetings', async () => {
+Deno.test('keeps each meeting on the date the image shows, never on today by default', () => {
+  const today = '2026-12-19';
+  const result = cleanMeetings(
+    [
+      { title: 'Tue sync', date: '2026-12-22', start: '10:00', end: '11:00' },
+      { title: 'Mon standup', date: '2026-12-21', start: '09:00', end: '09:15' },
+      { title: 'Same slot, other day', date: '2026-12-22', start: '09:00', end: '09:15' },
+    ],
+    today,
+  );
+  assert.deepEqual(result, {
+    meetings: [
+      { title: 'Mon standup', date: '2026-12-21', start: '09:00', end: '09:15' },
+      { title: 'Same slot, other day', date: '2026-12-22', start: '09:00', end: '09:15' },
+      { title: 'Tue sync', date: '2026-12-22', start: '10:00', end: '11:00' },
+    ],
+    undated: false,
+    dropped: 0,
+  });
+});
+
+Deno.test('a meeting with no date goes on today and is flagged; past, far-off or invalid dates are dropped', () => {
+  const today = '2026-12-19';
+  const result = cleanMeetings(
+    [
+      { title: 'No date', date: '', start: '09:00', end: '10:00' },
+      { title: 'Yesterday', date: '2026-12-18', start: '09:00', end: '10:00' },
+      { title: 'Far off', date: '2027-03-01', start: '09:00', end: '10:00' },
+      { title: 'Not a day', date: '2026-02-30', start: '09:00', end: '10:00' },
+      { title: 'Last allowed', date: '2027-02-19', start: '09:00', end: '10:00' },
+    ],
+    today,
+  );
+  assert.deepEqual(result.meetings, [
+    { title: 'No date', date: today, start: '09:00', end: '10:00' },
+    { title: 'Last allowed', date: '2027-02-19', start: '09:00', end: '10:00' },
+  ]);
+  assert.equal(result.undated, true);
+  assert.equal(result.dropped, 3);
+});
+
+Deno.test("sends the image and today's date to Claude Haiku and returns dated meetings", async () => {
   const { deps, calls } = fake(() => ({
     stop_reason: 'end_turn',
     parsed_output: {
       meetings: [
-        { title: 'Review', start: '14:00', end: '15:00' },
-        { title: 'Standup', start: '09:00', end: '09:15' },
+        { title: 'Review', date: '2026-12-21', start: '14:00', end: '15:00' },
+        { title: 'Standup', date: '2026-12-21', start: '09:00', end: '09:15' },
       ],
       note: '',
     },
   }));
-  const result = await readCalendar(deps, input);
+  const result = await readCalendar(deps, { ...input, date: '2026-12-19' });
   assert.deepEqual(result, {
     meetings: [
-      { title: 'Standup', start: '09:00', end: '09:15' },
-      { title: 'Review', start: '14:00', end: '15:00' },
+      { title: 'Standup', date: '2026-12-21', start: '09:00', end: '09:15' },
+      { title: 'Review', date: '2026-12-21', start: '14:00', end: '15:00' },
     ],
   });
   assert.equal(calls[0].model, 'claude-haiku-5-5');
   const [image, text] = calls[0].messages[0].content as [{ source: { data: string; media_type: string } }, { text: string }];
   assert.equal(image.source.data, IMAGE);
   assert.equal(image.source.media_type, 'image/jpeg');
-  assert.equal(text.text, 'Requested date: Monday 2026-12-21.');
+  assert.equal(text.text, 'Today is Saturday 2026-12-19.');
+});
+
+Deno.test('says when the image had no date or meetings were skipped', async () => {
+  const { deps } = fake(() => ({
+    stop_reason: 'end_turn',
+    parsed_output: {
+      meetings: [
+        { title: 'Undated', date: '', start: '09:00', end: '10:00' },
+        { title: 'Old', date: '2026-01-05', start: '09:00', end: '10:00' },
+      ],
+      note: 'No date visible.',
+    },
+  }));
+  assert.deepEqual(await readCalendar(deps, input), {
+    meetings: [{ title: 'Undated', date: '2026-12-21', start: '09:00', end: '10:00' }],
+    note: 'No date visible. Skipped 1 meeting on past or far-off dates.',
+    undated: true,
+  });
 });
 
 Deno.test('passes on a note about uncertain readings', async () => {

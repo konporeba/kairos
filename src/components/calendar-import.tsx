@@ -36,8 +36,8 @@ async function pickImage(source: 'library' | 'camera'): Promise<string | null> {
 }
 
 /**
- * "Read calendar screenshot" on Today: a screenshot or photo of the work calendar becomes the
- * day's meetings (replacing earlier screenshot meetings; hand-added ones stay). The image goes
+ * "Read calendar screenshot" on Today: a screenshot or photo of the work calendar becomes meetings
+ * on the days it shows (replacing earlier screenshot meetings on those days; hand-added ones stay). The image goes
  * to the read-calendar function and is not stored. A failure never touches the plan.
  */
 export function CalendarImport({ date }: { date: string }) {
@@ -63,10 +63,10 @@ export function CalendarImport({ date }: { date: string }) {
         const { remove, add } = replaceScreenshotMeetings(currentMeetings(), date, reading.meetings); // as they are now: the reading can take a minute
         for (const id of remove) await removeMeeting(id);
         for (const m of add) {
-          await addMeeting({ planDate: date, startsAt: m.start, endsAt: m.end, title: m.title, source: 'screenshot' });
+          await addMeeting({ planDate: m.date, startsAt: m.start, endsAt: m.end, title: m.title, source: 'screenshot' });
         }
       }
-      setMessage(readingMessage(reading));
+      setMessage(readingMessage(reading, date));
     } catch {
       setMessage("Couldn't save the meetings. Try again.");
     } finally {
@@ -88,7 +88,7 @@ export function CalendarImport({ date }: { date: string }) {
         {link(
           'Read calendar screenshot',
           () => void run('library'),
-          "Reads today's meetings from a picture of your work calendar",
+          "Reads the meetings, and their days, from a picture of your work calendar",
         )}
         {Platform.OS !== 'web'
           ? link('Take photo', () => void run('camera'), 'Photographs your calendar and reads the meetings')

@@ -1,5 +1,6 @@
-// read-calendar: POST { image (base64), mediaType, date } with the owner's JWT; returns the
-// meetings Claude reads on that date: { meetings: [{ title, start, end }], note? }. It writes
+// read-calendar: POST { image (base64), mediaType, date (the owner's today) } with the owner's JWT;
+// returns the meetings Claude reads, each on the date the image shows:
+// { meetings: [{ title, date, start, end }], note?, undated? }. It writes
 // nothing (the device saves the meetings) and never stores or logs the image.
 // verify_jwt is off for this function (supabase/config.jsonc); the caller is checked here.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
