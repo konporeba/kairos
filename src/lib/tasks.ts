@@ -242,7 +242,13 @@ export const taskEntity: EntityDef<Task> = {
     if (field === 'title' && change.source === 'ai' && source === 'owner' && sameInstant(stamp, task.fieldEditedAt.captured_at)) {
       return stamp === undefined || Date.parse(change.edited_at) > Date.parse(stamp);
     }
-    if (!wins(change.edited_at, change.source, stamp, source)) return false;
+    // The owner beats a value the AI set, whatever the stamps (review F3), except the capture
+    // itself re-sent: like the server (migration 20261219120000).
+    const ownerOverAi =
+      change.source === 'owner' &&
+      source === 'ai' &&
+      Date.parse(change.edited_at) > (task.fieldEditedAt.captured_at ? Date.parse(task.fieldEditedAt.captured_at) : -Infinity);
+    if (!ownerOverAi && !wins(change.edited_at, change.source, stamp, source)) return false;
     if (change.source === 'ai' && fields[field] == null) {
       if (field === 'due_date' && task.dueTime !== null && task.fieldSource.due_time === 'owner') return false;
       if (field === 'start_date' && task.startTime !== null && task.fieldSource.start_time === 'owner') return false;

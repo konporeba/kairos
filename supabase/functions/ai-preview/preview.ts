@@ -36,9 +36,9 @@ export function readInput(body: unknown): PreviewInput | null {
 }
 
 export type PreviewDeps = {
-  context(owner: string): Promise<{ lists: Named[]; tags: Named[]; bands: Bands }>;
+  context(owner: string): Promise<{ lists: Named[]; tags: Named[]; bands: Bands; timeZone?: string }>;
   jev(body: JevRequest['body']): Promise<unknown>;
-  today(): string;
+  today(timeZone?: string): string;
 };
 
 /** Jev's answer for unsaved text, by confidence band; below the suggest band is left out. */
@@ -49,7 +49,7 @@ export async function previewFor(deps: PreviewDeps, owner: string, input: Previe
     { title: input.title, rawInput: input.rawInput, dueDate: input.dueDate },
     ctx.lists,
     ctx.tags,
-    deps.today(),
+    deps.today(ctx.timeZone),
     { list: asks('list_id'), tags: asks('tag_ids'), important: asks('important'), urgent: asks('urgent') },
   );
   const out: Preview = { model: null, tags: [] };

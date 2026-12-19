@@ -25,9 +25,10 @@ select '11111111-1111-4111-8111-111111111111', 'e9000000-0000-4000-8000-00000000
 from generate_series(1, 2) g;
 select is((select count(*)::int from public.adjust_ai_thresholds('11111111-1111-4111-8111-111111111111')), 0, 'two corrections do not move the bar');
 
--- A third correction: the owner overwrote the field after the AI set it.
+-- A third correction: the owner moved the task out of the list the AI chose, soon after.
 insert into public.ai_changes (owner_id, row_id, field, before, after, confidence, kind, status, created_at)
-values ('11111111-1111-4111-8111-111111111111', 'e9000000-0000-4000-8000-000000000001', 'list_id', 'null', 'null', 0.95, 'applied', 'active',
+values ('11111111-1111-4111-8111-111111111111', 'e9000000-0000-4000-8000-000000000001', 'list_id', 'null',
+        '"a9000000-0000-4000-8000-000000000001"', 0.95, 'applied', 'active',
         now() - interval '1 hour');
 update public.tasks set field_source = '{"list_id": "owner"}', field_edited_at = jsonb_build_object('list_id', now() - interval '30 minutes')
 where id = 'e9000000-0000-4000-8000-000000000001';

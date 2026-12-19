@@ -99,8 +99,9 @@ function SortList({ taskIds }: { taskIds: string[] }) {
     setStage('idle');
     if (!outcome.ok) return setNote(outcome.message);
     setNote(
-      `Sorted ${outcome.sorted} of ${outcome.sorted + outcome.failed}.` +
+      `Sorted ${outcome.sorted} of ${outcome.sorted + outcome.failed + outcome.busy}.` +
         (outcome.failed > 0 ? ' The rest will be tried again later.' : '') +
+        (outcome.busy > 0 ? ` ${outcome.busy} already being sorted — try again in a moment.` : '') +
         ' Changes are on the AI activity screen.',
     );
   }

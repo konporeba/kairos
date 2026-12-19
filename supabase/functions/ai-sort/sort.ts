@@ -107,6 +107,10 @@ export function decide(task: TaskRow, jev: JevResult | null, tidy: TidyResult | 
   if (jev) {
     const pick = (field: 'list_id' | 'important' | 'urgent', group: FieldGroup, answer: { value: unknown; confidence: number } | undefined) => {
       if (!answer || ownerSet(task, field)) return;
+      // The AI only ever marks important/urgent as yes. A stored false is an explicit "not
+      // urgent" that beats the due-date rule (src/lib/priority.ts quadrantOf), so an AI "no"
+      // would stop an overdue task from ever turning urgent. Null already means "by due date".
+      if (field !== 'list_id' && answer.value !== true) return;
       const kind = band(answer.confidence, bands[group]);
       if (kind && answer.value !== task[field]) {
         out.push({ field, kind, value: answer.value, confidence: answer.confidence, model: jev.model });
@@ -152,16 +156,23 @@ export function decide(task: TaskRow, jev: JevResult | null, tidy: TidyResult | 
 
 export type SortDeps = {
   claim(owner: string, ids: string[] | null, force: boolean, limit: number): Promise<TaskRow[]>;
-  context(owner: string): Promise<{ lists: Named[]; tags: Named[]; bands: Bands }>;
+  context(owner: string): Promise<{ lists: Named[]; tags: Named[]; bands: Bands; timeZone?: string }>;
   jev(body: JevRequest['body']): Promise<unknown>;
   tidy(input: TidyInput): Promise<TidyResult>;
   apply(owner: string, taskId: string, decisions: Decision[], batch: string): Promise<void>;
   finish(owner: string, taskId: string, ok: boolean): Promise<void>;
-  today(): string;
+  /** Gives back claims the run never started (no attempt used). */
+  release(owner: string, taskIds: string[]): Promise<void>;
+  today(timeZone?: string): string;
   newId(): string;
+  /** Milliseconds now; tests pass a fake clock. */
+  now?(): number;
 };
 
-export type SortReport = { claimed: number; sorted: number; failed: number; errors: string[] };
+export type SortReport = { claimed: number; sorted: number; failed: number; released: number; errors: string[] };
+
+/** A run stops starting new tasks after this, well inside the 150 s wall clock (review F4). */
+export const RUN_DEADLINE_MS = 100_000;
 
 /** Sorts one task. Throws (after releasing the claim as failed) when a provider or the write fails. */
 async function sortOne(deps: SortDeps, owner: string, task: TaskRow, ctx: Awaited<ReturnType<SortDeps['context']>>) {
@@ -170,7 +181,7 @@ async function sortOne(deps: SortDeps, owner: string, task: TaskRow, ctx: Awaite
       { title: task.title, rawInput: task.raw_input, dueDate: task.due_date },
       ctx.lists,
       ctx.tags,
-      deps.today(),
+      deps.today(ctx.timeZone),
       {
         list: !ownerSet(task, 'list_id'),
         tags: !ownerSet(task, 'tag_ids'),
@@ -198,10 +209,18 @@ async function sortOne(deps: SortDeps, owner: string, task: TaskRow, ctx: Awaite
 export async function sortOwnerTasks(
   deps: SortDeps,
   owner: string,
-  { ids = null, force = false, limit = 20, concurrency = 4 }: { ids?: string[] | null; force?: boolean; limit?: number; concurrency?: number } = {},
+  {
+    ids = null,
+    force = false,
+    limit = 20,
+    concurrency = 4,
+    deadlineMs = RUN_DEADLINE_MS,
+  }: { ids?: string[] | null; force?: boolean; limit?: number; concurrency?: number; deadlineMs?: number } = {},
 ): Promise<SortReport> {
+  const now = deps.now ?? Date.now;
+  const startedAt = now();
   const tasks = await deps.claim(owner, ids, force, limit);
-  const report: SortReport = { claimed: tasks.length, sorted: 0, failed: 0, errors: [] };
+  const report: SortReport = { claimed: tasks.length, sorted: 0, failed: 0, released: 0, errors: [] };
   if (tasks.length === 0) return report;
 
   let ctx: Awaited<ReturnType<SortDeps['context']>>;
@@ -217,6 +236,10 @@ export async function sortOwnerTasks(
   const queue = [...tasks];
   const worker = async () => {
     for (let task = queue.shift(); task; task = queue.shift()) {
+      if (now() - startedAt > deadlineMs) {
+        queue.unshift(task);
+        return;
+      }
       try {
         await sortOne(deps, owner, task, ctx);
         report.sorted++;
@@ -228,12 +251,23 @@ export async function sortOwnerTasks(
     }
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, tasks.length) }, worker));
+  if (queue.length > 0) {
+    // Out of time: hand the rest back for the next run instead of holding them past the claim.
+    report.released = queue.length;
+    await deps.release(owner, queue.map((t) => t.id)).catch(() => undefined);
+  }
   return report;
 }
 
-/** One job_runs row per sweep: failed if any task failed, with the first distinct reasons. */
-export function sweepRun(report: SortReport): { status: 'ok' | 'failed'; detail: string } {
+/**
+ * One job_runs row per sweep: failed if any task failed, or while tasks wait after using their
+ * attempts (`waiting`, retried daily: review F5), with the first distinct reasons.
+ */
+export function sweepRun(report: SortReport, waiting = 0): { status: 'ok' | 'failed'; detail: string } {
   const head = `Sorted ${report.sorted} of ${report.claimed} task${report.claimed === 1 ? '' : 's'}`;
-  if (report.failed === 0) return { status: 'ok', detail: head };
-  return { status: 'failed', detail: `${head}; ${report.failed} failed: ${report.errors.slice(0, 3).join('; ')}`.slice(0, 500) };
+  const parts = [head];
+  if (report.failed > 0) parts.push(`${report.failed} failed: ${report.errors.slice(0, 3).join('; ')}`);
+  if (waiting > 0) parts.push(`${waiting} task${waiting === 1 ? '' : 's'} waiting after failed attempts (retried daily)`);
+  const detail = parts.join('; ').slice(0, 500);
+  return { status: report.failed > 0 || waiting > 0 ? 'failed' : 'ok', detail };
 }

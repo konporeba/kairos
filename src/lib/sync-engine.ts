@@ -10,7 +10,7 @@ import { type DayPlan, type DayPlanFields, dayPlanId } from '@/lib/day-plans';
 import type { Meeting, MeetingFields, MeetingSource } from '@/lib/meetings';
 import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
 import type { Declined } from '@/lib/ai-preview';
-import { type AiChange, canUndo } from '@/lib/ai-changes';
+import { acceptedValue, type AiChange, canUndo, suggestionFresh } from '@/lib/ai-changes';
 import { type Ignore, parseCapture } from '@/lib/capture-parser';
 import { emptyRows, ENTITIES, ENTITY_NAMES, type EntityRows } from '@/lib/entities';
 import type { FetchState, LocalStore, QuarantinedChange } from '@/lib/local-store-core';
@@ -79,7 +79,8 @@ export type SyncApi = {
 };
 
 /** How an on-request AI sort went. */
-export type SortOutcome = { ok: true; sorted: number; failed: number } | { ok: false; message: string };
+/** `busy`: tasks another sort run was already working on (not sorted by this one). */
+export type SortOutcome = { ok: true; sorted: number; failed: number; busy: number } | { ok: false; message: string };
 
 export type SyncState = 'idle' | 'syncing' | 'offline' | 'failing';
 
@@ -690,7 +691,11 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       await ready;
       const change = visible.ai_change.find((c) => c.id === changeId);
       if (!change || change.kind !== 'suggested' || change.status !== 'active') return false;
-      await task(change.rowId, { [change.field]: change.after } as TaskFields);
+      const target = visible.task.find((t) => t.id === change.rowId);
+      // The field moved on since the AI suggested this: accepting would undo that edit. The
+      // server closes it as superseded; the device already hides it.
+      if (!suggestionFresh(change, target)) return false;
+      await task(change.rowId, { [change.field]: acceptedValue(change, target!) } as TaskFields);
       await aiChange(changeId, 'accepted');
       return true;
     },

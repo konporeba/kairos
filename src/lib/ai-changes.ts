@@ -152,11 +152,19 @@ export function aiFieldsOf(task: Task, changes: AiChange[]): Map<string, AiChang
   return byField;
 }
 
-/** Open suggestions on live tasks, newest first. */
+/**
+ * Whether a suggestion still fits its task: the field still shows the value it was made
+ * against (review F2). The server closes stale ones too; this covers edits not yet synced.
+ */
+export function suggestionFresh(change: AiChange, task: Task | undefined): boolean {
+  return task !== undefined && !task.deletedAt && sameValue(taskValue(task, change.field), change.before);
+}
+
+/** Open suggestions on live tasks whose field has not moved on since, newest first. */
 export function pendingSuggestions(changes: AiChange[], tasks: Task[]): AiChange[] {
-  const live = new Set(tasks.filter((t) => !t.deletedAt).map((t) => t.id));
+  const byId = new Map(tasks.map((t) => [t.id, t]));
   return changes
-    .filter((c) => c.kind === 'suggested' && c.status === 'active' && live.has(c.rowId))
+    .filter((c) => c.kind === 'suggested' && c.status === 'active' && suggestionFresh(c, byId.get(c.rowId)))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || (a.id < b.id ? -1 : 1));
 }
 
@@ -171,4 +179,15 @@ export function recentApplied(changes: AiChange[]): AiChange[][] {
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }
   return [...groups.values()];
+}
+
+/**
+ * The value accepting a suggestion writes: tags are added to the task's current tags (the AI's
+ * additions, not its old snapshot of the whole set: review F2); other fields take the suggestion.
+ */
+export function acceptedValue(change: AiChange, task: Task): unknown {
+  if (change.field !== 'tag_ids') return change.after;
+  const before = new Set(Array.isArray(change.before) ? (change.before as string[]) : []);
+  const added = (Array.isArray(change.after) ? (change.after as string[]) : []).filter((id) => !before.has(id));
+  return [...new Set([...task.tagIds, ...added])];
 }

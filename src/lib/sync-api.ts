@@ -115,20 +115,25 @@ export const supabaseSyncApi: SyncApi = {
   async sortNow(taskIds) {
     let sorted = 0;
     let failed = 0;
+    let busy = 0;
     for (let i = 0; i < taskIds.length; i += SORT_BATCH) {
+      const batch = taskIds.slice(i, i + SORT_BATCH);
       try {
-        const { data, error } = await supabase.functions.invoke<{ sorted?: number; failed?: number }>('ai-sort', {
-          body: { taskIds: taskIds.slice(i, i + SORT_BATCH), force: true },
+        const { data, error } = await supabase.functions.invoke<{ claimed?: number; sorted?: number; failed?: number }>('ai-sort', {
+          body: { taskIds: batch, force: true },
           timeout: SORT_TIMEOUT_MS,
         });
-        if (error) return partial(sorted, failed, "The AI couldn't sort right now. Try again later.");
+        if (error) return partial(sorted, failed, busy, "The AI couldn't sort right now. Try again later.");
         sorted += data?.sorted ?? 0;
         failed += data?.failed ?? 0;
+        // Not claimed: another run holds them (review F8). Claimed but neither sorted nor
+        // failed: handed back when the run ran out of time. Both are "try again shortly".
+        busy += batch.length - (data?.sorted ?? 0) - (data?.failed ?? 0);
       } catch {
-        return partial(sorted, failed, "Can't reach the server. Try again when online.");
+        return partial(sorted, failed, busy, "Can't reach the server. Try again when online.");
       }
     }
-    return { ok: true, sorted, failed };
+    return { ok: true, sorted, failed, busy: Math.max(busy, 0) };
   },
 
   async sortTasks(taskIds) {
@@ -150,6 +155,6 @@ export const supabaseSyncApi: SyncApi = {
 };
 
 /** A failure part-way through a batched sort still reports what the earlier batches did. */
-function partial(sorted: number, failed: number, message: string): SortOutcome {
-  return sorted + failed > 0 ? { ok: true, sorted, failed: failed + 1 } : { ok: false, message };
+function partial(sorted: number, failed: number, busy: number, message: string): SortOutcome {
+  return sorted + failed > 0 ? { ok: true, sorted, failed: failed + 1, busy: Math.max(busy, 0) } : { ok: false, message };
 }

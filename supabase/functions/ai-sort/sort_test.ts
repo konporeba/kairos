@@ -64,6 +64,16 @@ Deno.test('list, important and urgent follow their bands', () => {
   ]);
 });
 
+Deno.test('a confident "no" for important or urgent is never written (review F1)', () => {
+  const decisions = decide(
+    task({ due_date: '2027-01-15' }),
+    jev({ important: { value: false, confidence: 0.99 }, urgent: { value: false, confidence: 0.99 } }),
+    null,
+    bands,
+  );
+  assert.deepEqual(decisions, []);
+});
+
 Deno.test('fields the owner set, or values already in place, produce nothing', () => {
   const owned = task({
     list_id: 'L-home',
@@ -143,6 +153,9 @@ function fakeDeps(tasks: TaskRow[], over: Partial<SortDeps> = {}): { deps: SortD
     finish: async (owner, taskId, ok) => {
       calls.push(['finish', taskId, ok]);
     },
+    release: async (owner, taskIds) => {
+      calls.push(['release', taskIds]);
+    },
     today: () => '2026-12-15',
     newId: () => 'batch-1',
     ...over,
@@ -153,7 +166,7 @@ function fakeDeps(tasks: TaskRow[], over: Partial<SortDeps> = {}): { deps: SortD
 Deno.test('sorts claimed tasks and marks them sorted', async () => {
   const { deps, calls } = fakeDeps([task()]);
   const report = await sortOwnerTasks(deps, 'owner-1', { ids: ['task-1'], limit: 1 });
-  assert.deepEqual(report, { claimed: 1, sorted: 1, failed: 0, errors: [] });
+  assert.deepEqual(report, { claimed: 1, sorted: 1, failed: 0, released: 0, errors: [] });
   assert.deepEqual(calls, [
     ['claim', 'owner-1', ['task-1'], false, 1],
     ['apply', 'task-1', ['list_id:applied', 'keywords:applied']],
@@ -169,7 +182,7 @@ Deno.test('a provider failure writes nothing and leaves the task for the sweep t
     },
   });
   const report = await sortOwnerTasks(deps, 'owner-1');
-  assert.deepEqual(report, { claimed: 2, sorted: 1, failed: 1, errors: ['Jev key rejected (HTTP 401)'] });
+  assert.deepEqual(report, { claimed: 2, sorted: 1, failed: 1, released: 0, errors: ['Jev key rejected (HTTP 401)'] });
   assert.deepEqual(calls.filter((c) => c[1] === 'task-2'), [['finish', 'task-2', false]]);
   assert.deepEqual(sweepRun(report), { status: 'failed', detail: 'Sorted 1 of 2 tasks; 1 failed: Jev key rejected (HTTP 401)' });
 });
@@ -177,7 +190,7 @@ Deno.test('a provider failure writes nothing and leaves the task for the sweep t
 Deno.test('nothing to sort is a successful, quiet run', async () => {
   const { deps, calls } = fakeDeps([]);
   const report = await sortOwnerTasks(deps, 'owner-1');
-  assert.deepEqual(report, { claimed: 0, sorted: 0, failed: 0, errors: [] });
+  assert.deepEqual(report, { claimed: 0, sorted: 0, failed: 0, released: 0, errors: [] });
   assert.equal(calls.length, 1);
   assert.deepEqual(sweepRun(report), { status: 'ok', detail: 'Sorted 0 of 0 tasks' });
 });
@@ -212,4 +225,29 @@ Deno.test('a provider that throws at once (missing key) fails the task cleanly',
   const report = await sortOwnerTasks(deps, 'owner-1');
   assert.equal(report.failed, 1);
   assert.deepEqual(calls.at(-1), ['finish', 'task-1', false]);
+});
+
+Deno.test('past the run deadline, unstarted tasks are handed back, not held (review F4)', async () => {
+  let clock = 0;
+  const tasks = ['a', 'b', 'c'].map((id) => task({ id }));
+  const { deps, calls } = fakeDeps(tasks, {
+    now: () => clock,
+    tidy: async () => {
+      clock += 60_000; // each task takes a minute
+      return { model: 'claude-haiku-5-5', title: null, keywords: ['x'] };
+    },
+  });
+  const report = await sortOwnerTasks(deps, 'owner-1', { concurrency: 1, deadlineMs: 100_000 });
+  assert.equal(report.sorted, 2);
+  assert.equal(report.released, 1);
+  assert.deepEqual(calls.at(-1), ['release', ['c']]);
+});
+
+Deno.test('tasks waiting after failed attempts make the sweep fail visibly (review F5)', () => {
+  const report = { claimed: 0, sorted: 0, failed: 0, released: 0, errors: [] };
+  assert.deepEqual(sweepRun(report, 2), {
+    status: 'failed',
+    detail: 'Sorted 0 of 0 tasks; 2 tasks waiting after failed attempts (retried daily)',
+  });
+  assert.deepEqual(sweepRun(report, 0), { status: 'ok', detail: 'Sorted 0 of 0 tasks' });
 });

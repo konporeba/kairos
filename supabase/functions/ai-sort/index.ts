@@ -7,7 +7,7 @@
 // verify_jwt is off for this function (supabase/config.jsonc); callers are checked here.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
 
-import { adminClient, CORS, json, ownerOf, sameSecret, today } from '../_shared/http.ts';
+import { adminClient, AI_TAG_LIMIT, CORS, json, ownerOf, sameSecret, today } from '../_shared/http.ts';
 import { callJev, type Named } from '../_shared/jev.ts';
 import { createClaude, tidyTask } from '../_shared/claude.ts';
 import { bandsFrom, type SortDeps, sortOwnerTasks, sweepRun, type TaskRow } from './sort.ts';
@@ -29,15 +29,17 @@ function deps(db: SupabaseClient): SortDeps {
       return check(result, 'claim tasks') as unknown as TaskRow[];
     },
     async context(owner) {
-      const [lists, tags, thresholds] = await Promise.all([
+      const [lists, tags, thresholds, settings] = await Promise.all([
         db.from('lists').select('id,name').eq('owner_id', owner).is('deleted_at', null).order('name'),
-        db.from('tags').select('id,name').eq('owner_id', owner).is('deleted_at', null).order('name'),
+        db.rpc('ai_sort_tags', { p_owner: owner, p_limit: AI_TAG_LIMIT }),
         db.from('ai_thresholds').select('field_group,auto_at,suggest_at').eq('owner_id', owner),
+        db.from('owner_settings').select('time_zone').eq('owner_id', owner).maybeSingle(),
       ]);
       return {
         lists: check(lists, 'read lists') as Named[],
-        tags: check(tags, 'read tags') as Named[],
+        tags: (check(tags, 'read tags') ?? []) as Named[],
         bands: bandsFrom(check(thresholds, 'read thresholds') ?? []),
+        timeZone: (settings.data as { time_zone?: string } | null)?.time_zone ?? undefined,
       };
     },
     jev: (body) => callJev(Deno.env.get('TYPESAFE_API_KEY'), body),
@@ -50,6 +52,9 @@ function deps(db: SupabaseClient): SortDeps {
     },
     async finish(owner, taskId, ok) {
       check(await db.rpc('finish_ai_sort', { p_owner: owner, p_task: taskId, p_ok: ok }), 'finish sort');
+    },
+    async release(owner, taskIds) {
+      check(await db.rpc('release_ai_sort', { p_owner: owner, p_ids: taskIds }), 'release claims');
     },
     today,
     newId: () => crypto.randomUUID(),
@@ -73,9 +78,19 @@ async function sweep(db: SupabaseClient): Promise<Response> {
   const results = [];
   for (const user of data.users) {
     const startedAt = new Date().toISOString();
-    await learn(db, user.id);
-    const report = await sortOwnerTasks(d, user.id, { limit: SWEEP_LIMIT });
-    const run = sweepRun(report);
+    let run: { status: 'ok' | 'failed'; detail: string };
+    let report = { claimed: 0, sorted: 0, failed: 0 };
+    try {
+      await learn(db, user.id);
+      const sorted = await sortOwnerTasks(d, user.id, { limit: SWEEP_LIMIT });
+      report = sorted;
+      const waiting = await db.rpc('ai_sort_waiting', { p_owner: user.id });
+      if (waiting.error) throw new Error(`count waiting tasks: ${waiting.error.message}`);
+      run = sweepRun(sorted, Number(waiting.data ?? 0));
+    } catch (error) {
+      // Review F8: a crash is a failed run with its reason, not a silent gap in job_runs.
+      run = { status: 'failed', detail: `Sweep failed: ${error instanceof Error ? error.message : String(error)}`.slice(0, 500) };
+    }
     const { error: logError } = await db.from('job_runs').insert({
       owner_id: user.id,
       job_name: 'ai-sort-sweep',
@@ -89,7 +104,7 @@ async function sweep(db: SupabaseClient): Promise<Response> {
   return json({ owners: results.length, results });
 }
 
-// A stray rejection must not kill the worker mid-run (tasks would stay claimed for 2 minutes).
+// A stray rejection must not kill the worker mid-run (tasks would stay claimed for 3 minutes).
 globalThis.addEventListener('unhandledrejection', (event) => {
   event.preventDefault();
   console.error('ai-sort: unhandled rejection', event.reason instanceof Error ? event.reason.message : event.reason);

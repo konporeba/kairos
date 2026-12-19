@@ -302,6 +302,7 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
     setSorting(false);
     if (!outcome.ok) return setSortNote(outcome.message);
     if (outcome.failed > 0) return setSortNote("The AI couldn't sort it right now. Try again later.");
+    if (outcome.sorted === 0 && outcome.busy > 0) return setSortNote('Already being sorted — try again in a moment.');
     onSorted();
   }
 

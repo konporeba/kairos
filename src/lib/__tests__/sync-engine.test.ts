@@ -1,4 +1,4 @@
-import type { AiChange } from '@/lib/ai-changes';
+import { type AiChange, pendingSuggestions } from '@/lib/ai-changes';
 import type { EntityRows } from '@/lib/entities';
 import { createLocalStore, type KeyValue } from '@/lib/local-store-core';
 import { type ApiResult, createSyncEngine, type Fetched, RETRY_DELAYS_MS, SEND_BATCH, type SyncApi } from '@/lib/sync-engine';
@@ -988,6 +988,28 @@ describe('AI change log (S-04)', () => {
     expect(await sync.acceptSuggestion('s1')).toBe(false);
     sync.stop();
   });
+
+  it('hides a suggestion once its field moved on, and will not accept it (review F2)', async () => {
+    const tagA = uuidOf(701);
+    const tagB = uuidOf(702);
+    const tagC = uuidOf(703);
+    const moved = { ...base, tagIds: [tagC], fieldSource: { ...base.fieldSource, tag_ids: 'owner' as const } };
+    const { sync } = await withLog(moved, [log('s1', 'tag_ids', [], [tagA, tagB], 'suggested')]);
+    expect(pendingSuggestions(sync.getState().aiChanges, sync.getState().tasks)).toEqual([]);
+    expect(await sync.acceptSuggestion('s1')).toBe(false);
+    expect(sync.getState().tasks[0].tagIds).toEqual([tagC]);
+    sync.stop();
+  });
+
+  it('accepts a tag suggestion as an addition to the current tags (review F2)', async () => {
+    const tagA = uuidOf(701);
+    const tagB = uuidOf(702);
+    const tagged = { ...base, tagIds: [tagA] };
+    const { sync } = await withLog(tagged, [log('s1', 'tag_ids', [tagA], [tagA, tagB], 'suggested')]);
+    expect(await sync.acceptSuggestion('s1')).toBe(true);
+    expect([...sync.getState().tasks[0].tagIds].sort()).toEqual([tagA, tagB].sort());
+    sync.stop();
+  });
 });
 
 describe('Hours, meetings and day plans (S-05)', () => {
@@ -1037,12 +1059,12 @@ describe('Sort with AI on request (S-04)', () => {
     await sync.sync();
     server.setSession(false); // the next capture stays on the device
     const local = await sync.capture('call mum');
-    const sortNow = jest.fn(async () => ({ ok: true as const, sorted: 1, failed: 0 }));
+    const sortNow = jest.fn(async () => ({ ok: true as const, sorted: 1, failed: 0, busy: 0 }));
     server.api.sortNow = sortNow;
     const fetchesBefore = server.fetches.length;
     server.setSession(true);
     const outcome = await sync.sortWithAi([synced as string, local as string]);
-    expect(outcome).toEqual({ ok: true, sorted: 1, failed: 0 });
+    expect(outcome).toEqual({ ok: true, sorted: 1, failed: 0, busy: 0 });
     // The sync before sorting sent the second capture too, so both are sorted.
     expect(sortNow.mock.calls).toEqual([[[synced, local]]]);
     expect(server.fetches.length).toBeGreaterThan(fetchesBefore);
@@ -1054,7 +1076,7 @@ describe('Sort with AI on request (S-04)', () => {
     server.setSession(false);
     const id = (await sync.capture('buy milk')) as string;
     expect(await sync.sortWithAi([id])).toEqual({ ok: false, message: 'AI sorting is not available here.' });
-    server.api.sortNow = jest.fn(async () => ({ ok: true as const, sorted: 0, failed: 0 }));
+    server.api.sortNow = jest.fn(async () => ({ ok: true as const, sorted: 0, failed: 0, busy: 0 }));
     const outcome = await sync.sortWithAi([id]);
     expect(outcome.ok).toBe(false);
     expect(server.api.sortNow).not.toHaveBeenCalled();

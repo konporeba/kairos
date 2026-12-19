@@ -176,6 +176,26 @@ describe('applyChanges', () => {
     expect(result.find((t) => t.id === b.id)).toMatchObject({ title: 'b', pending: false });
   });
 
+  it('lets an owner edit beat an AI-set value even when it carries an older stamp (review F3)', () => {
+    const a = task({
+      listId: 'L-ai',
+      fieldEditedAt: { captured_at: at(14, 9), list_id: at(14, 11) },
+      fieldSource: { captured_at: 'owner', list_id: 'ai' },
+    });
+    const [result] = applyChanges([a], [change(a.id, at(14, 10), { list_id: 'L-mine' })]);
+    expect(result).toMatchObject({ listId: 'L-mine', fieldSource: { list_id: 'owner' } });
+  });
+
+  it('does not let a re-sent capture undo the AI\'s title fix (review F3)', () => {
+    const a = task({
+      title: 'Call Bob',
+      fieldEditedAt: { captured_at: at(14, 9), title: at(14, 9, 1) },
+      fieldSource: { captured_at: 'owner', title: 'ai' },
+    });
+    const [result] = applyChanges([a], [change(a.id, at(14, 9), { title: 'call bob', raw_input: 'call bob', captured_at: at(14, 9) })]);
+    expect(result.title).toBe('Call Bob');
+  });
+
   it('ignores a change older than the field\'s last edit, like the server', () => {
     const a = task({ title: 'newer', fieldEditedAt: { title: at(14, 11) } });
     const [result] = applyChanges([a], [change(a.id, at(14, 10), { title: 'older' })]);

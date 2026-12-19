@@ -51,6 +51,14 @@ export function sameSecret(given: string, expected: string): boolean {
   return diff === 0;
 }
 
-export function today(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }).format(new Date());
+/** Today's date (YYYY-MM-DD) in the owner's time zone (owner_settings.time_zone); Warsaw if unknown or invalid. */
+export function today(timeZone?: string | null): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: timeZone || 'Europe/Warsaw' }).format(new Date());
+  } catch {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }).format(new Date());
+  }
 }
+
+/** The AI's view of the owner: lists, the most used tags (at most 50: review F10) and time zone. */
+export const AI_TAG_LIMIT = 50;

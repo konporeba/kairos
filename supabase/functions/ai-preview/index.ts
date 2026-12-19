@@ -5,7 +5,7 @@
 // verify_jwt is off for this function (supabase/config.jsonc); the caller is checked here.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
 
-import { adminClient, CORS, json, ownerOf, today } from '../_shared/http.ts';
+import { adminClient, AI_TAG_LIMIT, CORS, json, ownerOf, today } from '../_shared/http.ts';
 import { callJev, type Named, ProviderError } from '../_shared/jev.ts';
 import { bandsFrom } from '../ai-sort/sort.ts';
 import { type PreviewDeps, previewFor, readInput } from './preview.ts';
@@ -19,15 +19,17 @@ function deps(db: SupabaseClient): PreviewDeps {
   };
   return {
     async context(owner) {
-      const [lists, tags, thresholds] = await Promise.all([
+      const [lists, tags, thresholds, settings] = await Promise.all([
         db.from('lists').select('id,name').eq('owner_id', owner).is('deleted_at', null).order('name'),
-        db.from('tags').select('id,name').eq('owner_id', owner).is('deleted_at', null).order('name'),
+        db.rpc('ai_sort_tags', { p_owner: owner, p_limit: AI_TAG_LIMIT }),
         db.from('ai_thresholds').select('field_group,auto_at,suggest_at').eq('owner_id', owner),
+        db.from('owner_settings').select('time_zone').eq('owner_id', owner).maybeSingle(),
       ]);
       return {
         lists: check(lists, 'read lists') as Named[],
-        tags: check(tags, 'read tags') as Named[],
+        tags: (check(tags, 'read tags') ?? []) as Named[],
         bands: bandsFrom(check(thresholds, 'read thresholds') ?? []),
+        timeZone: (settings.data as { time_zone?: string } | null)?.time_zone ?? undefined,
       };
     },
     jev: (body) => callJev(Deno.env.get('TYPESAFE_API_KEY'), body, { timeoutMs: PREVIEW_TIMEOUT_MS }),
