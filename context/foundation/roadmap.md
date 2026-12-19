@@ -46,7 +46,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-01 | instant-quick-capture        | capture a task in one line, offline too, and see it in Today and List  | F-01, F-02     | FR-001, FR-020                   | done        |
 | S-02 | organise-tasks               | organise tasks in folders, lists, tags, subtasks, checklists and dates | S-01           | FR-011                           | done        |
 | S-03 | import-active-tasks          | import lists, tags and active tasks from the current task app          | S-02, F-03     | FR-019                           | proposed |
-| S-04 | ai-auto-sort                 | have new tasks sorted automatically, confirm unsure ones, undo any AI change | S-02     | FR-007, FR-008                   | in-progress |
+| S-04 | ai-auto-sort                 | have new tasks sorted automatically, confirm unsure ones, undo any AI change | S-02     | FR-007, FR-008                   | done        |
 | S-05 | ai-day-plan                  | approve an AI-built, re-flowing day plan around meetings read from a calendar screenshot | S-04, F-03 | US-01, FR-021, FR-035 | in-progress |
 | S-06 | overdue-replan-and-postpones | see overdue tasks re-placed with a reason and each task's postpone count | S-05         | FR-024, FR-028                   | planning |
 | S-07 | overload-warning             | be warned when a day or week is overbooked, with deferral suggestions  | S-05           | FR-023                           | proposed |
@@ -185,10 +185,9 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Prerequisites:** S-02
 - **Parallel with:** S-03, S-10, S-15, S-23, S-24
 - **Blockers:** —
-- **Unknowns:**
-  - Which fast model is "JEV" (fast, confidence-based)? — Owner: user. Block: no.
+- **Unknowns:** — (resolved: Jev is TypeSafe AI's fast confidence-scored model)
 - **Risk:** First AI writer, so the AI change log, undo and "never override manual choices" rules are established here for every later AI feature.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-05: AI day plan (north star)
 
@@ -535,13 +534,13 @@ Foundations below assume these are present and do NOT re-scaffold them.
 
 ## Open Roadmap Questions
 
-1. **Which AI model is "JEV"?** Owner describes it as "an AI model which is very fast and decides basing on confidence level." — Owner: user. Block: S-04 (non-blocking; resolve during its plan).
+1. ~~**Which AI model is "JEV"?**~~ Resolved 2026-12-19: Jev from TypeSafe AI (sorting, S-04).
 2. **Do both web and iPhone need all five views?** iPhone app is primary, with a web version. — Owner: user. Block: S-08 (non-blocking).
 3. **Meeting-notes access path:** how the app reads meeting notes and action items from the meeting-notes tool reliably. — Owner: user + research. Block: S-12.
 4. **Email capture mechanism:** star vs. label vs. forward, and what level of mailbox access that requires for a single private user. — Owner: user. Block: S-13 (and S-16 through it).
 5. **What makes a recommendation "top"?** Rating, distance, price, availability — and whether they differ for services vs. products. — Owner: user. Block: S-28, S-29 (non-blocking; resolve during plan).
 6. **Do notifications reach a Home Screen web app on the owner's iPhone in the EU?** No post-2024 source confirmed it (infrastructure.md). — Owner: user. Block: S-10, S-11 (non-blocking; verify on device early).
-7. **Backend plan for a daily driver:** paid plan vs. free plan plus independent nightly backups. — Owner: user. Block: F-03 (non-blocking).
+7. ~~**Backend plan for a daily driver:**~~ Resolved 2026-12-15: Supabase Free plus the nightly Pi backup (infrastructure.md).
 
 ## Parked
 

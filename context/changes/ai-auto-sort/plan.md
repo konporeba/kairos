@@ -398,7 +398,7 @@ migration (available on the Free plan). Secrets are set by the owner before phas
 - [x] 2.4 Local capture sorted within ~2 s; Polish title stays Polish — verified locally 2026-12-19
 - [x] 2.5 Sweep sorts missed tasks within 5 min and writes job_runs — verified locally 2026-12-19
 - [x] 2.6 Invalid Jev key: tasks visible, retried, job failed — verified locally 2026-12-19
-- [ ] 2.7 Production: secrets set, function deployed, iPhone captures sorted
+- [x] 2.7 Production: secrets set, function deployed, iPhone captures sorted — verified on iPhone 2026-12-19
 
 ### Phase 3: Review screens and learning
 
@@ -410,9 +410,9 @@ migration (available on the Free plan). Secrets are set by the owner before phas
 
 #### Manual
 
-- [ ] 3.4 Accept applies as owner-set; dismiss hides
-- [ ] 3.5 Sort with AI on a task and a list
-- [ ] 3.6 Repeated undos raise the threshold
+- [x] 3.4 Accept applies as owner-set; dismiss hides — verified on iPhone 2026-12-19
+- [x] 3.5 Sort with AI on a task and a list — verified on iPhone 2026-12-19
+- [x] 3.6 Repeated undos raise the threshold — verified on iPhone 2026-12-19
 
 ### Phase 4: Live preview while typing
 
@@ -423,6 +423,6 @@ migration (available on the Free plan). Secrets are set by the owner before phas
 
 #### Manual
 
-- [ ] 4.3 Chips appear within ~1 s of pausing; few requests while typing
-- [ ] 4.4 Offline: no chips, capture saves instantly
-- [ ] 4.5 A removed chip is not re-applied after save
+- [x] 4.3 Chips appear within ~1 s of pausing; few requests while typing — verified on iPhone 2026-12-19
+- [x] 4.4 Offline: no chips, capture saves instantly — verified on iPhone 2026-12-19
+- [x] 4.5 A removed chip is not re-applied after save — verified on iPhone 2026-12-19
