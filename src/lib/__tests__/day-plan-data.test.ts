@@ -1,7 +1,17 @@
 import { dayPlanEntity, dayPlanId, pinsOf, planFor } from '@/lib/day-plans';
 import { emptyRows } from '@/lib/entities';
 import { meetingEntity, meetingsOn } from '@/lib/meetings';
-import { DEFAULT_HOURS, hhmm, hoursProblem, settingEntity, settingsOf, typedTime } from '@/lib/settings';
+import {
+  DEFAULT_HOURS,
+  hhmm,
+  hoursProblem,
+  isWorkDay,
+  settingEntity,
+  settingsOf,
+  typedTime,
+  workDaysLabel,
+  workDaysOf,
+} from '@/lib/settings';
 import { overlay, type Change } from '@/lib/sync-model';
 
 const OWNER = 'a0000000-0000-4000-8000-000000000001';
@@ -43,6 +53,43 @@ describe('settings', () => {
     expect(hoursProblem({ ...DEFAULT_HOURS, workStart: 'eight' })).toMatch(/08:00/);
     expect(hhmm('8:05')).toBe('08:05');
     expect(hhmm('24:00')).toBeNull();
+  });
+});
+
+describe('work days (S-07)', () => {
+  it('default to Monday-Friday, before and after the first settings change', () => {
+    expect(settingsOf([], OWNER).workDays).toEqual([1, 2, 3, 4, 5]);
+    expect(settingEntity.fromRow({ id: OWNER }).workDays).toEqual([1, 2, 3, 4, 5]);
+    const [created] = overlay(settingEntity, [], [change('setting', OWNER, { work_end: '16:00' })]);
+    expect(created.workDays).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('read the server set and apply a queued change, sorted', () => {
+    const row = settingEntity.fromRow({ id: OWNER, work_days: [1, 2, 3, 4, 5] });
+    const [shown] = overlay(settingEntity, [row], [change('setting', OWNER, { work_days: [6, 1, 2] })]);
+    expect(shown).toMatchObject({ workDays: [1, 2, 6], pending: true });
+  });
+
+  it('fall back to the default for anything that is not a valid set', () => {
+    expect(workDaysOf([])).toEqual([1, 2, 3, 4, 5]);
+    expect(workDaysOf([0, 8])).toEqual([1, 2, 3, 4, 5]);
+    expect(workDaysOf([1, 1])).toEqual([1, 2, 3, 4, 5]);
+    expect(workDaysOf('mon')).toEqual([1, 2, 3, 4, 5]);
+    expect(workDaysOf([7, 6])).toEqual([6, 7]);
+  });
+
+  it('tell whether a date is a work day', () => {
+    const monFri = { workDays: [1, 2, 3, 4, 5] };
+    expect(isWorkDay('2026-12-19', monFri)).toBe(false); // Saturday
+    expect(isWorkDay('2026-12-21', monFri)).toBe(true); // Monday
+    expect(isWorkDay('2026-12-20', { workDays: [7] })).toBe(true); // Sunday
+  });
+
+  it('read as a short label', () => {
+    expect(workDaysLabel([1, 2, 3, 4, 5])).toBe('Mon–Fri');
+    expect(workDaysLabel([1, 2, 3, 4, 5, 6, 7])).toBe('Every day');
+    expect(workDaysLabel([1, 3, 5])).toBe('Mon, Wed, Fri');
+    expect(workDaysLabel([6, 7])).toBe('Sat, Sun');
   });
 });
 

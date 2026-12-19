@@ -1,5 +1,5 @@
 // The owner's preferences that sync (S-05): the work day and the best hours for important,
-// not urgent work. One row per owner, its id is the owner id. Rules mirror the server's
+// not urgent work; and the work days (S-07), the weekdays that count as working time. One row per owner, its id is the owner id. Rules mirror the server's
 // sync.apply_setting_change.
 import type { EntityDef, ServerRow, Source } from '@/lib/sync-model';
 
@@ -10,13 +10,47 @@ export type Settings = {
   workEnd: string;
   bestStart: string;
   bestEnd: string;
+  /** ISO weekdays (Monday = 1 … Sunday = 7), sorted, at least one. */
+  workDays: number[];
   fieldEditedAt: Record<string, string>;
   fieldSource: Record<string, Source>;
 };
 
-export type SettingFields = Partial<{ work_start: string; work_end: string; best_start: string; best_end: string }>;
+export type SettingFields = Partial<{ work_start: string; work_end: string; best_start: string; best_end: string; work_days: number[] }>;
 
 export const DEFAULT_HOURS = { workStart: '08:00', workEnd: '17:00', bestStart: '08:00', bestEnd: '11:00' } as const;
+
+/** Monday–Friday. */
+export const DEFAULT_WORK_DAYS: readonly number[] = [1, 2, 3, 4, 5];
+
+/** A stored or typed work-day set, sorted; the default when it is not a valid non-empty set of 1–7. */
+export function workDaysOf(value: unknown): number[] {
+  if (!Array.isArray(value) || value.length === 0) return [...DEFAULT_WORK_DAYS];
+  const days = value.map(Number);
+  if (days.some((d) => !Number.isInteger(d) || d < 1 || d > 7) || new Set(days).size !== days.length) return [...DEFAULT_WORK_DAYS];
+  return days.sort((a, b) => a - b);
+}
+
+const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/** ISO weekday → "Mon" … "Sun". */
+export function weekdayName(iso: number): string {
+  return DAY_NAMES[iso - 1] ?? '';
+}
+
+/** "Mon–Fri", "Every day", or "Mon, Wed, Fri" for a sorted work-day set. */
+export function workDaysLabel(days: readonly number[]): string {
+  if (days.length === 7) return 'Every day';
+  const consecutive = days.length > 2 && days.every((d, i) => i === 0 || d === days[i - 1] + 1);
+  if (consecutive) return `${weekdayName(days[0])}–${weekdayName(days[days.length - 1])}`;
+  return days.map(weekdayName).join(', ');
+}
+
+/** Whether a "YYYY-MM-DD" falls on one of the owner's work days. */
+export function isWorkDay(date: string, settings: Pick<Settings, 'workDays'>): boolean {
+  const iso = new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
+  return settings.workDays.includes(iso);
+}
 
 /** "HH:MM" from a server time ("08:00:00") or a typed one ("8:00"); null when it is not a time. */
 export function hhmm(value: unknown): string | null {
@@ -56,25 +90,28 @@ const timeOr = (value: unknown, fallback: string) => hhmm(value) ?? fallback;
 export const settingEntity: EntityDef<Settings> = {
   name: 'setting',
   table: 'owner_settings',
-  columns: 'id, work_start, work_end, best_start, best_end, field_edited_at, field_source, updated_at',
+  columns: 'id, work_start, work_end, best_start, best_end, work_days, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => ({
     id: row.id as string,
     workStart: timeOr(row.work_start, DEFAULT_HOURS.workStart),
     workEnd: timeOr(row.work_end, DEFAULT_HOURS.workEnd),
     bestStart: timeOr(row.best_start, DEFAULT_HOURS.bestStart),
     bestEnd: timeOr(row.best_end, DEFAULT_HOURS.bestEnd),
+    workDays: workDaysOf(row.work_days),
     fieldEditedAt: (row.field_edited_at as Record<string, string> | null) ?? {},
     fieldSource: (row.field_source as Record<string, Source> | null) ?? {},
   }),
-  fieldToKey: { work_start: 'workStart', work_end: 'workEnd', best_start: 'bestStart', best_end: 'bestEnd' },
+  fieldToKey: { work_start: 'workStart', work_end: 'workEnd', best_start: 'bestStart', best_end: 'bestEnd', work_days: 'workDays' },
   create: (id, fields) => ({
     id,
     workStart: timeOr(fields.work_start, DEFAULT_HOURS.workStart),
     workEnd: timeOr(fields.work_end, DEFAULT_HOURS.workEnd),
     bestStart: timeOr(fields.best_start, DEFAULT_HOURS.bestStart),
     bestEnd: timeOr(fields.best_end, DEFAULT_HOURS.bestEnd),
+    workDays: workDaysOf(fields.work_days),
   }),
-  normalise: (row) => row,
+  // A merged change may carry the server's unsorted or invalid form: store the clean set.
+  normalise: (row) => ({ ...row, workDays: workDaysOf(row.workDays) }),
   keep: () => true,
   fullFetchFilters: () => [],
 };
@@ -82,7 +119,7 @@ export const settingEntity: EntityDef<Settings> = {
 /** The owner's settings, or the defaults before any are stored. */
 export function settingsOf(rows: Settings[], ownerId: string): Settings {
   return (
-    rows.find((r) => r.id === ownerId) ?? { id: ownerId, ...DEFAULT_HOURS, fieldEditedAt: {}, fieldSource: {} }
+    rows.find((r) => r.id === ownerId) ?? { id: ownerId, ...DEFAULT_HOURS, workDays: [...DEFAULT_WORK_DAYS], fieldEditedAt: {}, fieldSource: {} }
   );
 }
 

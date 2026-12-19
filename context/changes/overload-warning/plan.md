@@ -232,14 +232,14 @@ One additive column with a default; existing owners get Mon–Fri. No data chang
 
 #### Automated
 
-- [ ] 1.1 Database tests pass
-- [ ] 1.2 Unit tests pass
-- [ ] 1.3 Type checking passes
-- [ ] 1.4 Linting passes
+- [x] 1.1 Database tests pass
+- [x] 1.2 Unit tests pass
+- [x] 1.3 Type checking passes
+- [x] 1.4 Linting passes
 
 #### Manual
 
-- [ ] 1.5 Turning Saturday on saves and shows on reload
+- [x] 1.5 Turning Saturday on saves and shows on reload
 
 ### Phase 2: Overload model
 
