@@ -1,10 +1,10 @@
 ---
 change_id: ai-auto-sort
 title: AI auto-sort with confidence, change log and undo (S-04)
-status: impl_reviewed
+status: archived
 created: 2026-12-15
 updated: 2026-12-19
-archived_at: null
+archived_at: 2026-12-19T20:50:43Z
 ---
 
 ## Notes
