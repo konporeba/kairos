@@ -1,7 +1,7 @@
 ---
 project: "Task Manager"
 version: 1
-status: draft
+status: active
 created: 2026-12-13
 updated: 2026-12-19
 prd_version: 1
@@ -48,7 +48,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-03 | import-active-tasks          | import lists, tags and active tasks from the current task app          | S-02, F-03     | FR-019                           | proposed |
 | S-04 | ai-auto-sort                 | have new tasks sorted automatically, confirm unsure ones, undo any AI change | S-02     | FR-007, FR-008                   | done |
 | S-05 | ai-day-plan                  | approve an AI-built, re-flowing day plan around meetings read from a calendar screenshot | S-04, F-03 | US-01, FR-021, FR-035 | in-progress |
-| S-06 | overdue-replan-and-postpones | see overdue tasks re-placed with a reason and each task's postpone count | S-05         | FR-024, FR-028                   | planning |
+| S-06 | overdue-replan-and-postpones | see overdue tasks re-placed with a reason and each task's postpone count | S-05         | FR-024, FR-028                   | planned |
 | S-07 | overload-warning             | be warned when a day or week is overbooked, with deferral suggestions  | S-05           | FR-023                           | proposed |
 | S-08 | calendar-board-matrix-views  | view tasks as Calendar blocks, Kanban and Eisenhower matrix            | S-04           | FR-020                           | proposed |
 | S-09 | ai-week-plan                 | approve an AI plan for next week placed as blocks in the calendar view | S-05, S-08     | FR-022                           | proposed |
@@ -87,8 +87,9 @@ Navigation aid — groups items that share a Prerequisites chain (`→` = depend
 
 ## Baseline
 
-What's already in place in the codebase as of `2026-12-13` (auto-researched + user-confirmed).
-Foundations below assume these are present and do NOT re-scaffold them.
+What was in place when the roadmap was written, `2026-12-13` (auto-researched + user-confirmed). Kept as the starting point; it is not updated.
+
+**State on 2026-12-19:** F-01–F-03, S-01, S-02 and S-04 are done and archived. S-05 is live in production with one manual check left (morning planning under 5 minutes). S-06 is planned and waits for the owner's approval. Production runs the web app on Cloudflare Workers (deployed from `main` by CI) and Supabase Free with all migrations applied; the `ai-sort`, `ai-preview` and `read-calendar` functions are deployed, their keys are set as function secrets, and the `ai_sort` sweep and nightly backup report to `job_runs`.
 
 - **Frontend:** partial — Expo Router app shell with template demo screens (`src/app/index.tsx`, `src/app/explore.tsx`); no Kairos screens yet.
 - **Backend / API:** absent — no backend project or functions (planned per tech-stack.md).
@@ -197,9 +198,9 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Prerequisites:** S-04, F-03
 - **Parallel with:** S-08, S-13, S-14, S-17, S-18, S-28
 - **Blockers:** —
-- **Unknowns:**
-  - Where do the owner's working hours and "best hours" for important-not-urgent work come from? — Owner: user. Block: no.
+- **Unknowns:** — (resolved: working hours and best hours are owner settings on the Today screen, synced across devices)
 - **Risk:** Proves the core rule end to end; placed right after sorting so the planner works on real, sorted tasks rather than a stub. Free plan: calendar screenshots are compressed on the device before upload (1 GB storage), and the morning job runs as an Edge Function or pg_cron job within Free's limits, recording `job_runs`.
+- **Progress (2026-12-19):** deployed to production; iPhone checks passed except "daily planning under 5 minutes", which needs a real morning. Fixes found on the iPhone and deployed: times typed without a colon, and screenshot meetings saved on the date the image shows.
 - **Status:** in-progress
 
 ### S-06: Overdue re-planning and postpone count
@@ -212,7 +213,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Auto-moves must count as postponements, or the motivation features downstream measure nothing.
-- **Status:** planning
+- **Status:** planned
 
 ### S-07: Overload warning
 
@@ -497,39 +498,41 @@ Foundations below assume these are present and do NOT re-scaffold them.
 
 ## Backlog Handoff
 
+"Ready for `/10x-plan`" updated 2026-12-19: `yes` = every prerequisite is done and nothing blocks it.
+
 | Roadmap ID | Change ID                    | Suggested issue title                                     | Ready for `/10x-plan` | Notes |
 | ---------- | ---------------------------- | --------------------------------------------------------- | --------------------- | ----- |
-| F-01       | web-app-delivery-pipeline    | Ship Kairos as a Home Screen web app with a CI gate       | yes                   | Run `/10x-plan web-app-delivery-pipeline` |
-| F-02       | owner-sign-in                | Owner-only sign-in with biometric unlock                  | yes                   | Run `/10x-plan owner-sign-in` |
-| F-03       | job-heartbeat-and-backup     | Job heartbeat and nightly backup                          | no                    | After F-02 |
-| S-01       | instant-quick-capture        | Instant one-line capture, offline, in Today and List      | no                    | After F-01, F-02 |
-| S-02       | organise-tasks               | Folders, lists, tags, subtasks, checklists, dates         | no                    | After S-01 |
-| S-03       | import-active-tasks          | Import active tasks from the current task app             | no                    | After S-02, F-03 |
-| S-04       | ai-auto-sort                 | AI auto-sort with confidence, change log and undo         | no                    | After S-02 |
-| S-05       | ai-day-plan                  | AI morning day plan around meetings (north star)          | no                    | After S-04, F-03 |
-| S-06       | overdue-replan-and-postpones | Auto re-plan overdue tasks and count postponements        | no                    | After S-05 |
+| F-01       | web-app-delivery-pipeline    | Ship Kairos as a Home Screen web app with a CI gate       | done                  | Archived 2026-12-14 |
+| F-02       | owner-sign-in                | Owner-only sign-in with biometric unlock                  | done                  | Archived 2026-12-14 |
+| F-03       | job-heartbeat-and-backup     | Job heartbeat and nightly backup                          | done                  | Archived 2026-12-15 |
+| S-01       | instant-quick-capture        | Instant one-line capture, offline, in Today and List      | done                  | Archived 2026-12-15 |
+| S-02       | organise-tasks               | Folders, lists, tags, subtasks, checklists, dates         | done                  | Archived 2026-12-15 |
+| S-03       | import-active-tasks          | Import active tasks from the current task app             | no                    | Deferred by the owner: import last |
+| S-04       | ai-auto-sort                 | AI auto-sort with confidence, change log and undo         | done                  | Archived 2026-12-19 |
+| S-05       | ai-day-plan                  | AI morning day plan around meetings (north star)          | in progress           | Live; one manual check left |
+| S-06       | overdue-replan-and-postpones | Auto re-plan overdue tasks and count postponements        | planned               | Plan written; waits for owner approval |
 | S-07       | overload-warning             | Warn when a day or week is overbooked                     | no                    | After S-05 |
-| S-08       | calendar-board-matrix-views  | Calendar, Kanban and Eisenhower views                     | no                    | After S-04 |
+| S-08       | calendar-board-matrix-views  | Calendar, Kanban and Eisenhower views                     | yes                   | Run `/10x-plan calendar-board-matrix-views` |
 | S-09       | ai-week-plan                 | AI plan for next week in the calendar view                | no                    | After S-05, S-08 |
-| S-10       | recurring-and-reminders      | Recurring tasks and reminders on iPhone and web           | no                    | After S-02, F-03 |
+| S-10       | recurring-and-reminders      | Recurring tasks and reminders on iPhone and web           | yes                   | Run `/10x-plan recurring-and-reminders`; check EU push early (question 6) |
 | S-11       | waiting-for-follow-ups       | Waiting-for tracking with follow-up nudges                | no                    | After S-10 |
 | S-12       | meeting-action-items         | Meeting action items become tasks automatically           | no                    | Blocked: meeting-notes access path |
 | S-13       | email-capture                | Turn emails into linked tasks                             | no                    | Blocked: email capture mechanism |
-| S-14       | photo-capture                | Photo or screenshot to task                               | no                    | After S-04 |
-| S-15       | notes-and-attachments        | Notes and attachments on tasks                            | no                    | After S-02 |
+| S-14       | photo-capture                | Photo or screenshot to task                               | yes                   | Run `/10x-plan photo-capture` |
+| S-15       | notes-and-attachments        | Notes and attachments on tasks                            | yes                   | Run `/10x-plan notes-and-attachments` |
 | S-16       | duplicate-merge-suggestions  | Suggested merges for duplicate captures                   | no                    | After S-13 |
-| S-17       | chat-with-tasks              | Chat with tasks, also from inside a task                  | no                    | After S-04 |
-| S-18       | ai-tool-access               | Access for the owner's AI tools with change log           | no                    | After S-04 |
+| S-17       | chat-with-tasks              | Chat with tasks, also from inside a task                  | yes                   | Run `/10x-plan chat-with-tasks` |
+| S-18       | ai-tool-access               | Access for the owner's AI tools with change log           | yes                   | Run `/10x-plan ai-tool-access` |
 | S-19       | learned-estimates            | Task timer and learned estimates                          | no                    | After S-05 |
 | S-20       | ready-by-forecast            | Ready-by forecast with shareable text                     | no                    | After S-19 |
 | S-21       | stuck-task-decisions         | Stuck-task decisions with AI breakdown                    | no                    | After S-06 |
 | S-22       | wrap-up-and-streaks          | End-of-day wrap-up and plan streaks                       | no                    | After S-06 |
-| S-23       | task-search                  | Search all tasks                                          | no                    | After S-02 |
-| S-24       | habits                       | Habits with check-ins and streaks                         | no                    | After F-01, F-02 |
+| S-23       | task-search                  | Search all tasks                                          | yes                   | Run `/10x-plan task-search` |
+| S-24       | habits                       | Habits with check-ins and streaks                         | yes                   | Run `/10x-plan habits` |
 | S-25       | projects-goals-health        | Projects, goals and project health                        | no                    | After S-20 |
 | S-26       | progress-reports             | Reporting page with AI takeaways                          | no                    | After S-06, S-19 |
 | S-27       | weekly-review                | Weekly summary and guided review                          | no                    | After S-09, S-26 |
-| S-28       | local-recommendations        | Top-3 local recommendations for a task                    | no                    | After S-04 |
+| S-28       | local-recommendations        | Top-3 local recommendations for a task                    | yes                   | Run `/10x-plan local-recommendations`; settle question 5 while planning |
 | S-29       | purchase-options             | Product options for purchase tasks                        | no                    | After S-28 |
 
 ## Open Roadmap Questions
