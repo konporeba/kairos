@@ -6,6 +6,7 @@ import { BuildVersion } from '@/components/build-version';
 import { CalendarImport } from '@/components/calendar-import';
 import { JobWarning } from '@/components/job-warning';
 import { MeetingEditor } from '@/components/meeting-editor';
+import { OverloadBanner } from '@/components/overload-banner';
 import { PlanSlot } from '@/components/plan-slot';
 import { RolloverNote } from '@/components/rollover-note';
 import { TaskRow } from '@/components/task-row';
@@ -19,6 +20,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { buildDayPlan, canMove, dayIsOver, movedOrder, needsApproval, pinFits, plannedOrder } from '@/lib/day-plan';
 import { minutesOf } from '@/lib/settings';
 import { planFor } from '@/lib/day-plans';
+import { overloadOf } from '@/lib/overload';
 import { localDay } from '@/lib/tasks';
 
 const dateLabel = new Intl.DateTimeFormat(undefined, {
@@ -48,6 +50,10 @@ export default function TodayScreen() {
   const plan = useMemo(
     () => buildDayPlan({ tasks, meetings, settings, plan: stored, now }),
     [tasks, meetings, settings, stored, now],
+  );
+  const overload = useMemo(
+    () => overloadOf({ tasks, meetings, settings, plan: stored, now }, plan),
+    [tasks, meetings, settings, stored, now, plan],
   );
   const over = dayIsOver(plan, now);
   const unapproved = needsApproval(plan, stored);
@@ -98,6 +104,7 @@ export default function TodayScreen() {
             </ThemedView>
           </ThemedView>
           <JobWarning />
+          <OverloadBanner day={overload.day} week={overload.week} />
           <CalendarImport date={date} />
           {hasTasks ? (
             unapproved ? (

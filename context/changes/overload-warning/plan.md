@@ -245,25 +245,25 @@ One additive column with a default; existing owners get Mon–Fri. No data chang
 
 #### Automated
 
-- [x] 2.1 Unit tests pass
-- [x] 2.2 Type checking passes
-- [x] 2.3 Linting passes
+- [x] 2.1 Unit tests pass — 3915bbf
+- [x] 2.2 Type checking passes — 3915bbf
+- [x] 2.3 Linting passes — 3915bbf
 
 ### Phase 3: Overload banner on Today
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass
-- [ ] 3.2 Type checking passes
-- [ ] 3.3 Linting passes
-- [ ] 3.4 Web build succeeds
+- [x] 3.1 Unit tests pass
+- [x] 3.2 Type checking passes
+- [x] 3.3 Linting passes
+- [x] 3.4 Web build succeeds
 
 #### Manual
 
-- [ ] 3.5 Overloaded day shows the overage and suggests a low-priority task
-- [ ] 3.6 Defer moves the task, updates the banner, shows ↻1
-- [ ] 3.7 Week line names the right day
-- [ ] 3.8 No banner when everything fits
+- [x] 3.5 Overloaded day shows the overage and suggests a low-priority task
+- [x] 3.6 Defer moves the task, updates the banner, shows ↻1
+- [x] 3.7 Week line names the right day
+- [x] 3.8 No banner when everything fits
 
 ### Phase 4: Production and iPhone checks
 
