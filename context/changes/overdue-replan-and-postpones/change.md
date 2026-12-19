@@ -16,3 +16,5 @@ Owner decisions (2026-12-19): the roll-over moves the due date (a logged, undoab
 Owner decisions (2026-12-19, plan walkthrough): no Undo back to the past date — a rolled-over task offers Move to… (tomorrow or later) instead, and the chosen date replaces the roll-over as one postponement with days to the chosen date. Production deploy and iPhone checks are part of this change (Phase 4). The S-05 production setup this note waited for is done.
 
 Plan approved by the owner on 2026-12-19. Implementation starts after S-05 is archived.
+
+Deviation (phase 1): Move to… replaces the roll-over once — only while the roll-over has not been rescheduled. A second move of the same task, even the same day, is a new owner postponement (the plan said "still sits on the roll-over's date", which a rescheduled roll-over also matches).

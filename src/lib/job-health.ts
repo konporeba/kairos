@@ -23,6 +23,8 @@ export const JOBS: readonly JobDefinition[] = [
   { name: 'nightly-backup', label: 'Nightly backup', intervalMs: 24 * HOUR_MS, graceMs: 2 * HOUR_MS },
   // S-04: sorts captures the device did not get sorted (app closed, offline, AI was down).
   { name: 'ai-sort-sweep', label: 'AI sorting', intervalMs: 5 * MINUTE_MS, graceMs: 30 * MINUTE_MS },
+  // S-06: moves overdue open tasks to today after the owner's midnight, counting each as a postponement.
+  { name: 'rollover', label: 'Overdue roll-over', intervalMs: HOUR_MS, graceMs: 2 * HOUR_MS },
 ];
 
 export type JobRun = {

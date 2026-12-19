@@ -16,6 +16,10 @@ describe('JOBS', () => {
     expect(JOBS).toContainEqual(job);
   });
 
+  it('registers the overdue roll-over: hourly with 2 h grace', () => {
+    expect(JOBS).toContainEqual({ name: 'rollover', label: 'Overdue roll-over', intervalMs: HOUR_MS, graceMs: 2 * HOUR_MS });
+  });
+
   it('has unique job names', () => {
     expect(new Set(JOBS.map((j) => j.name)).size).toBe(JOBS.length);
   });

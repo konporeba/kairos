@@ -273,14 +273,14 @@ New table and job only; no existing data changes until the job runs. Tasks alrea
 
 #### Automated
 
-- [ ] 1.1 Database tests pass
-- [ ] 1.2 Unit tests pass
-- [ ] 1.3 Type checking passes
-- [ ] 1.4 Linting passes
+- [x] 1.1 Database tests pass
+- [x] 1.2 Unit tests pass
+- [x] 1.3 Type checking passes
+- [x] 1.4 Linting passes
 
 #### Manual
 
-- [ ] 1.5 Local roll-over moves a task due yesterday and the job shows OK
+- [x] 1.5 Local roll-over moves a task due yesterday and the job shows OK
 
 ### Phase 2: Postponements on the device
 
