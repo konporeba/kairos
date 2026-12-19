@@ -7,6 +7,7 @@ import { CalendarImport } from '@/components/calendar-import';
 import { JobWarning } from '@/components/job-warning';
 import { MeetingEditor } from '@/components/meeting-editor';
 import { PlanSlot } from '@/components/plan-slot';
+import { RolloverNote } from '@/components/rollover-note';
 import { TaskRow } from '@/components/task-row';
 import { TaskScreen } from '@/components/task-screen';
 import { ThemedText } from '@/components/themed-text';
@@ -165,6 +166,7 @@ export default function TodayScreen() {
           {plan.overflow.map((task) => (
             <View key={task.id}>
               <TaskRow task={task} now={now} />
+              <RolloverNote task={task} now={now} />
               {plan.newTaskIds.includes(task.id) ? (
                 <ThemedText type="small" themeColor="textSecondary" style={styles.newMark}>
                   New

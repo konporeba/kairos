@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/action-button';
 import { AiMark, AiSuggestions } from '@/components/ai-suggestions';
+import { PostponeHistory } from '@/components/postpone-history';
 import { Choice } from '@/components/choice';
 import { TagChip } from '@/components/tag-chip';
 import { TaskChecklist } from '@/components/task-checklist';
@@ -210,6 +211,9 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
         break;
       case 'keywords':
         setKeywordsText(Array.isArray(value) ? value.join(', ') : '');
+        break;
+      case 'due_date':
+        setDue((was) => ({ ...was, date: typeof value === 'string' ? value : null, phrase: '' }));
         break;
     }
   }
@@ -448,6 +452,7 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
       </View>
 
       <DateFields label="Due" draft={due} onChange={setDue} now={now} />
+      <PostponeHistory task={task} onMoved={(date) => takeAiValue('due_date', date)} />
       <DateFields label="Start" draft={start} onChange={setStart} now={now} />
       {dueMoves && startResolved.date ? (
         <ThemedText type="small" themeColor="textSecondary">

@@ -4,6 +4,7 @@
 // "Move to…" on the day of a roll-over replaces it (rescheduledAt set, toDate the chosen date),
 // so it stays one postponement.
 import { dayLabel } from '@/lib/calendar-import';
+import { parseCapture } from '@/lib/capture-parser';
 import type { EntityDef, ServerRow } from '@/lib/sync-model';
 
 export type PostponementKind = 'owner' | 'auto';
@@ -146,4 +147,40 @@ export function historyOf(taskId: string, postponements: readonly Postponement[]
       days: daysBetween(p.fromDate, p.toDate),
       createdAt: p.createdAt,
     }));
+}
+
+/** "YYYY-MM-DD" plus n days. */
+export function addDays(date: string, n: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** Move to…'s quick choices: tomorrow, and the next Monday after today (a week on when today is Monday). */
+export function moveToChoices(today: string): { tomorrow: string; nextMonday: string } {
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+  return { tomorrow: addDays(today, 1), nextMonday: addDays(today, ((8 - weekday) % 7) || 7) };
+}
+
+/**
+ * The date a typed phrase ("fri", "20 dec", "in 3 days") means for Move to…, or why it can't be
+ * used: Move to… only goes forward, from tomorrow on.
+ */
+export function moveToDate(phrase: string, now: Date, today: string): { date: string } | { problem: string } {
+  const date = phrase.trim() ? parseCapture(phrase, now, ['time', 'priority']).dueDate : null;
+  if (!date) return { problem: "Couldn't understand that date — try fri, 20 dec or in 3 days." };
+  if (date <= today) return { problem: 'Pick a day from tomorrow on.' };
+  return { date };
+}
+
+// Per-task stats for every row on screen, worked out once per postponement list.
+const statsCache = new WeakMap<readonly Postponement[], Map<string, PostponeStats>>();
+
+/** postponeStats for every task, cached per list (rows read it once each render). */
+export function statsByTask(postponements: readonly Postponement[]): Map<string, PostponeStats> {
+  let index = statsCache.get(postponements);
+  if (!index) {
+    index = new Map();
+    for (const id of new Set(postponements.map((p) => p.taskId))) index.set(id, postponeStats(id, postponements));
+    statsCache.set(postponements, index);
+  }
+  return index;
 }

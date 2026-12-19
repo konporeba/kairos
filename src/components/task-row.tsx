@@ -1,12 +1,14 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { PostponeBadge } from '@/components/postpone-badge';
 import { TagChip } from '@/components/tag-chip';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useCompleteTask } from '@/hooks/use-complete-task';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
+import { statsByTask } from '@/lib/postponements';
 import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
 import { tagsOf } from '@/lib/tags';
 import { formatDay, formatDue, liveParent, type PendingTask, startedToday } from '@/lib/tasks';
@@ -14,12 +16,12 @@ import { formatDay, formatDue, liveParent, type PendingTask, startedToday } from
 /**
  * Checkbox, title, due date/time (overdue in the accent colour), start date when that is why
  * the task is on Today, its parent's title (for a subtask), tags, checklist and subtask progress,
- * quadrant badge (Q1–Q4), an "AI suggests" mark and a "not synced" mark. The checkbox
+ * quadrant badge (Q1–Q4), the postpone badge (↻3 · 5d), an "AI suggests" mark and a "not synced" mark. The checkbox
  * completes / un-completes; tapping the row opens the editor.
  */
 export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; now: Date; hideParent?: boolean }) {
   const theme = useTheme();
-  const { tags: allTags, taskById, subtasks, suggestedTaskIds } = useTasks();
+  const { tags: allTags, taskById, subtasks, suggestedTaskIds, postponements } = useTasks();
   const completeTask = useCompleteTask();
   const tags = tagsOf(task, allTags);
   const parent = hideParent ? null : liveParent(task, taskById);
@@ -35,6 +37,7 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
   const done = task.completedAt !== null;
   const { quadrant } = quadrantOf(task, now);
   const suggests = !done && suggestedTaskIds.has(task.id);
+  const postponed = statsByTask(postponements).get(task.id);
   const started = !done && startedToday(task, now) && task.startDate ? formatDay(task.startDate, task.startTime, now) : null;
 
   return (
@@ -86,7 +89,7 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
             ))}
           </View>
         ) : null}
-        {due || started || suggests || task.pending ? (
+        {due || started || suggests || postponed || task.pending ? (
           <View style={styles.meta}>
             {due ? (
               <ThemedText
@@ -96,6 +99,7 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
                 {due.overdue ? `Overdue · ${due.label}` : due.label}
               </ThemedText>
             ) : null}
+            <PostponeBadge stats={postponed} />
             {started ? (
               <ThemedText type="small" themeColor="textSecondary">
                 {started === 'Today' ? 'Starts today' : `Started ${started}`}

@@ -2,6 +2,7 @@
 // its before value) or proposes (kind 'suggested', one tap to accept). Rows are written only
 // by the server (public.apply_ai_sort); the owner changes only their status, which syncs like
 // any field. Pure selectors here; the engine turns undo/accept into owner changes.
+import { dayLabel } from '@/lib/calendar-import';
 import type { EntityDef, ServerRow, Source } from '@/lib/sync-model';
 import { type Task, taskEntity } from '@/lib/tasks';
 
@@ -83,6 +84,14 @@ export const aiChangeEntity: EntityDef<AiChange> = {
   },
 };
 
+/**
+ * The nightly overdue roll-over (S-06). Logged here for the record, but not undoable and not in
+ * the AI activity list: a past due date never comes back; the owner picks another with Move to….
+ */
+export function isRollover(change: AiChange): boolean {
+  return change.model === 'rollover';
+}
+
 const FIELD_LABELS: Record<string, string> = {
   title: 'Title',
   list_id: 'List',
@@ -90,6 +99,7 @@ const FIELD_LABELS: Record<string, string> = {
   important: 'Importance',
   urgent: 'Urgency',
   keywords: 'Keywords',
+  due_date: 'Due date',
 };
 
 export function fieldLabel(field: string): string {
@@ -118,6 +128,8 @@ export function describeValue(
       return value === true ? 'Urgent' : value === false ? 'Not urgent' : 'By due date';
     case 'keywords':
       return Array.isArray(value) && value.length > 0 ? value.join(', ') : 'None';
+    case 'due_date':
+      return typeof value === 'string' ? dayLabel(value) : 'No date';
     default:
       return typeof value === 'string' ? `“${value}”` : value == null ? 'None' : JSON.stringify(value);
   }
@@ -137,6 +149,7 @@ export function sameValue(a: unknown, b: unknown): boolean {
 /** Whether an applied change can still be undone: active, and the field still shows the AI's value. */
 export function canUndo(change: AiChange, task: Task | undefined): boolean {
   return (
+    !isRollover(change) &&
     change.kind === 'applied' && change.status === 'active' && task !== undefined && sameValue(taskValue(task, change.field), change.after)
   );
 }
@@ -171,7 +184,7 @@ export function pendingSuggestions(changes: AiChange[], tasks: Task[]): AiChange
 /** Applied changes, newest first, grouped by AI run (batch). */
 export function recentApplied(changes: AiChange[]): AiChange[][] {
   const applied = changes
-    .filter((c) => c.kind === 'applied')
+    .filter((c) => c.kind === 'applied' && !isRollover(c))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || (a.id < b.id ? -1 : 1));
   const groups = new Map<string, AiChange[]>();
   for (const c of applied) {

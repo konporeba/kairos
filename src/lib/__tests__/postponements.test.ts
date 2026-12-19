@@ -1,12 +1,16 @@
 import {
+  addDays,
   canMoveRollover,
   daysBetween,
   historyOf,
+  moveToChoices,
+  moveToDate,
   ordinal,
   type Postponement,
   postponeStats,
   postponementEntity,
   rolloverReason,
+  statsByTask,
 } from '@/lib/postponements';
 
 const T = 'task-1';
@@ -147,5 +151,33 @@ describe('helpers', () => {
 
   it('counts whole days across months', () => {
     expect(daysBetween('2026-12-30', '2027-01-02')).toBe(3);
+  });
+});
+
+describe('Move to…', () => {
+  it('offers tomorrow and the next Monday', () => {
+    expect(moveToChoices('2026-12-19')).toEqual({ tomorrow: '2026-12-20', nextMonday: '2026-12-21' }); // Saturday
+    expect(moveToChoices('2026-12-21')).toEqual({ tomorrow: '2026-12-22', nextMonday: '2026-12-28' }); // Monday
+    expect(moveToChoices('2026-12-20')).toEqual({ tomorrow: '2026-12-21', nextMonday: '2026-12-21' }); // Sunday
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+  });
+
+  it('reads a typed date, from tomorrow on only', () => {
+    const now = new Date(2026, 11, 19, 10, 0); // Saturday 19 Dec
+    expect(moveToDate('in 3 days', now, '2026-12-19')).toEqual({ date: '2026-12-22' });
+    expect(moveToDate('today', now, '2026-12-19')).toEqual({ problem: 'Pick a day from tomorrow on.' });
+    expect(moveToDate('banana', now, '2026-12-19')).toHaveProperty('problem');
+    expect(moveToDate('', now, '2026-12-19')).toHaveProperty('problem');
+  });
+});
+
+describe('statsByTask', () => {
+  it('indexes stats per task and reuses the result for the same list', () => {
+    const rows = [...threeRollovers(), p({ taskId: 'task-2', kind: 'owner' })];
+    const index = statsByTask(rows);
+    expect(index.get(T)).toEqual({ count: 3, days: 3, chronic: true });
+    expect(index.get('task-2')?.count).toBe(1);
+    expect(index.get('none')).toBeUndefined();
+    expect(statsByTask(rows)).toBe(index);
   });
 });

@@ -286,29 +286,29 @@ New table and job only; no existing data changes until the job runs. Tasks alrea
 
 #### Automated
 
-- [x] 2.1 Unit tests pass
-- [x] 2.2 Type checking passes
-- [x] 2.3 Linting passes
+- [x] 2.1 Unit tests pass — 4cdc461
+- [x] 2.2 Type checking passes — 4cdc461
+- [x] 2.3 Linting passes — 4cdc461
 
 #### Manual
 
-- [x] 2.4 Web app syncs postponements without errors
+- [x] 2.4 Web app syncs postponements without errors — 4cdc461
 
 ### Phase 3: Reason, badge, history and Move to… on screen
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass
-- [ ] 3.2 Type checking passes
-- [ ] 3.3 Linting passes
-- [ ] 3.4 Web build succeeds
+- [x] 3.1 Unit tests pass
+- [x] 3.2 Type checking passes
+- [x] 3.3 Linting passes
+- [x] 3.4 Web build succeeds
 
 #### Manual
 
-- [ ] 3.5 Rolled-over task shows its reason and badge
-- [ ] 3.6 Chronic marker at 3, not at 2
-- [ ] 3.7 Move to… sets the chosen date and keeps one postponement
-- [ ] 3.8 Own later move counts; earlier move doesn't
+- [x] 3.5 Rolled-over task shows its reason and badge
+- [x] 3.6 Chronic marker at 3, not at 2
+- [x] 3.7 Move to… sets the chosen date and keeps one postponement
+- [x] 3.8 Own later move counts; earlier move doesn't
 
 ### Phase 4: Production and iPhone checks
 
