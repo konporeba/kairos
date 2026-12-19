@@ -1,0 +1,149 @@
+// Postponements on the device (S-06): each slip of a task's due date to a later day, by the
+// nightly roll-over ('auto') or by the owner ('owner'). Rows are written only by the server
+// (trigger and roll-over job); the device reads them and derives counts with pure selectors.
+// "Move to…" on the day of a roll-over replaces it (rescheduledAt set, toDate the chosen date),
+// so it stays one postponement.
+import { dayLabel } from '@/lib/calendar-import';
+import type { EntityDef, ServerRow } from '@/lib/sync-model';
+
+export type PostponementKind = 'owner' | 'auto';
+
+export type Postponement = {
+  id: string;
+  taskId: string;
+  /** "YYYY-MM-DD" */
+  fromDate: string;
+  /** "YYYY-MM-DD", always after fromDate. */
+  toDate: string;
+  kind: PostponementKind;
+  /** Server-written, e.g. "Moved from Mon 15 Dec — not done" (roll-overs only). */
+  reason: string | null;
+  aiChangeId: string | null;
+  /** When the owner chose another date for this roll-over on its day (Move to…). */
+  rescheduledAt: string | null;
+  createdAt: string;
+  fieldEditedAt: Record<string, string>;
+  fieldSource: Record<string, never>;
+};
+
+type PostponementRow = {
+  id: string;
+  task_id: string;
+  from_date: string;
+  to_date: string;
+  kind: PostponementKind;
+  reason: string | null;
+  ai_change_id: string | null;
+  rescheduled_at: string | null;
+  created_at: string;
+};
+
+/** Postponed this many times or more: chronic (FR-028), and later the stuck-task prompt (S-21). */
+export const CHRONIC_AT = 3;
+
+export const postponementEntity: EntityDef<Postponement> = {
+  name: 'postponement',
+  table: 'postponements',
+  columns: 'id, task_id, from_date, to_date, kind, reason, ai_change_id, rescheduled_at, created_at, updated_at',
+  fromRow(raw: ServerRow) {
+    const row = raw as PostponementRow;
+    return {
+      id: row.id,
+      taskId: row.task_id,
+      fromDate: row.from_date,
+      toDate: row.to_date,
+      kind: row.kind,
+      reason: row.reason ?? null,
+      aiChangeId: row.ai_change_id ?? null,
+      rescheduledAt: row.rescheduled_at ?? null,
+      createdAt: row.created_at,
+      fieldEditedAt: {},
+      fieldSource: {},
+    };
+  },
+  // Only the server writes postponements.
+  fieldToKey: {},
+  create: () => null,
+  normalise: (row) => row,
+  // A few rows per task a year: keep them all, so counts are complete.
+  keep: () => true,
+  fullFetchFilters: () => [],
+};
+
+const DAY_MS = 86_400_000;
+
+/** Whole days from one "YYYY-MM-DD" to another. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+}
+
+/** A task's postponements, oldest first. */
+function ofTask(taskId: string, postponements: readonly Postponement[]): Postponement[] {
+  return postponements
+    .filter((p) => p.taskId === taskId)
+    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1));
+}
+
+export type PostponeStats = { count: number; days: number; chronic: boolean };
+
+/** How often a task was postponed, the days it slipped in total, and whether that is chronic. */
+export function postponeStats(taskId: string, postponements: readonly Postponement[]): PostponeStats {
+  const own = ofTask(taskId, postponements);
+  const days = own.reduce((sum, p) => sum + daysBetween(p.fromDate, p.toDate), 0);
+  return { count: own.length, days, chronic: own.length >= CHRONIC_AT };
+}
+
+/** 1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st … */
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const suffix = teen ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th';
+  return `${n}${suffix}`;
+}
+
+/** The newest postponement, when it is a roll-over to `today` the owner has not moved (Move to… offered). */
+function todaysRollover(taskId: string, today: string, postponements: readonly Postponement[]): Postponement | null {
+  const own = ofTask(taskId, postponements);
+  const last = own[own.length - 1];
+  return last && last.kind === 'auto' && last.toDate === today && !last.rescheduledAt ? last : null;
+}
+
+/**
+ * The line under a task the roll-over moved to today, e.g. "Moved from Mon 15 Dec — not done ·
+ * 3rd postponement, 5 days late"; null when it was not rolled over today (or was moved since).
+ */
+export function rolloverReason(taskId: string, today: string, postponements: readonly Postponement[]): string | null {
+  const rollover = todaysRollover(taskId, today, postponements);
+  if (!rollover) return null;
+  const { count, days } = postponeStats(taskId, postponements);
+  const head = rollover.reason ?? `Moved from ${dayLabel(rollover.fromDate)} — not done`;
+  return `${head} · ${ordinal(count)} postponement, ${days} day${days === 1 ? '' : 's'} late`;
+}
+
+/** Whether "Move to…" is offered: the task was rolled over today and still sits on that date. */
+export function canMoveRollover(taskId: string, today: string, postponements: readonly Postponement[]): boolean {
+  return todaysRollover(taskId, today, postponements) !== null;
+}
+
+export type HistoryEntry = {
+  id: string;
+  /** "rolled over", "rolled over, then you chose Fri 25 Dec" or "by you". */
+  by: string;
+  fromDate: string;
+  toDate: string;
+  days: number;
+  createdAt: string;
+};
+
+/** A task's postponements for its history list, newest first. */
+export function historyOf(taskId: string, postponements: readonly Postponement[]): HistoryEntry[] {
+  return ofTask(taskId, postponements)
+    .reverse()
+    .map((p) => ({
+      id: p.id,
+      by: p.kind === 'owner' ? 'by you' : p.rescheduledAt ? `rolled over, then you chose ${dayLabel(p.toDate)}` : 'rolled over',
+      fromDate: p.fromDate,
+      toDate: p.toDate,
+      days: daysBetween(p.fromDate, p.toDate),
+      createdAt: p.createdAt,
+    }));
+}

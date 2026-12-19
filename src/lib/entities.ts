@@ -3,6 +3,7 @@ import { type AiChange, aiChangeEntity } from '@/lib/ai-changes';
 import { type DayPlan, dayPlanEntity } from '@/lib/day-plans';
 import { type Folder, folderEntity, type List, listEntity } from '@/lib/lists';
 import { type Meeting, meetingEntity } from '@/lib/meetings';
+import { type Postponement, postponementEntity } from '@/lib/postponements';
 import { type Settings, settingEntity } from '@/lib/settings';
 import type { EntityDef, EntityName } from '@/lib/sync-model';
 import { type Tag, tagEntity } from '@/lib/tags';
@@ -18,6 +19,7 @@ export type EntityRows = {
   setting: Settings[];
   meeting: Meeting[];
   day_plan: DayPlan[];
+  postponement: Postponement[];
 };
 
 export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } = {
@@ -29,10 +31,11 @@ export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } =
   setting: settingEntity,
   meeting: meetingEntity,
   day_plan: dayPlanEntity,
+  postponement: postponementEntity,
 };
 
 export const ENTITY_NAMES = Object.keys(ENTITIES) as EntityName[];
 
 export function emptyRows(): EntityRows {
-  return { folder: [], list: [], tag: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [] };
+  return { folder: [], list: [], tag: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [], postponement: [] };
 }

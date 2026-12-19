@@ -273,26 +273,26 @@ New table and job only; no existing data changes until the job runs. Tasks alrea
 
 #### Automated
 
-- [x] 1.1 Database tests pass
-- [x] 1.2 Unit tests pass
-- [x] 1.3 Type checking passes
-- [x] 1.4 Linting passes
+- [x] 1.1 Database tests pass — 8857789
+- [x] 1.2 Unit tests pass — 8857789
+- [x] 1.3 Type checking passes — 8857789
+- [x] 1.4 Linting passes — 8857789
 
 #### Manual
 
-- [x] 1.5 Local roll-over moves a task due yesterday and the job shows OK
+- [x] 1.5 Local roll-over moves a task due yesterday and the job shows OK — 8857789
 
 ### Phase 2: Postponements on the device
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass
-- [ ] 2.2 Type checking passes
-- [ ] 2.3 Linting passes
+- [x] 2.1 Unit tests pass
+- [x] 2.2 Type checking passes
+- [x] 2.3 Linting passes
 
 #### Manual
 
-- [ ] 2.4 Web app syncs postponements without errors
+- [x] 2.4 Web app syncs postponements without errors
 
 ### Phase 3: Reason, badge, history and Move to… on screen
 

@@ -8,6 +8,7 @@
 // are unit-tested.
 import { type DayPlan, type DayPlanFields, dayPlanId } from '@/lib/day-plans';
 import type { Meeting, MeetingFields, MeetingSource } from '@/lib/meetings';
+import type { Postponement } from '@/lib/postponements';
 import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
 import type { Declined } from '@/lib/ai-preview';
 import { acceptedValue, type AiChange, canUndo, suggestionFresh } from '@/lib/ai-changes';
@@ -96,6 +97,8 @@ export type SyncEngineState = {
   settings: Settings;
   meetings: Pending<Meeting>[];
   dayPlans: Pending<DayPlan>[];
+  /** Due-date slips (S-06), server-written. */
+  postponements: Pending<Postponement>[];
   pendingCount: number;
   /** Edit time of the oldest unsynced change. */
   oldestPendingAt: string | null;
@@ -182,6 +185,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       settings: settingsOf(visible.setting, ownerId),
       meetings: visible.meeting,
       dayPlans: visible.day_plan,
+      postponements: visible.postponement,
       pendingCount: outbox.length,
       oldestPendingAt: outbox[0]?.edited_at ?? null,
       syncState,

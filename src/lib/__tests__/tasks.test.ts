@@ -196,6 +196,16 @@ describe('applyChanges', () => {
     expect(result.title).toBe('Call Bob');
   });
 
+  it('lets an offline due-date edit made before the nightly roll-over win, like the server (S-06)', () => {
+    const rolled = task({
+      dueDate: '2026-12-19',
+      fieldEditedAt: { captured_at: at(14, 9), due_date: at(19, 0, 5) },
+      fieldSource: { captured_at: 'owner', due_date: 'ai' },
+    });
+    const [result] = applyChanges([rolled], [change(rolled.id, at(18, 22), { due_date: '2026-12-20' })]);
+    expect(result).toMatchObject({ dueDate: '2026-12-20', fieldSource: { due_date: 'owner' } });
+  });
+
   it('ignores a change older than the field\'s last edit, like the server', () => {
     const a = task({ title: 'newer', fieldEditedAt: { title: at(14, 11) } });
     const [result] = applyChanges([a], [change(a.id, at(14, 10), { title: 'older' })]);
