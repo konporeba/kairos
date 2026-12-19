@@ -48,7 +48,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-03 | import-active-tasks          | import lists, tags and active tasks from the current task app          | S-02, F-03     | FR-019                           | proposed |
 | S-04 | ai-auto-sort                 | have new tasks sorted automatically, confirm unsure ones, undo any AI change | S-02     | FR-007, FR-008                   | done |
 | S-05 | ai-day-plan                  | approve an AI-built, re-flowing day plan around meetings read from a calendar screenshot | S-04, F-03 | US-01, FR-021, FR-035 | done |
-| S-06 | overdue-replan-and-postpones | see overdue tasks re-placed with a reason and each task's postpone count | S-05         | FR-024, FR-028                   | planned |
+| S-06 | overdue-replan-and-postpones | see overdue tasks re-placed with a reason and each task's postpone count | S-05         | FR-024, FR-028                   | in-progress |
 | S-07 | overload-warning             | be warned when a day or week is overbooked, with deferral suggestions  | S-05           | FR-023                           | proposed |
 | S-08 | calendar-board-matrix-views  | view tasks as Calendar blocks, Kanban and Eisenhower matrix            | S-04           | FR-020                           | proposed |
 | S-09 | ai-week-plan                 | approve an AI plan for next week placed as blocks in the calendar view | S-05, S-08     | FR-022                           | proposed |
@@ -89,7 +89,7 @@ Navigation aid — groups items that share a Prerequisites chain (`→` = depend
 
 What was in place when the roadmap was written, `2026-12-13` (auto-researched + user-confirmed). Kept as the starting point; it is not updated.
 
-**State on 2026-12-19:** F-01–F-03, S-01, S-02 and S-04 are done and archived. S-05 is live in production with one manual check left (morning planning under 5 minutes). S-06 is planned and waits for the owner's approval. Production runs the web app on Cloudflare Workers (deployed from `main` by CI) and Supabase Free with all migrations applied; the `ai-sort`, `ai-preview` and `read-calendar` functions are deployed, their keys are set as function secrets, and the `ai_sort` sweep and nightly backup report to `job_runs`.
+**State on 2026-12-19:** F-01–F-03, S-01, S-02, S-04 and S-05 (the north star) are done and archived. S-06 is approved and being built. Production runs the web app on Cloudflare Workers (deployed from `main` by CI) and Supabase Free with all migrations applied; the `ai-sort`, `ai-preview` and `read-calendar` functions are deployed, their keys are set as function secrets, and the `ai_sort` sweep and nightly backup report to `job_runs`.
 
 - **Frontend:** partial — Expo Router app shell with template demo screens (`src/app/index.tsx`, `src/app/explore.tsx`); no Kairos screens yet.
 - **Backend / API:** absent — no backend project or functions (planned per tech-stack.md).
@@ -213,7 +213,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Auto-moves must count as postponements, or the motivation features downstream measure nothing.
-- **Status:** planned
+- **Status:** in-progress
 
 ### S-07: Overload warning
 
@@ -509,11 +509,11 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 | S-02       | organise-tasks               | Folders, lists, tags, subtasks, checklists, dates         | done                  | Archived 2026-12-15 |
 | S-03       | import-active-tasks          | Import active tasks from the current task app             | no                    | Deferred by the owner: import last |
 | S-04       | ai-auto-sort                 | AI auto-sort with confidence, change log and undo         | done                  | Archived 2026-12-19 |
-| S-05       | ai-day-plan                  | AI morning day plan around meetings (north star)          | in progress           | Live; one manual check left |
-| S-06       | overdue-replan-and-postpones | Auto re-plan overdue tasks and count postponements        | planned               | Plan written; waits for owner approval |
-| S-07       | overload-warning             | Warn when a day or week is overbooked                     | no                    | After S-05 |
+| S-05       | ai-day-plan                  | AI morning day plan around meetings (north star)          | done                  | Archived 2026-12-19 |
+| S-06       | overdue-replan-and-postpones | Auto re-plan overdue tasks and count postponements        | in progress           | Plan approved 2026-12-19; building |
+| S-07       | overload-warning             | Warn when a day or week is overbooked                     | yes                   | Run `/10x-plan overload-warning` |
 | S-08       | calendar-board-matrix-views  | Calendar, Kanban and Eisenhower views                     | yes                   | Run `/10x-plan calendar-board-matrix-views` |
-| S-09       | ai-week-plan                 | AI plan for next week in the calendar view                | no                    | After S-05, S-08 |
+| S-09       | ai-week-plan                 | AI plan for next week in the calendar view                | no                    | After S-08 |
 | S-10       | recurring-and-reminders      | Recurring tasks and reminders on iPhone and web           | yes                   | Run `/10x-plan recurring-and-reminders`; check EU push early (question 6) |
 | S-11       | waiting-for-follow-ups       | Waiting-for tracking with follow-up nudges                | no                    | After S-10 |
 | S-12       | meeting-action-items         | Meeting action items become tasks automatically           | no                    | Blocked: meeting-notes access path |
@@ -523,7 +523,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 | S-16       | duplicate-merge-suggestions  | Suggested merges for duplicate captures                   | no                    | After S-13 |
 | S-17       | chat-with-tasks              | Chat with tasks, also from inside a task                  | yes                   | Run `/10x-plan chat-with-tasks` |
 | S-18       | ai-tool-access               | Access for the owner's AI tools with change log           | yes                   | Run `/10x-plan ai-tool-access` |
-| S-19       | learned-estimates            | Task timer and learned estimates                          | no                    | After S-05 |
+| S-19       | learned-estimates            | Task timer and learned estimates                          | yes                   | Run `/10x-plan learned-estimates` |
 | S-20       | ready-by-forecast            | Ready-by forecast with shareable text                     | no                    | After S-19 |
 | S-21       | stuck-task-decisions         | Stuck-task decisions with AI breakdown                    | no                    | After S-06 |
 | S-22       | wrap-up-and-streaks          | End-of-day wrap-up and plan streaks                       | no                    | After S-06 |
