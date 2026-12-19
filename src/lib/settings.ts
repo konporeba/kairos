@@ -29,6 +29,22 @@ export function hhmm(value: unknown): string | null {
   return `${String(h).padStart(2, '0')}:${m[2]}`;
 }
 
+/**
+ * "HH:MM" from what the owner typed. The iPhone number keypad has no colon, so digits alone
+ * work too ("9" → 09:00, "930" → 09:30, "0930" → 09:30), as do "9.30", "9,30" and "9 30".
+ */
+export function typedTime(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  const exact = hhmm(text);
+  if (exact) return exact;
+  const sep = /^(\d{1,2})[.,\s](\d{2})$/.exec(text);
+  if (sep) return hhmm(`${sep[1]}:${sep[2]}`);
+  if (!/^\d{1,4}$/.test(text)) return null;
+  if (text.length <= 2) return hhmm(`${text}:00`);
+  return hhmm(`${text.slice(0, -2)}:${text.slice(-2)}`);
+}
+
 /** Minutes since midnight of an "HH:MM". */
 export function minutesOf(time: string): number {
   const [h, m] = time.split(':').map(Number);
@@ -75,8 +91,8 @@ export function settingsOf(rows: Settings[], ownerId: string): Settings {
  * before it ends, and the best hours sit inside the work day.
  */
 export function hoursProblem(h: { workStart: string; workEnd: string; bestStart: string; bestEnd: string }): string | null {
-  const [ws, we, bs, be] = [h.workStart, h.workEnd, h.bestStart, h.bestEnd].map(hhmm);
-  if (!ws || !we || !bs || !be) return 'Use times like 08:00.';
+  const [ws, we, bs, be] = [h.workStart, h.workEnd, h.bestStart, h.bestEnd].map(typedTime);
+  if (!ws || !we || !bs || !be) return 'Use times like 08:00 (or just 0800).';
   if (minutesOf(ws) >= minutesOf(we)) return 'The work day must start before it ends.';
   if (minutesOf(bs) >= minutesOf(be)) return 'Best hours must start before they end.';
   if (minutesOf(bs) < minutesOf(ws) || minutesOf(be) > minutesOf(we)) return 'Best hours must be inside the work day.';

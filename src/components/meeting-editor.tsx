@@ -3,17 +3,18 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
+import { TimeInput } from '@/components/time-input';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import type { Meeting } from '@/lib/meetings';
-import { hhmm, minutesOf } from '@/lib/settings';
+import { minutesOf, typedTime } from '@/lib/settings';
 
 /** Why a meeting can't be saved, or null. */
 export function meetingProblem(startsAt: string, endsAt: string): string | null {
-  const s = hhmm(startsAt);
-  const e = hhmm(endsAt);
-  if (!s || !e) return 'Use times like 09:30.';
+  const s = typedTime(startsAt);
+  const e = typedTime(endsAt);
+  if (!s || !e) return 'Use times like 09:30 (or just 0930).';
   if (minutesOf(s) >= minutesOf(e)) return 'A meeting must start before it ends.';
   return null;
 }
@@ -44,8 +45,8 @@ export function MeetingEditor({
       setProblem(found);
       return;
     }
-    const s = hhmm(startsAt) as string;
-    const e = hhmm(endsAt) as string;
+    const s = typedTime(startsAt) as string;
+    const e = typedTime(endsAt) as string;
     const t = title.trim();
     if (meeting) {
       const fields: Record<string, string> = {};
@@ -71,20 +72,16 @@ export function MeetingEditor({
         onChangeText={setTitle}
       />
       <View style={styles.row}>
-        <ThemedTextInput
+        <TimeInput
           accessibilityLabel="Starts"
           placeholder="Starts 09:00"
-          inputMode="numeric"
-          maxLength={5}
           value={startsAt}
           onChangeText={setStartsAt}
           style={styles.time}
         />
-        <ThemedTextInput
+        <TimeInput
           accessibilityLabel="Ends"
           placeholder="Ends 10:00"
-          inputMode="numeric"
-          maxLength={5}
           value={endsAt}
           onChangeText={setEndsAt}
           onSubmitEditing={save}

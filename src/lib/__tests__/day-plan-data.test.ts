@@ -1,7 +1,7 @@
 import { dayPlanEntity, dayPlanId, pinsOf, planFor } from '@/lib/day-plans';
 import { emptyRows } from '@/lib/entities';
 import { meetingEntity, meetingsOn } from '@/lib/meetings';
-import { DEFAULT_HOURS, hhmm, hoursProblem, settingEntity, settingsOf } from '@/lib/settings';
+import { DEFAULT_HOURS, hhmm, hoursProblem, settingEntity, settingsOf, typedTime } from '@/lib/settings';
 import { overlay, type Change } from '@/lib/sync-model';
 
 const OWNER = 'a0000000-0000-4000-8000-000000000001';
@@ -98,5 +98,30 @@ describe('day plans', () => {
 
   it('new entities start empty in stored rows', () => {
     expect(emptyRows()).toMatchObject({ setting: [], meeting: [], day_plan: [] });
+  });
+});
+
+describe('typedTime', () => {
+  it('reads times typed on the number keypad, without a colon', () => {
+    expect(typedTime('0900')).toBe('09:00');
+    expect(typedTime('930')).toBe('09:30');
+    expect(typedTime('9')).toBe('09:00');
+    expect(typedTime('17')).toBe('17:00');
+    expect(typedTime('1745')).toBe('17:45');
+  });
+
+  it('reads colon and separator forms', () => {
+    expect(typedTime('9:05')).toBe('09:05');
+    expect(typedTime('9.30')).toBe('09:30');
+    expect(typedTime('9,30')).toBe('09:30');
+    expect(typedTime('08:00:00')).toBe('08:00');
+  });
+
+  it('refuses what is not a time', () => {
+    expect(typedTime('2400')).toBeNull();
+    expect(typedTime('960')).toBeNull();
+    expect(typedTime('')).toBeNull();
+    expect(typedTime('12345')).toBeNull();
+    expect(typedTime('9am')).toBeNull();
   });
 });

@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedTextInput } from '@/components/themed-text-input';
+import { TimeInput } from '@/components/time-input';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
-import { hhmm, hoursProblem, type SettingFields } from '@/lib/settings';
+import { hoursProblem, typedTime, type SettingFields } from '@/lib/settings';
 
 type Hours = { workStart: string; workEnd: string; bestStart: string; bestEnd: string };
 
@@ -57,7 +57,7 @@ export function WorkHours() {
     }
     const changed: SettingFields = {};
     for (const { key, field } of FIELDS) {
-      const value = hhmm(draft[key]) as string;
+      const value = typedTime(draft[key]) as string;
       if (value !== settings[key]) changed[field] = value;
     }
     if (Object.keys(changed).length > 0) await setHours(changed);
@@ -76,12 +76,10 @@ export function WorkHours() {
             <ThemedText type="small" themeColor="textSecondary">
               {label}
             </ThemedText>
-            <ThemedTextInput
+            <TimeInput
               accessibilityLabel={label}
               value={draft[key]}
               placeholder="08:00"
-              inputMode="numeric"
-              maxLength={5}
               onChangeText={(text) => setDraft({ ...draft, [key]: text })}
               onSubmitEditing={save}
             />

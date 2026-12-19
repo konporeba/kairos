@@ -3,11 +3,11 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { TaskRow } from '@/components/task-row';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedTextInput } from '@/components/themed-text-input';
+import { TimeInput } from '@/components/time-input';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { Slot } from '@/lib/day-plan';
-import { hhmm } from '@/lib/settings';
+import { typedTime } from '@/lib/settings';
 import type { PendingTask } from '@/lib/tasks';
 
 export type SlotActions = {
@@ -129,11 +129,9 @@ export function PlanSlot({
               </>
             ) : (
               <>
-                <ThemedTextInput
+                <TimeInput
                   accessibilityLabel={`Pin "${title}" at`}
                   value={pinAt}
-                  inputMode="numeric"
-                  maxLength={5}
                   autoFocus
                   placeholder={slot.start}
                   onChangeText={setPinAt}
@@ -170,7 +168,7 @@ export function PlanSlot({
   );
 
   function savePin() {
-    const at = hhmm(pinAt === '' ? slot.start : pinAt);
+    const at = typedTime(pinAt === '' ? slot.start : pinAt);
     if (!at) {
       setProblem('Use a time like 15:00.');
       return;
