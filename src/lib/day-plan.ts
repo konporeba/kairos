@@ -134,6 +134,11 @@ function firstFit(free: Range[], minutes: number, within?: Range, endBy?: number
   return null;
 }
 
+/** Minutes the planner gives a task (its duration, else the 30-minute default). */
+export function taskMinutes(task: Task): number {
+  return lengthOf(task).minutes;
+}
+
 /** Duration in minutes, and whether it is the default. */
 function lengthOf(task: Task): { minutes: number; estimated: boolean } {
   return task.durationMinutes && task.durationMinutes > 0
