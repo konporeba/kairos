@@ -323,5 +323,5 @@ These replace the matching text above; the phase blocks are kept as written.
 
 #### Manual
 
-- [ ] 4.3 A real work-calendar screenshot produces the right meetings and the plan flows around them
-- [ ] 4.4 Without network or key, the failure message shows and the plan is unaffected
+- [x] 4.3 A real work-calendar screenshot produces the right meetings and the plan flows around them — verified on iPhone 2026-12-19
+- [x] 4.4 Without network or key, the failure message shows and the plan is unaffected — verified on iPhone 2026-12-19
