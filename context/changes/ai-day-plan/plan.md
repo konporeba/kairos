@@ -312,7 +312,7 @@ These replace the matching text above; the phase blocks are kept as written.
 #### Manual
 
 - [x] 3.3 Approving on the iPhone, then adding a task on the web, shows it as "new" on both — verified on iPhone 2026-12-19
-- [ ] 3.4 Daily planning takes under 5 minutes, mostly approving
+- [x] 3.4 Daily planning takes under 5 minutes, mostly approving — verified by the owner 2026-12-19
 
 ### Phase 4: Reading a calendar screenshot
 
