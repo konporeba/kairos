@@ -17,8 +17,8 @@ Overdue tasks are moved to today automatically every night, each with a one-line
 
 - Shortly after local midnight (owner's settings time zone), every open, not-deleted task whose due date has passed has its due date set to today (time of day kept), logged in `ai_changes` (`model: 'rollover'`) with before/after, and recorded in a new `postponements` table with kind `auto` and a reason.
 - Whenever a due date set by the owner moves to a later day, a `postponements` row with kind `owner` is recorded (moving earlier, changing only the time, or clearing the date records nothing).
-- On every device: each task's postpone count, total days slipped and chronic flag (count ≥ 3) are shown as a badge on rows and plan slots; plan slots for tasks rolled over today show the reason line; the task screen lists every move and offers Undo for the latest roll-over.
-- Undoing a roll-over restores the old due date and drops that postponement from the counts.
+- On every device: each task's postpone count, total days slipped and chronic flag (count ≥ 3) are shown as a badge on rows and plan slots; plan slots for tasks rolled over today show the reason line; the task screen lists every move.
+- A task rolled over today offers **Move to…** (Tomorrow, Next Monday, Pick a date; tomorrow or later only) on its Today reason line and on the task screen. The chosen date replaces the roll-over: still one postponement, its days counted from the original due date to the chosen one. There is no Undo back to the old, past date (owner decision 2026-12-19: an overdue task should never come back).
 - `rollover` is listed in `JOBS`, so a failing or stopped roll-over shows the existing job warning.
 
 ### Key Discoveries:
@@ -35,23 +35,24 @@ Overdue tasks are moved to today automatically every night, each with a one-line
 - No change to the device's "Today" clock; the job uses the settings time zone, so a device in another time zone can briefly disagree.
 - Clearing a due date, moving it earlier, or changing only its time are not postponements.
 - No catch-up of days the job did not run: a task moved after a 3-day gap counts once with 3 days.
-- No production migration or deploy in this change's phases (that waits with S-04/S-05 for the owner's yes).
+- No Undo that restores a past due date (replaced by Move to…).
 
 ## Implementation Approach
 
-Server first: a `postponements` table plus two writers — an `after update` trigger on `tasks` for owner moves later, and an hourly `jobs.rollover_overdue()` that moves overdue due dates, logs each in `ai_changes` and `postponements`, and writes `job_runs`. Then the device syncs postponements read-only and derives counts with pure, tested selectors. Finally the screens show the badge, reason, history and Undo, reusing the existing undo path.
+Server first: a `postponements` table plus two writers — an `after update` trigger on `tasks` for owner moves later, and an hourly `jobs.rollover_overdue()` that moves overdue due dates, logs each in `ai_changes` and `postponements`, and writes `job_runs`. Then the device syncs postponements read-only and derives counts with pure, tested selectors. Finally the screens show the badge, reason, history and Move to…, which saves the chosen date through the existing task update.
 
 ## Critical Implementation Details
 
-- **Counting undone roll-overs**: a postponement of kind `auto` keeps the id of its `ai_changes` row (`ai_change_id`); on the device, counts skip postponements whose change is `undone`. The undo writes the earlier date as an owner change, which the trigger ignores (not later), so nothing double-counts.
+- **Move to… replaces the roll-over (one postponement)**: when the owner moves a due date later and the task's newest `auto` postponement has `to_date = old.due_date` and was created on the owner's current local day (settings time zone), the trigger updates that row (`to_date = new.due_date`, `rescheduled_at = now()`) instead of inserting a new one. A move on any later day is a new `owner` postponement. Because no past date is ever restored, the hourly job can't re-roll an "undone" task.
+- **No Undo for roll-overs**: roll-over entries stay in `ai_changes` (before/after, the audit trail FR-008 needs) but are not listed in the AI-applied list with Undo; the "Postponed" section is their only place, with Move to….
 - **Idempotence**: the job runs hourly; it only touches tasks with `due_date < today(owner tz)`, and a moved task's due date becomes today, so each task moves at most once per local day. Two overlapping runs must not double-move — lock per owner (`pg_try_advisory_xact_lock`) or update with `where due_date < today` and use the returned rows only.
-- **Stamps**: the job sets `field_edited_at.due_date = now()` and `field_source.due_date = 'ai'` so per-field merge treats it like any server change; an older offline owner edit loses to it (documented).
+- **Stamps**: the job sets `field_edited_at.due_date = now()` and `field_source.due_date = 'ai'`. Since the S-04 review fix (F3), an owner edit stamped after the task's capture beats an AI-set field, so an offline owner edit of the due date made before the roll-over still wins when it syncs. That is the intended outcome (owner wins); the server (`sync.apply_task_change`) and the device (`taskEntity.mayApply`) must agree, so Phase 1 tests the case on both.
 
 ## Phase 1: Postponement record and nightly roll-over (server)
 
 ### Overview
 
-Store postponements, record owner moves later, and roll overdue tasks to today every night with a logged, undoable change.
+Store postponements, record owner moves later, and roll overdue tasks to today every night with a logged change.
 
 ### Changes Required:
 
@@ -62,8 +63,8 @@ Store postponements, record owner moves later, and roll overdue tasks to today e
 **Intent**: Add the `postponements` table, the owner-move trigger and the roll-over job.
 
 **Contract**:
-- `public.postponements (id uuid pk, owner_id uuid → auth.users, task_id uuid → tasks on delete cascade, from_date date not null, to_date date not null check (to_date > from_date), kind text check in ('owner','auto'), reason text, ai_change_id uuid null → ai_changes on delete set null, created_at, updated_at)`; index `(owner_id, updated_at)`; RLS on with an owner-only select policy; `revoke all` from anon/authenticated, `grant select` to authenticated (no device writes); `set_updated_at` trigger.
-- `public.record_owner_postponement()` trigger function, `security definer`, `search_path = ''`, `after update of due_date on public.tasks for each row`: inserts kind `owner` when `old.due_date is not null and new.due_date > old.due_date and new.field_source ->> 'due_date' = 'owner'`.
+- `public.postponements (id uuid pk, owner_id uuid → auth.users, task_id uuid → tasks on delete cascade, from_date date not null, to_date date not null check (to_date > from_date), kind text check in ('owner','auto'), reason text, ai_change_id uuid null → ai_changes on delete set null, rescheduled_at timestamptz null, created_at, updated_at)`; index `(owner_id, updated_at)`; RLS on with an owner-only select policy; `revoke all` from anon/authenticated, `grant select` to authenticated (no device writes); `set_updated_at` trigger.
+- `public.record_owner_postponement()` trigger function, `security definer`, `search_path = ''`, `after update of due_date on public.tasks for each row`, acting only when `old.due_date is not null and new.due_date > old.due_date and new.field_source ->> 'due_date' = 'owner'`: if the task's newest `auto` postponement has `to_date = old.due_date` and was created on the owner's current local day, update it (`to_date`, `rescheduled_at`); otherwise insert kind `owner`.
 - `jobs.rollover_overdue()`: for each owner, `today := (now() at time zone owner_settings.time_zone)::date`; for each task with `completed_at is null and deleted_at is null and due_date < today`: set `due_date = today` (keep `due_time`), stamp `field_edited_at`/`field_source` (`'ai'`) for `due_date`, insert an `ai_changes` row (`field 'due_date'`, before/after as JSON dates, `kind 'applied'`, `model 'rollover'`, `confidence null`), insert a `postponements` row (kind `auto`, reason, `ai_change_id`). Reason: `Moved from <Dy D Mon> — not done` (the device adds the ordinal). Writes one `job_runs` row per owner (`job_name 'rollover'`, ok with a count in `detail`, or failed with the error) and deletes its runs older than 14 days.
 - `cron.schedule('rollover', '5 * * * *', 'select jobs.rollover_overdue()')`.
 
@@ -73,7 +74,7 @@ Store postponements, record owner moves later, and roll overdue tasks to today e
 
 **Intent**: Prove the rules with pgTAP.
 
-**Contract**: RLS on and owner-only select (another owner sees nothing; authenticated can't insert/update/delete); owner move Mon→Wed records 1 row (2 days); moving earlier, clearing, or a time-only change records nothing; an `ai` due-date change records nothing via the trigger; roll-over moves an overdue open task to today, keeps its time, logs `ai_changes` + `postponements` linked, writes a `job_runs` ok row; completed, deleted and not-yet-due tasks untouched; a second run the same day changes nothing; a gap (due 3 days ago) gives 1 row of 3 days; `rls_guard` still passes.
+**Contract**: RLS on and owner-only select (another owner sees nothing; authenticated can't insert/update/delete); owner move Mon→Wed records 1 row (2 days); moving earlier, clearing, or a time-only change records nothing; an `ai` due-date change records nothing via the trigger; roll-over moves an overdue open task to today, keeps its time, logs `ai_changes` + `postponements` linked, writes a `job_runs` ok row; completed, deleted and not-yet-due tasks untouched; a second run the same day changes nothing; a gap (due 3 days ago) gives 1 row of 3 days; Move to… on the day of a roll-over updates that row (still 1 row, days to the chosen date) and a move on a later day adds an `owner` row; an offline owner due-date edit stamped before the roll-over but after capture wins over it; `rls_guard` still passes.
 
 #### 3. Job health and rules
 
@@ -81,7 +82,7 @@ Store postponements, record owner moves later, and roll overdue tasks to today e
 
 **Intent**: List the job so a stopped roll-over warns; record the named exception to the date rule.
 
-**Contract**: `JOBS` gains `{ name: 'rollover', label: 'Overdue roll-over', intervalMs: 1h, graceMs: 2h }`. AGENTS.md hard rule becomes: AI never overwrites a date, list or priority the owner set by hand — except the nightly overdue roll-over (FR-024), which is logged in `ai_changes` and undoable.
+**Contract**: `JOBS` gains `{ name: 'rollover', label: 'Overdue roll-over', intervalMs: 1h, graceMs: 2h }`. AGENTS.md hard rule becomes: AI never overwrites a date, list or priority the owner set by hand — except the nightly overdue roll-over (FR-024), which is logged in `ai_changes` with before/after, and the owner can pick another date in one step.
 
 ### Success Criteria:
 
@@ -123,9 +124,11 @@ Sync postponements read-only and derive per-task stats and today's reason.
 **Intent**: Pure functions the screens use.
 
 **Contract**:
-- `postponeStats(taskId, postponements, aiChanges) → { count, days, chronic }` — skips `auto` rows whose `ai_change` is `undone`; `days` = sum of `toDate − fromDate` in days; `chronic = count >= CHRONIC_AT` (`CHRONIC_AT = 3`).
-- `rolloverReason(taskId, today, postponements, aiChanges) → string | null` — the latest live `auto` row with `toDate === today`, e.g. "Moved from Mon 15 Dec — not done · 3rd postponement, 5 days late".
-- `historyOf(taskId, …)` → rows newest first, each with by-whom, from → to, days, undone flag.
+- `postponeStats(taskId, postponements) → { count, days, chronic }` — one per row; `days` = sum of `toDate − fromDate` in days; `chronic = count >= CHRONIC_AT` (`CHRONIC_AT = 3`).
+- `rolloverReason(taskId, today, postponements) → string | null` — the latest `auto` row with `toDate === today`, e.g. "Moved from Mon 15 Dec — not done · 3rd postponement, 5 days late".
+- `canMoveRollover(taskId, today, postponements) → boolean` — a roll-over created today whose `toDate` is still the task's due date (Move to… is offered).
+- `historyOf(taskId, …)` → rows newest first, each with by-whom ("rolled over", "rolled over, then you chose …", "by you"), from → to, days.
+- `taskEntity.mayApply` test: the offline-edit-before-roll-over case resolves the same way as the server.
 
 #### 3. Tests
 
@@ -133,7 +136,7 @@ Sync postponements read-only and derive per-task stats and today's reason.
 
 **Intent**: Cover the counting rules on the device.
 
-**Contract**: three daily roll-overs → 3 / 3 days; owner Mon→Wed → 1 / 2 days; an undone roll-over is excluded; chronic at exactly 3 and not at 2; reason only on the day of the roll-over; ordinals (1st, 2nd, 3rd, 4th, 11th–13th).
+**Contract**: three daily roll-overs → 3 / 3 days; owner Mon→Wed → 1 / 2 days; a rescheduled roll-over (Mon → today → Fri) counts 1 with days Mon→Fri; chronic at exactly 3 and not at 2; reason only on the day of the roll-over; Move to… offered only on that day; ordinals (1st, 2nd, 3rd, 4th, 11th–13th).
 
 ### Success Criteria:
 
@@ -151,11 +154,11 @@ Sync postponements read-only and derive per-task stats and today's reason.
 
 ---
 
-## Phase 3: Reason, badge, history and Undo on screen
+## Phase 3: Reason, badge, history and Move to… on screen
 
 ### Overview
 
-Show what moved and why, everywhere the owner decides.
+Show what moved and why, everywhere the owner decides, and let the owner pick the date for a rolled-over task.
 
 ### Changes Required:
 
@@ -171,17 +174,17 @@ Show what moved and why, everywhere the owner decides.
 
 **File**: `src/components/plan-slot.tsx`, `src/app/(tabs)/index.tsx`
 
-**Intent**: Under a rolled-over task's slot (and its "Doesn't fit today" row), show `rolloverReason`.
+**Intent**: Under a rolled-over task's slot (and its "Doesn't fit today" row), show `rolloverReason` with a **Move to…** link.
 
-**Contract**: one secondary-text line; no new layout section.
+**Contract**: one secondary-text line; Move to… opens Tomorrow / Next Monday / Pick a date (tomorrow or later), and saves the date as an owner change through the existing task update.
 
-#### 3. History and Undo on the task screen
+#### 3. History and Move to… on the task screen
 
-**Files**: `src/app/task/[id].tsx`, `src/components/postpone-history.tsx` (new), `src/lib/ai-changes.ts`
+**Files**: `src/app/task/[id].tsx`, `src/components/postpone-history.tsx` (new), `src/components/move-to.tsx` (new, shared with Today), `src/lib/ai-changes.ts`
 
-**Intent**: A "Postponed" section listing each move (date, from → to, "by you" / "rolled over", days, undone ones struck through), with Undo on the newest live roll-over via `undoAi`.
+**Intent**: A "Postponed" section listing each move (date, from → to, who, days), with Move to… on today's roll-over.
 
-**Contract**: `fieldLabel('due_date')` returns "Due date"; roll-over changes are not shown a second time in the AI-applied list (filter `model === 'rollover'` there, or show them only in the new section).
+**Contract**: `fieldLabel('due_date')` returns "Due date"; roll-over changes (`model === 'rollover'`) are filtered out of the AI-applied list, so they have no Undo.
 
 ### Success Criteria:
 
@@ -196,10 +199,37 @@ Show what moved and why, everywhere the owner decides.
 
 - In `npm run web`, a task rolled over locally shows its reason on Today and "↻1 · 1d" on its row
 - A task postponed 3 times shows the chronic marker; at 2 it doesn't
-- Undo on the task screen restores the old date and the count drops by one
+- Move to… Friday on a task rolled over today: due date Friday, still ↻1, days counted to Friday
 - Moving a due date later by hand adds a "by you" entry; moving it earlier adds nothing
 
 **Implementation Note**: After completing this phase and all automated verification passes, pause here for manual confirmation from the human that the manual testing was successful before proceeding to the next phase.
+
+---
+
+## Phase 4: Production and iPhone checks
+
+### Overview
+
+Ship to production with the owner's approval and check the real nightly run on the iPhone.
+
+### Changes Required:
+
+#### 1. Deploy
+
+**Intent**: Apply the migration and push the web app.
+
+**Contract**: `npx supabase db push --remote --dry-run` shown to the owner first; then `db push`, and `git push origin main` (CI deploys the web app) — each only after the owner's yes. The first hourly run after midnight rolls over every task already overdue, each counting once with its full gap.
+
+### Success Criteria:
+
+#### Automated Verification:
+
+- CI passes on `main`
+
+#### Manual Verification:
+
+- After the first night, overdue tasks are on Today with their reason, and the Account screen shows "Overdue roll-over" OK
+- On the iPhone, Move to… on a rolled-over task sets the chosen date and keeps the count at one
 
 ---
 
@@ -207,7 +237,7 @@ Show what moved and why, everywhere the owner decides.
 
 ### Unit Tests:
 
-- Counting, days, chronic threshold, undone exclusion, reason wording and ordinals (`postponements.test.ts`).
+- Counting, days, chronic threshold, rescheduled roll-over counted once, reason wording and ordinals (`postponements.test.ts`).
 - `JOBS` includes `rollover`.
 
 ### Integration Tests:
@@ -218,7 +248,7 @@ Show what moved and why, everywhere the owner decides.
 
 1. Locally create a task due yesterday; run `select jobs.rollover_overdue()`; open Today — it's in the plan with "Moved from … — not done · 1st postponement, 1 day late".
 2. Edit another task's due date two days later; its row shows "↻1 · 2d".
-3. Undo the roll-over on the task screen; the old date returns and the badge disappears.
+3. Use Move to… → Next Monday on the rolled-over task; its date becomes Monday, the badge stays ↻1 with days to Monday, and it leaves Today.
 
 ## Performance Considerations
 
@@ -226,14 +256,14 @@ One row per postponement — at most one per open overdue task per day; a few th
 
 ## Migration Notes
 
-New table and job only; no existing data changes until the job runs. Tasks already overdue at deploy are rolled over on the first run, each counting once with its full gap. Production apply waits for the owner's yes with the S-04/S-05 migrations (`npx supabase db push --remote --dry-run` first).
+New table and job only; no existing data changes until the job runs. Tasks already overdue at deploy are rolled over on the first run, each counting once with its full gap. Production apply is Phase 4 and waits for the owner's yes (`npx supabase db push --remote --dry-run` first).
 
 ## References
 
 - Roadmap: `context/foundation/roadmap.md` (S-06)
 - Day plan: `context/changes/ai-day-plan/plan.md`, `src/lib/day-plan.ts`
 - Job pattern: `supabase/migrations/20261217120000_ai_sort.sql:85-121`
-- AI change log and undo: `supabase/migrations/20261217090000_ai_change_log.sql`, `src/lib/sync-engine.ts:668`
+- AI change log: `supabase/migrations/20261217090000_ai_change_log.sql`, `src/lib/sync-engine.ts:668`
 
 ## Progress
 
@@ -264,7 +294,7 @@ New table and job only; no existing data changes until the job runs. Tasks alrea
 
 - [ ] 2.4 Web app syncs postponements without errors
 
-### Phase 3: Reason, badge, history and Undo on screen
+### Phase 3: Reason, badge, history and Move to… on screen
 
 #### Automated
 
@@ -277,5 +307,16 @@ New table and job only; no existing data changes until the job runs. Tasks alrea
 
 - [ ] 3.5 Rolled-over task shows its reason and badge
 - [ ] 3.6 Chronic marker at 3, not at 2
-- [ ] 3.7 Undo restores the date and lowers the count
+- [ ] 3.7 Move to… sets the chosen date and keeps one postponement
 - [ ] 3.8 Own later move counts; earlier move doesn't
+
+### Phase 4: Production and iPhone checks
+
+#### Automated
+
+- [ ] 4.1 CI passes on main
+
+#### Manual
+
+- [ ] 4.2 First night: overdue tasks rolled over with reason; job OK
+- [ ] 4.3 Move to… on the iPhone sets the date and keeps the count at one
