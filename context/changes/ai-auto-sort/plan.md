@@ -395,9 +395,9 @@ migration (available on the Free plan). Secrets are set by the owner before phas
 
 #### Manual
 
-- [ ] 2.4 Local capture sorted within ~2 s; Polish title stays Polish
-- [ ] 2.5 Sweep sorts missed tasks within 5 min and writes job_runs
-- [ ] 2.6 Invalid Jev key: tasks visible, retried, job failed
+- [x] 2.4 Local capture sorted within ~2 s; Polish title stays Polish — verified locally 2026-12-19
+- [x] 2.5 Sweep sorts missed tasks within 5 min and writes job_runs — verified locally 2026-12-19
+- [x] 2.6 Invalid Jev key: tasks visible, retried, job failed — verified locally 2026-12-19
 - [ ] 2.7 Production: secrets set, function deployed, iPhone captures sorted
 
 ### Phase 3: Review screens and learning
