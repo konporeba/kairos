@@ -1,10 +1,10 @@
 ---
 change_id: ai-day-plan
 title: AI day plan with time slots around meetings from a calendar screenshot (S-05)
-status: impl_reviewed
+status: archived
 created: 2026-12-18
-updated: 2026-12-18
-archived_at: null
+updated: 2026-12-19
+archived_at: 2026-12-19T21:22:08Z
 ---
 
 ## Notes

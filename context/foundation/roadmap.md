@@ -47,7 +47,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-02 | organise-tasks               | organise tasks in folders, lists, tags, subtasks, checklists and dates | S-01           | FR-011                           | done        |
 | S-03 | import-active-tasks          | import lists, tags and active tasks from the current task app          | S-02, F-03     | FR-019                           | proposed |
 | S-04 | ai-auto-sort                 | have new tasks sorted automatically, confirm unsure ones, undo any AI change | S-02     | FR-007, FR-008                   | done |
-| S-05 | ai-day-plan                  | approve an AI-built, re-flowing day plan around meetings read from a calendar screenshot | S-04, F-03 | US-01, FR-021, FR-035 | in-progress |
+| S-05 | ai-day-plan                  | approve an AI-built, re-flowing day plan around meetings read from a calendar screenshot | S-04, F-03 | US-01, FR-021, FR-035 | done |
 | S-06 | overdue-replan-and-postpones | see overdue tasks re-placed with a reason and each task's postpone count | S-05         | FR-024, FR-028                   | planned |
 | S-07 | overload-warning             | be warned when a day or week is overbooked, with deferral suggestions  | S-05           | FR-023                           | proposed |
 | S-08 | calendar-board-matrix-views  | view tasks as Calendar blocks, Kanban and Eisenhower matrix            | S-04           | FR-020                           | proposed |
@@ -201,7 +201,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Unknowns:** — (resolved: working hours and best hours are owner settings on the Today screen, synced across devices)
 - **Risk:** Proves the core rule end to end; placed right after sorting so the planner works on real, sorted tasks rather than a stub. Free plan: calendar screenshots are compressed on the device before upload (1 GB storage), and the morning job runs as an Edge Function or pg_cron job within Free's limits, recording `job_runs`.
 - **Progress (2026-12-19):** deployed to production; iPhone checks passed except "daily planning under 5 minutes", which needs a real morning. Fixes found on the iPhone and deployed: times typed without a colon, and screenshot meetings saved on the date the image shows.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-06: Overdue re-planning and postpone count
 
@@ -567,3 +567,4 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **F-03: (foundation) scheduled jobs record a heartbeat and the app warns when one is late; a nightly backup is the first monitored job.** — Archived 2026-12-15 → `context/archive/2026-12-14-job-heartbeat-and-backup/`. Lesson: —.
 - **S-02: user can organise tasks in folders, lists and tags, with subtasks, checklists and all-day or timed dates with a duration, under one Eisenhower-based priority model.** — Archived 2026-12-15 → `context/archive/2026-12-15-organise-tasks/`. Lesson: —.
 - **S-04: user can have every new task assigned a list, tags, keywords and quadrant automatically, confirm unsure ones in one tap, and undo any AI change from its logged before/after.** — Archived 2026-12-19 → `context/archive/2026-12-15-ai-auto-sort/`. Lesson: —.
+- **S-05: user can open Kairos in the morning, see today's plan ordered by priority with time slots around meetings read from a calendar screenshot, approve or adjust it, and have it re-flow as the day changes.** — Archived 2026-12-19 → `context/archive/2026-12-18-ai-day-plan/`. Lesson: —.
