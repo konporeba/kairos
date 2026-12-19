@@ -288,7 +288,7 @@ These replace the matching text above; the phase blocks are kept as written.
 
 #### Manual
 
-- [ ] 1.4 Changing hours on one device shows on another after sync
+- [x] 1.4 Changing hours on one device shows on another after sync — verified on iPhone 2026-12-19
 
 ### Phase 2: Planner and Today plan
 
@@ -299,8 +299,8 @@ These replace the matching text above; the phase blocks are kept as written.
 
 #### Manual
 
-- [ ] 2.3 On the iPhone, Today shows the plan around a hand-added meeting, and completing a task re-flows the rest
-- [ ] 2.4 Offline, the plan still shows and updates
+- [x] 2.3 On the iPhone, Today shows the plan around a hand-added meeting, and completing a task re-flows the rest — verified on iPhone 2026-12-19
+- [x] 2.4 Offline, the plan still shows and updates — verified on iPhone 2026-12-19
 
 ### Phase 3: Approve and adjust
 
@@ -311,7 +311,7 @@ These replace the matching text above; the phase blocks are kept as written.
 
 #### Manual
 
-- [ ] 3.3 Approving on the iPhone, then adding a task on the web, shows it as "new" on both
+- [x] 3.3 Approving on the iPhone, then adding a task on the web, shows it as "new" on both — verified on iPhone 2026-12-19
 - [ ] 3.4 Daily planning takes under 5 minutes, mostly approving
 
 ### Phase 4: Reading a calendar screenshot
