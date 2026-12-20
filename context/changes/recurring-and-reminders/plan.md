@@ -651,8 +651,8 @@ Ship everything still pending to production and verify the full flow on the owne
 
 #### Automated
 
-- [x] 4.1 npm test passes with parser and calendar occurrence tests
-- [x] 4.2 typecheck, lint and build:web pass
+- [x] 4.1 npm test passes with parser and calendar occurrence tests — 36b53e8
+- [x] 4.2 typecheck, lint and build:web pass — 36b53e8
 
 #### Manual
 
