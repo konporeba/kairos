@@ -1288,6 +1288,20 @@ describe('Repeating tasks (S-10)', () => {
     sync.stop();
   });
 
+  it('a waiting copy still waits on the same person, with a fresh follow-up and no history (S-11)', async () => {
+    const monthly = 'DTSTART:20261214\nRRULE:FREQ=MONTHLY;INTERVAL=1';
+    const { store, sync } = await seeded([
+      row({ repeatRule: monthly, waitingFor: 'Anna', followUpOn: '2026-12-10', followUpCount: 2, followedUpOn: '2026-12-08' }),
+    ]);
+    const result = await sync.complete(T, true);
+    const copy = sync.getState().tasks.find((t) => t.id === result.spawnedId);
+    // Due 14 Jan; the follow-up is the default: three days from today, before the due date.
+    expect(copy).toMatchObject({ dueDate: '2027-01-14', waitingFor: 'Anna', followUpOn: '2026-12-17', followUpCount: 0, followedUpOn: null });
+    const sent = (await store.loadState(OWNER)).outbox.find((c) => c.row_id === result.spawnedId && c.source === 'owner');
+    expect(sent?.fields).not.toHaveProperty('follow_up_count');
+    sync.stop();
+  });
+
   it('a copy is not sent to AI sorting', async () => {
     const { server, sync } = await seeded([row({})]);
     server.api.sortTasks = jest.fn(async () => true);
@@ -1315,6 +1329,20 @@ describe('Quick add repeats and reminders (S-10)', () => {
         reminders: [{ minutes: 5 }],
       },
     });
+    sync.stop();
+  });
+});
+
+describe('Quick add waiting for (S-11)', () => {
+  it('sends who it waits on and the follow-up as owner fields', async () => {
+    const { store, server, sync } = setup();
+    server.setSession(false);
+    await sync.capture('Budget from Anna waiting for Anna follow up in 2 days');
+    await sync.capture('Report waiting for Ben Nowak');
+    const [budget, report] = (await store.loadState(OWNER)).outbox;
+    expect(budget).toMatchObject({ source: 'owner', fields: { title: 'Budget from Anna', waiting_for: 'Anna', follow_up_on: '2026-12-16' } });
+    // No follow-up written: the default, three days on.
+    expect(report).toMatchObject({ fields: { title: 'Report', waiting_for: 'Ben Nowak', follow_up_on: '2026-12-17' } });
     sync.stop();
   });
 });

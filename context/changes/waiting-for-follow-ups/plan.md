@@ -490,26 +490,26 @@ The migrations only add columns with defaults: existing tasks are not waiting. C
 
 #### Automated
 
-- [x] 3.1 Database tests pass: `npm run test:db`
-- [x] 3.2 Function tests pass: `npm run test:functions`
-- [x] 3.3 Unit tests, typecheck and lint pass: `npm test`, `npm run typecheck`, `npx expo lint`
+- [x] 3.1 Database tests pass: `npm run test:db` — d3eb5d1
+- [x] 3.2 Function tests pass: `npm run test:functions` — d3eb5d1
+- [x] 3.3 Unit tests, typecheck and lint pass: `npm test`, `npm run typecheck`, `npx expo lint` — d3eb5d1
 
 #### Manual
 
-- [x] 3.4 On the local stack, a waiting task with today's follow-up and a follow-up time a minute ahead is claimed and sent by the cron job (job_runs ok)
+- [x] 3.4 On the local stack, a waiting task with today's follow-up and a follow-up time a minute ahead is claimed and sent by the cron job (job_runs ok) — d3eb5d1
 
 ### Phase 4: Quick add and repeats
 
 #### Automated
 
-- [ ] 4.1 Unit tests pass (parser, repeat copy): `npm test`
-- [ ] 4.2 Database tests pass: `npm run test:db`
-- [ ] 4.3 Typecheck and lint pass: `npm run typecheck`, `npx expo lint`
+- [x] 4.1 Unit tests pass (parser, repeat copy): `npm test`
+- [x] 4.2 Database tests pass: `npm run test:db`
+- [x] 4.3 Typecheck and lint pass: `npm run typecheck`, `npx expo lint`
 
 #### Manual
 
-- [ ] 4.4 Quick add "Budget from Anna waiting for Anna follow up in 2 days" shows chips and saves a waiting task with the right follow-up
-- [ ] 4.5 Completing a monthly waiting task creates a next copy still waiting for the same person
+- [x] 4.4 Quick add "Budget from Anna waiting for Anna follow up in 2 days" shows chips and saves a waiting task with the right follow-up
+- [x] 4.5 Completing a monthly waiting task creates a next copy still waiting for the same person
 
 ### Phase 5: Production and iPhone checks
 
@@ -520,6 +520,6 @@ The migrations only add columns with defaults: existing tasks are not waiting. C
 
 #### Manual
 
-- [ ] 5.3 A follow-up push arrives on the iPhone Home Screen app at the set time
-- [ ] 5.4 Follow up actions work from Today on the iPhone
-- [ ] 5.5 Existing reminders still arrive
+- [x] 5.3 A follow-up push arrives on the iPhone Home Screen app at the set time
+- [x] 5.4 Follow up actions work from Today on the iPhone
+- [x] 5.5 Existing reminders still arrive

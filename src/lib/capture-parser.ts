@@ -5,10 +5,13 @@
 // Pure and synchronous: capture never waits on the network. All dates are device-local.
 // S-10: also repeats ("every monday", "monthly") and reminders ("remind 15m", "remind 9am"), as
 // the owner's own values; the AI never sets them.
+// S-11: also who the task waits on ("waiting for Anna", "waiting on Anna Kowalska", "Anna owes
+// me") with an optional "follow up in 2 days" / "follow up fri"; a name must be capitalised, so
+// "waiting for approval" stays a title. The owner's own values too.
 import { describeRepeat, firstOnOrAfter, formatRepeat, type RepeatDraft, WEEKDAYS as WORK_DAYS } from '@/lib/recurrence';
 import { DEFAULT_REMINDER_TIME, type Reminder, reminderLabel, reminderSet } from '@/lib/reminders';
 
-export type TokenKind = 'date' | 'time' | 'priority' | 'list' | 'tag' | 'repeat' | 'reminder';
+export type TokenKind = 'date' | 'time' | 'priority' | 'list' | 'tag' | 'repeat' | 'reminder' | 'waiting';
 /** What to keep as typed: a whole kind, or one `#word` (`tag:<word>`, compared like tag names). */
 export type Ignore = TokenKind | `tag:${string}`;
 
@@ -43,6 +46,10 @@ export type ParsedCapture = {
   repeatRule: string | null;
   /** Reminders written in the text (none without a due date: their words stay in the title). */
   reminders: Reminder[];
+  /** Who the task waits on (S-11); null when none. */
+  waitingFor: string | null;
+  /** "follow up …" written with a person (YYYY-MM-DD); null when none (the default applies). */
+  followUpOn: string | null;
   tokens: CaptureToken[];
 };
 
@@ -56,7 +63,9 @@ type Value =
   /** `bare`: written as one adverb ("monthly"), which repeats only at the end of the line. */
   | { kind: 'repeat'; draft: RepeatDraft; bare?: boolean }
   /** `minutes` before the due time, or `at` a time on the day. */
-  | { kind: 'reminder'; minutes?: number; at?: string };
+  | { kind: 'reminder'; minutes?: number; at?: string }
+  /** S-11: the person (`name`), or a follow-up date (`followUp`). */
+  | { kind: 'waiting'; name?: string; followUp?: LocalDate };
 type Candidate = { start: number; end: number; value: Value };
 
 const WEEKDAYS: Record<string, number> = {
@@ -181,6 +190,25 @@ const RULES: Rule[] = [
   }),
 ];
 
+// S-11. Case-sensitive on purpose: a name starts with a capital ("waiting for Anna"), so
+// "waiting for approval" stays a title. A second capitalised word is a surname unless it is a
+// day or month ("waiting for Anna Friday" is Anna, due Friday). "Anna's" is not a name here.
+const NAME = '\\p{Lu}[\\p{Ll}\\p{Lu}-]*';
+const NAME_END = "(?![\\p{L}\\p{N}_'’])";
+const WAITING_RE = new RegExp(`(^|[^\\p{L}\\p{N}_])((?:[Ww]aiting|WAITING)\\s+(?:for|on|FOR|ON)\\s+(${NAME}(?:\\s+${NAME})?)${NAME_END})`, 'gu');
+const OWES_RE = new RegExp(`(^|[^\\p{L}\\p{N}_])((${NAME})\\s+owes\\s+me)(?![\\p{L}\\p{N}_])`, 'gu');
+const DATE_WORDS = new Set([...Object.keys(WEEKDAYS), ...Object.keys(MONTHS), 'today', 'tomorrow']);
+const FOLLOW_RE = new RegExp(
+  `(^|[^\\p{L}\\p{N}_])(follow[\\s-]?up\\s+(in\\s+\\d{1,3}\\s+(?:days?|weeks?)|today|tomorrow|tmrw|next\\s+week|next\\s+(?:${WEEKDAY_RE})|(?:${WEEKDAY_RE})|${DAY_RE}\\s+(?:${MONTH_RE})|(?:${MONTH_RE})\\s+${DAY_RE}))(?![\\p{L}\\p{N}_])`,
+  'giu',
+);
+
+/** The person in a "waiting for" match: one or two words, a day or month never a surname. */
+function personOf(words: string): string {
+  const [first, second] = words.split(/\s+/u);
+  return second && !DATE_WORDS.has(second.toLowerCase()) ? `${first} ${second}` : first;
+}
+
 // `~word` / `#word`: letters, digits, `_` and `-`, after a word boundary. A tag needs a letter
 // or `_`, so "#1" or "#2024" stays in the title.
 const LIST_RE = /(^|[^\p{L}\p{N}_~#])~([\p{L}\p{N}_-]+)/gu;
@@ -234,6 +262,27 @@ export function parseCapture(
       });
     }
   }
+  if (!ignored.includes('waiting')) {
+    for (const m of text.matchAll(WAITING_RE)) {
+      const name = personOf(m[3]);
+      const start = (m.index ?? 0) + m[1].length;
+      // Only as far as the name: a day after it stays a date.
+      const end = start + m[2].indexOf(m[3]) + name.length;
+      candidates.push({ start, end, value: { kind: 'waiting', name } });
+    }
+    for (const m of text.matchAll(OWES_RE)) {
+      const start = (m.index ?? 0) + m[1].length;
+      candidates.push({ start, end: start + m[2].length, value: { kind: 'waiting', name: m[3] } });
+    }
+    // A follow-up counts only with a person; without one its words read as before (a date).
+    const hasPerson = candidates.some((c) => c.value.kind === 'waiting' && c.value.name);
+    for (const m of hasPerson ? text.matchAll(FOLLOW_RE) : []) {
+      const when = parseCapture(m[3], now, ['time', 'priority', 'list', 'tag', 'repeat', 'reminder', 'waiting']).dueDate;
+      if (!when) continue;
+      const start = (m.index ?? 0) + m[1].length;
+      candidates.push({ start, end: start + m[2].length, value: { kind: 'waiting', followUp: parseIso(when) } });
+    }
+  }
   // Earliest first; at the same start the longer match ("3:30pm" over "3:30").
   candidates.sort((a, b) => a.start - b.start || b.end - a.end);
 
@@ -241,7 +290,7 @@ export function parseCapture(
   for (const c of candidates) {
     // One of each kind, except tags and reminders: a capture can carry several.
     const many = c.value.kind === 'tag' || c.value.kind === 'reminder';
-    if (!many && accepted.some((a) => a.value.kind === c.value.kind)) continue;
+    if (!many && accepted.some((a) => a.value.kind === c.value.kind && sameWaitingPart(a.value, c.value))) continue;
     if (accepted.some((a) => c.start < a.end && a.start < c.end)) continue;
     accepted.push(c);
   }
@@ -272,7 +321,7 @@ export function parseCapture(
     else if (value.kind === 'time') time = value;
     else if (value.kind === 'list') listId = value.listId;
     else if (value.kind === 'repeat') repeat = value.draft;
-    else if (value.kind === 'reminder') continue;
+    else if (value.kind === 'reminder' || value.kind === 'waiting') continue;
     else if (value.kind === 'tag') {
       const key = value.tagId ?? `new:${listKey(value.name)}`;
       if (seenTags.has(key)) continue;
@@ -311,6 +360,12 @@ export function parseCapture(
       )
     : [];
 
+  // S-11: the first person written, and a follow-up (only read when a person was written).
+  const person = accepted.find((c) => c.value.kind === 'waiting' && c.value.name);
+  const follow = accepted.find((c) => c.value.kind === 'waiting' && c.value.followUp);
+  const waitingFor = person ? ((person.value as Extract<Value, { kind: 'waiting' }>).name as string) : null;
+  const followUpDate = person && follow ? (follow.value as Extract<Value, { kind: 'waiting' }>).followUp : undefined;
+
   let stripped = '';
   let cursor = 0;
   for (const { start, end } of accepted) {
@@ -331,6 +386,8 @@ export function parseCapture(
     tags: parsedTags,
     repeatRule,
     reminders,
+    waitingFor,
+    followUpOn: followUpDate ? isoDate(followUpDate) : null,
     tokens: accepted.map(({ start, end, value }) => ({
       kind: value.kind,
       start,
@@ -339,6 +396,12 @@ export function parseCapture(
       label: tokenLabel(value, today, { day: date ? isoDate(date) : isoDate(today), hasTime: time !== null }),
     })),
   };
+}
+
+/** "waiting for" and "follow up" are one kind but two parts: one of each is accepted. */
+function sameWaitingPart(a: Value, b: Value): boolean {
+  if (a.kind !== 'waiting' || b.kind !== 'waiting') return true;
+  return (a.name !== undefined) === (b.name !== undefined);
 }
 
 function dateValue(date: LocalDate): Value {
@@ -416,6 +479,13 @@ function tokenLabel(value: Value, today: LocalDate, context: { day: string; hasT
     if (value.at) return `Remind on the day at ${value.at}`;
     if (value.minutes === 1440 && !context.hasTime) return `Remind 1 day before at ${DEFAULT_REMINDER_TIME}`;
     return `Remind ${reminderLabel({ minutes: value.minutes as number }, context.hasTime).replace(/^On the day/, 'on the day')}`;
+  }
+  if (value.kind === 'waiting') {
+    if (value.name) return `Waiting for ${value.name}`;
+    const day = value.followUp as LocalDate;
+    if (compare(day, today) === 0) return 'Follow up today';
+    if (compare(day, addDays(today, 1)) === 0) return 'Follow up tomorrow';
+    return `Follow up ${DAY_SHORT[weekday(day)]} ${day.d} ${MONTH_SHORT[day.m]}`;
   }
   if (value.kind === 'time') return `${pad(value.h)}:${pad(value.min)}`;
   if (value.kind === 'priority') return PRIORITY_LABEL[value.priority];

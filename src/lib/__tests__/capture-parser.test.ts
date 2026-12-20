@@ -275,3 +275,37 @@ describe('parseCapture — reminders (S-10)', () => {
     });
   });
 });
+
+describe('parseCapture — waiting for (S-11)', () => {
+  it('reads who the task waits on and strips it from the title', () => {
+    expect(parseCapture('Report waiting for Anna', MONDAY)).toMatchObject({ title: 'Report', waitingFor: 'Anna', followUpOn: null });
+    expect(parseCapture('contract waiting on Anna Kowalska', MONDAY)).toMatchObject({ title: 'contract', waitingFor: 'Anna Kowalska' });
+    expect(parseCapture('Anna owes me the budget', MONDAY)).toMatchObject({ title: 'the budget', waitingFor: 'Anna' });
+  });
+
+  it('reads a follow-up written with a person', () => {
+    expect(parseCapture('Anna owes me the budget follow up in 2 days', MONDAY)).toMatchObject({
+      title: 'the budget',
+      waitingFor: 'Anna',
+      followUpOn: '2026-12-16',
+    });
+    const parsed = parseCapture('invoice waiting for Ben follow-up fri', MONDAY);
+    expect(parsed).toMatchObject({ title: 'invoice', waitingFor: 'Ben', followUpOn: '2026-12-18', dueDate: null });
+    expect(parsed.tokens.map((t) => t.label)).toEqual(['Waiting for Ben', 'Follow up Fri 18 Dec']);
+  });
+
+  it('keeps a day after the name as the due date, not a surname', () => {
+    expect(parseCapture('report waiting for Anna Friday', MONDAY)).toMatchObject({ title: 'report', waitingFor: 'Anna', dueDate: '2026-12-18' });
+  });
+
+  it('leaves lowercase words, possessives and lone follow-ups in the title', () => {
+    expect(parseCapture('book waiting room', MONDAY)).toMatchObject({ title: 'book waiting room', waitingFor: null });
+    expect(parseCapture('waiting for approval', MONDAY)).toMatchObject({ title: 'waiting for approval', waitingFor: null });
+    expect(parseCapture("waiting for Anna's reply", MONDAY)).toMatchObject({ waitingFor: null });
+    expect(parseCapture('follow up in 2 days on the offer', MONDAY)).toMatchObject({ title: 'follow up on the offer', waitingFor: null, followUpOn: null, dueDate: '2026-12-16' });
+  });
+
+  it('dismissing the chip keeps the words', () => {
+    expect(parseCapture('Report waiting for Anna', MONDAY, ['waiting'])).toMatchObject({ title: 'Report waiting for Anna', waitingFor: null });
+  });
+});

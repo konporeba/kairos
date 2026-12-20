@@ -31,6 +31,7 @@ import { keepGap, nextDue, parseRepeat } from '@/lib/recurrence';
 import { idSet, localDay, type PendingTask, type Task, type TaskFields } from '@/lib/tasks';
 import { type WeekPlan, type WeekPlanFields, weekPlanOf } from '@/lib/week-plans';
 import { randomUuid } from '@/lib/uuid';
+import { defaultFollowUp } from '@/lib/waiting';
 
 /** What completing a task did besides completing it (S-10 repeats). */
 export type CompleteResult = {
@@ -357,6 +358,11 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       }
       if (source.checklist.length > 0) owner.checklist = source.checklist.map((item) => ({ ...item, done: false }));
       if (owner.due_date && source.reminders.length > 0) owner.reminders = source.reminders;
+      // Still waiting on the same person, with a fresh default follow-up; the count starts over (S-11).
+      if (source.waitingFor) {
+        owner.waiting_for = source.waitingFor;
+        owner.follow_up_on = defaultFollowUp(today, owner.due_date ?? null);
+      }
       const ai: TaskFields = {};
       for (const field of SORTED_FIELDS) {
         const value = { list_id: source.listId, tag_ids: source.tagIds, keywords: source.keywords, important: source.important, urgent: source.urgent, duration_minutes: source.durationMinutes }[field];
@@ -682,6 +688,11 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
         // Repeats and reminders written in the text are the owner's (S-10).
         if (parsed.repeatRule !== null) fields.repeat_rule = parsed.repeatRule;
         if (parsed.reminders.length > 0) fields.reminders = parsed.reminders;
+        // So is who it waits on (S-11), with the default follow-up when none is written.
+        if (parsed.waitingFor !== null) {
+          fields.waiting_for = parsed.waitingFor;
+          fields.follow_up_on = parsed.followUpOn ?? defaultFollowUp(localDay(new Date(editedAt)), parsed.dueDate);
+        }
         const target = parsed.listId ?? listId;
         if (target !== null) fields.list_id = target;
         if (allTags.length > 0) fields.tag_ids = allTags;
