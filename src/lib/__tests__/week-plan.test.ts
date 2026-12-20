@@ -47,6 +47,9 @@ function task(over: Partial<Task> = {}): Task {
     deletedAt: null,
     boardStatus: 'todo',
     reminders: [],
+    repeatRule: null,
+    repeatFrom: 'due',
+    repeatOf: null,
     // Captured before today, so an undated task is not on Today.
     capturedAt: new Date(2026, 11, 20, 9, seq).toISOString(),
     fieldEditedAt: {},

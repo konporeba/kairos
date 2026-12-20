@@ -108,6 +108,11 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
                 🔔{reminderCount > 1 ? ` ${reminderCount}` : ''}
               </ThemedText>
             ) : null}
+            {task.repeatRule && task.dueDate ? (
+              <ThemedText type="small" themeColor="textSecondary" accessibilityLabel="Repeats">
+                ↻
+              </ThemedText>
+            ) : null}
             <PostponeBadge stats={postponed} />
             {started ? (
               <ThemedText type="small" themeColor="textSecondary">

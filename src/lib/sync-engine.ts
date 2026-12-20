@@ -27,9 +27,25 @@ import {
   type SyncRow,
 } from '@/lib/sync-model';
 import type { Tag, TagFields } from '@/lib/tags';
-import { idSet, type PendingTask, type TaskFields } from '@/lib/tasks';
+import { keepGap, nextDue, parseRepeat } from '@/lib/recurrence';
+import { idSet, localDay, type PendingTask, type Task, type TaskFields } from '@/lib/tasks';
 import { type WeekPlan, type WeekPlanFields, weekPlanOf } from '@/lib/week-plans';
 import { randomUuid } from '@/lib/uuid';
+
+/** What completing a task did besides completing it (S-10 repeats). */
+export type CompleteResult = {
+  /** The next copy of a repeating task, created with the completion. */
+  spawnedId?: string;
+  /** Its due date. */
+  nextDue?: string;
+  /** The copies of the task's open subtasks, under the next copy. */
+  subtaskIds?: string[];
+  /** The task repeated, but its series has ended (past "Ends on"). */
+  ended?: boolean;
+};
+
+/** Fields a repeat copy takes over with the source that set them (the AI's sorting stays the AI's). */
+const SORTED_FIELDS = ['list_id', 'tag_ids', 'keywords', 'important', 'urgent', 'duration_minutes'] as const;
 
 export type ApiResult<T> =
   | { ok: true; data: T }
@@ -278,6 +294,102 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     void sync();
   }
 
+  type EditSpec = {
+    entity: EntityName;
+    rowId: string;
+    fields: Record<string, unknown> | ((editedAt: string) => Record<string, unknown>);
+    names?: string[];
+    source?: Source;
+  };
+
+  /** Several edits stored together, shown and sent as one step (a repeat copy with its completion). */
+  async function enqueueMany(specs: EditSpec[]): Promise<void> {
+    await ready;
+    const changes: Change[] = [];
+    for (const spec of specs) {
+      const names = spec.names ?? (typeof spec.fields === 'function' ? [] : Object.keys(spec.fields));
+      const editedAt = editTime(spec.entity, spec.rowId, names);
+      const change: Change = {
+        id: newId(),
+        entity: spec.entity,
+        row_id: spec.rowId,
+        edited_at: editedAt,
+        source: spec.source ?? 'owner',
+        fields: typeof spec.fields === 'function' ? spec.fields(editedAt) : spec.fields,
+      };
+      await store.appendChange(ownerId, change); // durable before it shows or syncs
+      changes.push(change);
+    }
+    outbox = [...outbox, ...changes];
+    emit();
+    void sync();
+  }
+
+  /**
+   * The edits that create the next copy of a completed repeating task (and of its open subtasks),
+   * or why there is none. Nothing when it has no rule or a live copy already exists (completed,
+   * reopened, completed again).
+   */
+  function nextCopy(original: Task): { specs: EditSpec[]; result: CompleteResult } {
+    const rule = parseRepeat(original.repeatRule);
+    if (!rule || original.dueDate === null) return { specs: [], result: {} };
+    if (visible.task.some((t) => t.repeatOf === original.id && !t.deletedAt)) return { specs: [], result: {} };
+    const today = localDay(now());
+    const due = nextDue(rule, { due: original.dueDate, today, completedOn: today, from: original.repeatFrom });
+    if (due === null) return { specs: [], result: { ended: true } };
+
+    const shift = (day: string | null) => keepGap(day, original.dueDate, due);
+    const specs: EditSpec[] = [];
+    const copyOf = (source: Task, id: string, fields: TaskFields) => {
+      const owner: TaskFields = {
+        title: source.title,
+        raw_input: source.rawInput,
+        ...fields,
+        repeat_of: source.id,
+      };
+      if (source.dueTime && owner.due_date) owner.due_time = source.dueTime;
+      if (source.startDate && owner.due_date) {
+        const start = shift(source.startDate);
+        if (start) {
+          owner.start_date = start;
+          if (source.startTime) owner.start_time = source.startTime;
+        }
+      }
+      if (source.checklist.length > 0) owner.checklist = source.checklist.map((item) => ({ ...item, done: false }));
+      if (owner.due_date && source.reminders.length > 0) owner.reminders = source.reminders;
+      const ai: TaskFields = {};
+      for (const field of SORTED_FIELDS) {
+        const value = { list_id: source.listId, tag_ids: source.tagIds, keywords: source.keywords, important: source.important, urgent: source.urgent, duration_minutes: source.durationMinutes }[field];
+        if (value === null || (Array.isArray(value) && value.length === 0)) continue;
+        (source.fieldSource[field] === 'ai' ? ai : owner)[field] = value as never;
+      }
+      specs.push({
+        entity: 'task',
+        rowId: id,
+        fields: (editedAt) => ({ ...owner, captured_at: editedAt }),
+        names: [...Object.keys(owner), 'captured_at'],
+      });
+      if (Object.keys(ai).length > 0) specs.push({ entity: 'task', rowId: id, fields: ai, source: 'ai' });
+    };
+
+    const spawnedId = newId();
+    copyOf(original, spawnedId, {
+      due_date: due,
+      repeat_rule: original.repeatRule,
+      repeat_from: original.repeatFrom,
+      ...(original.parentId ? { parent_id: original.parentId } : {}),
+    });
+    const subtaskIds: string[] = [];
+    for (const sub of visible.task) {
+      if (sub.parentId !== original.id || sub.id === original.id || sub.deletedAt) continue;
+      if (visible.task.some((t) => t.repeatOf === sub.id && !t.deletedAt)) continue;
+      const id = newId();
+      subtaskIds.push(id);
+      copyOf(sub, id, { parent_id: spawnedId, ...(sub.dueDate ? { due_date: shift(sub.dueDate) ?? sub.dueDate } : {}) });
+    }
+    return { specs, result: { spawnedId, nextDue: due, subtaskIds } };
+  }
+
   function clearRetry() {
     if (retryTimer) clearTimeout(retryTimer);
     retryTimer = null;
@@ -336,7 +448,10 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
    */
   function requestSort(sent: Change[]) {
     if (!api.sortTasks) return;
-    const captured = sent.filter((c) => c.entity === 'task' && c.source === 'owner' && 'captured_at' in c.fields).map((c) => c.row_id);
+    // A repeat copy is already sorted (the server marks it so): no AI call for it.
+    const captured = sent
+      .filter((c) => c.entity === 'task' && c.source === 'owner' && 'captured_at' in c.fields && !('repeat_of' in c.fields))
+      .map((c) => c.row_id);
     if (captured.length === 0) return;
     void api
       .sortTasks(captured)
@@ -575,10 +690,23 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     },
     update: (id: string, fields: TaskFields) => task(id, fields),
     // Reopening also puts the task back in To do (S-08), so it never reappears in Doing by surprise.
-    complete: (id: string, done: boolean) =>
-      done
-        ? task(id, (editedAt) => ({ completed_at: editedAt }), ['completed_at'])
-        : task(id, { completed_at: null, board_status: 'todo' }),
+    // Completing a repeating task also creates its next copy (S-10), stored with the completion
+    // (copy first: if the app stops in between, completing again finds the copy and adds none).
+    async complete(id: string, done: boolean): Promise<CompleteResult> {
+      if (!done) {
+        await task(id, { completed_at: null, board_status: 'todo' });
+        return {};
+      }
+      await ready;
+      const original = visible.task.find((t) => t.id === id);
+      const { specs, result } =
+        original && !original.completedAt && !original.deletedAt ? nextCopy(original) : { specs: [], result: {} };
+      await enqueueMany([
+        ...specs,
+        { entity: 'task', rowId: id, fields: (editedAt) => ({ completed_at: editedAt }), names: ['completed_at'] },
+      ]);
+      return result;
+    },
     /**
      * Deletes a task and its subtasks (subtasks first, so no device shows an orphan in between).
      * Resolves with the subtasks' ids, for Undo.

@@ -84,6 +84,9 @@ function fakeApi() {
           capturedAt: pick('captured_at', 'capturedAt', ''),
           boardStatus: pick('board_status', 'boardStatus', 'todo'),
           reminders: pick('reminders', 'reminders', []),
+          repeatRule: pick('repeat_rule', 'repeatRule', null),
+          repeatFrom: pick('repeat_from', 'repeatFrom', 'due'),
+          repeatOf: pick('repeat_of', 'repeatOf', null),
           fieldEditedAt: { ...existing?.fieldEditedAt, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.edited_at])) },
           fieldSource: { ...existing?.fieldSource, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.source])) },
         });
@@ -931,7 +934,7 @@ describe('AI change log (S-04)', () => {
     id: T1, title: 'Call Bob about the invoice', rawInput: 'call bob re invoce', dueDate: null, dueTime: null,
     important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null,
     listId: uuidOf(801), tagIds: [], parentId: null, checklist: [], keywords: ['invoice'], completedAt: null,
-    deletedAt: null, boardStatus: 'todo', reminders: [], capturedAt: '2026-12-14T09:00:00.000Z',
+    deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, capturedAt: '2026-12-14T09:00:00.000Z',
     fieldEditedAt: { title: '2026-12-14T09:01:00.000Z', list_id: '2026-12-14T09:01:00.000Z', keywords: '2026-12-14T09:01:00.000Z' },
     fieldSource: { title: 'ai', list_id: 'ai', keywords: 'ai' },
   };
@@ -1185,6 +1188,107 @@ describe('Week plan (S-09)', () => {
       pending: true,
     });
     expect(state.pendingCount).toBe(2);
+    sync.stop();
+  });
+});
+
+describe('Repeating tasks (S-10)', () => {
+  // The default clock is Monday 14 Dec 2026, 10:00.
+  const T = uuidOf(801);
+  const SUB = uuidOf(802);
+  const LIST = uuidOf(803);
+  const RULE = 'DTSTART:20261214\nRRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH';
+  const row = (over: Partial<Task>): Task => ({
+    id: T, title: 'gym', rawInput: 'gym', dueDate: '2026-12-14', dueTime: '18:00',
+    important: true, urgent: null, startDate: null, startTime: null, durationMinutes: 60,
+    listId: LIST, tagIds: [], parentId: null, checklist: [{ id: 'c1', text: 'towel', done: true }],
+    keywords: [], completedAt: null, deletedAt: null, boardStatus: 'doing',
+    reminders: [{ minutes: 15 }], repeatRule: RULE, repeatFrom: 'due', repeatOf: null,
+    capturedAt: '2026-12-01T09:00:00.000Z',
+    fieldEditedAt: { list_id: '2026-12-01T09:00:05.000Z', important: '2026-12-01T09:00:00.000Z' },
+    fieldSource: { list_id: 'ai', important: 'owner', duration_minutes: 'owner', repeat_rule: 'owner' },
+    ...over,
+  });
+
+  async function seeded(rows: Task[]) {
+    const s = setup(undefined, { uuids: true });
+    for (const r of rows) s.server.rows.set(r.id, r);
+    await s.sync.sync();
+    s.server.setSession(false); // keep new changes queued, to inspect them
+    return s;
+  }
+
+  it('completing creates the next copy with copied fields, an unchecked checklist and open subtasks', async () => {
+    const { store, sync } = await seeded([
+      row({}),
+      row({ id: SUB, title: 'stretch', rawInput: 'stretch', parentId: T, dueDate: null, dueTime: null, repeatRule: null, reminders: [], checklist: [], completedAt: '2026-12-14T08:00:00.000Z' }),
+    ]);
+    const result = await sync.complete(T, true);
+    expect(result).toMatchObject({ nextDue: '2026-12-17' });
+    const tasks = new Map(sync.getState().tasks.map((t) => [t.id, t]));
+    expect(tasks.get(T)?.completedAt).not.toBeNull();
+    const copy = tasks.get(result.spawnedId as string);
+    expect(copy).toMatchObject({
+      title: 'gym', dueDate: '2026-12-17', dueTime: '18:00', important: true, durationMinutes: 60, listId: LIST,
+      checklist: [{ id: 'c1', text: 'towel', done: false }], reminders: [{ minutes: 15 }],
+      repeatRule: RULE, repeatFrom: 'due', repeatOf: T, completedAt: null, boardStatus: 'todo',
+    });
+    // The list the AI chose stays the AI's; what the owner set stays the owner's.
+    expect(copy?.fieldSource).toMatchObject({ list_id: 'ai', important: 'owner', due_date: 'owner' });
+    expect(result.subtaskIds).toHaveLength(1);
+    expect(tasks.get(result.subtaskIds![0])).toMatchObject({ title: 'stretch', parentId: copy?.id, repeatOf: SUB, completedAt: null });
+
+    // Copy first, then the completion, stored together.
+    const outbox = (await store.loadState(OWNER)).outbox;
+    expect(outbox.at(-1)).toMatchObject({ row_id: T, fields: { completed_at: expect.any(String) } });
+    expect(outbox.find((c) => c.row_id === copy?.id && c.source === 'ai')?.fields).toEqual({ list_id: LIST });
+    sync.stop();
+  });
+
+  it('Undo removes the copy and its subtasks and reopens the original; completing again makes one copy', async () => {
+    const { sync } = await seeded([row({}), row({ id: SUB, title: 'stretch', parentId: T, dueDate: null, repeatRule: null })]);
+    const first = await sync.complete(T, true);
+    const removed = await sync.remove(first.spawnedId as string);
+    expect(removed).toEqual(first.subtaskIds);
+    await sync.update(T, { completed_at: null, board_status: 'doing' });
+    const live = () => sync.getState().tasks.filter((t) => t.repeatOf === T && !t.deletedAt);
+    expect(live()).toHaveLength(0);
+    expect(sync.getState().tasks.find((t) => t.id === T)).toMatchObject({ completedAt: null, boardStatus: 'doing' });
+
+    const second = await sync.complete(T, true);
+    expect(second.spawnedId).toBeDefined();
+    expect(live()).toHaveLength(1);
+
+    // Reopened and completed again while the copy lives: no second copy.
+    await sync.complete(T, false);
+    expect(await sync.complete(T, true)).toEqual({});
+    expect(live()).toHaveLength(1);
+    sync.stop();
+  });
+
+  it('makes no copy past the end date, and none for a task that does not repeat', async () => {
+    const ending = row({ repeatRule: 'DTSTART:20261214\nRRULE:FREQ=WEEKLY;INTERVAL=1;UNTIL=20261220' });
+    const plain = row({ id: uuidOf(804), repeatRule: null });
+    const { sync } = await seeded([ending, plain]);
+    expect(await sync.complete(T, true)).toEqual({ ended: true });
+    expect(await sync.complete(plain.id, true)).toEqual({});
+    expect(sync.getState().tasks.filter((t) => t.repeatOf !== null)).toHaveLength(0);
+    sync.stop();
+  });
+
+  it('from completion: the next copy is due one interval after today', async () => {
+    const { sync } = await seeded([row({ dueDate: '2026-12-01', repeatRule: 'DTSTART:20261201\nRRULE:FREQ=DAILY;INTERVAL=3', repeatFrom: 'completion' })]);
+    expect(await sync.complete(T, true)).toMatchObject({ nextDue: '2026-12-17' });
+    sync.stop();
+  });
+
+  it('a copy is not sent to AI sorting', async () => {
+    const { server, sync } = await seeded([row({})]);
+    server.api.sortTasks = jest.fn(async () => true);
+    server.setSession(true);
+    await sync.complete(T, true);
+    await sync.sync();
+    expect(server.api.sortTasks).not.toHaveBeenCalled();
     sync.stop();
   });
 });

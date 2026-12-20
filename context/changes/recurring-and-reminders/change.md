@@ -31,3 +31,15 @@ Implementation notes (phase 1):
 - Push library: none. `@pushforge/builder` sends only the legacy `aesgcm` encoding (Safari/iOS need `aes128gcm`), so Web Push is implemented on Web Crypto in `supabase/functions/_shared/webpush.ts` (RFC 8291 + RFC 8292), tested by decrypting as a browser would. Verified on the local edge runtime.
 - VAPID public key: not a build-time setting. The device asks `send-reminders` (`{publicKey:true}`), which derives it from the `VAPID_PRIVATE_JWK` secret, so the owner sets only `VAPID_PRIVATE_JWK` and `VAPID_SUBJECT` (`npm run vapid-keys`).
 - Permission: the tap calls `Notification.requestPermission()` first, then subscribes; the public key is prefetched on app open so the tap waits on no network call.
+
+Implementation notes (phase 2):
+- End-to-end checked on the local stack: the `reminders` cron job claimed a due reminder, called `send-reminders` through pg_net, and the sweep marked it sent and wrote the `job_runs` row.
+- Two overlapping sender calls cannot send one reminder twice: `take_reminder_claims()` hands each claim to one caller.
+
+Implementation notes (phase 3):
+- `repeat_of` has no foreign key (like `parent_id`): rows from different devices arrive in any order, and a key failure would quarantine the copy.
+- A duplicate copy (two devices completed the same task offline) is skipped with `insert … on conflict do nothing` on the partial unique index, so it never reaches "couldn't sync". Subtask copies carry `repeat_of` (their original subtask), so they are de-duplicated the same way.
+- The copy keeps who set each sorted value: list, tags, keywords, priority and duration the AI set go in a second change with `source: 'ai'` (the threshold learning counts the owner's corrections of AI values). The server skips such an AI change for a missing row (the skipped duplicate) instead of refusing it.
+- A copy is stored as already sorted (`ai_sorted_at` set on insert), and the device does not call AI sorting for it.
+- Order: the copy's changes first, then the completion, stored together before one sync. If the app stops in between, completing again finds the copy and adds none.
+- "Today" for the next due date is the device's day (like capture), not `owner_settings.time_zone`.

@@ -618,10 +618,10 @@ Ship everything still pending to production and verify the full flow on the owne
 
 #### Automated
 
-- [x] 2.1 npm test passes with reminders, tasks, job-health and settings tests
-- [x] 2.2 test:db passes with reminders, reminder_job and time_zone tests
-- [x] 2.3 test:functions passes with sweep mode tests
-- [x] 2.4 typecheck, lint and build:web pass
+- [x] 2.1 npm test passes with reminders, tasks, job-health and settings tests — 7d7ffd4
+- [x] 2.2 test:db passes with reminders, reminder_job and time_zone tests — 7d7ffd4
+- [x] 2.3 test:functions passes with sweep mode tests — 7d7ffd4
+- [x] 2.4 typecheck, lint and build:web pass — 7d7ffd4
 
 #### Manual
 
@@ -635,10 +635,10 @@ Ship everything still pending to production and verify the full flow on the owne
 
 #### Automated
 
-- [ ] 3.1 npm test passes with recurrence tests
-- [ ] 3.2 npm test passes with sync-engine spawn and undo tests
-- [ ] 3.3 test:db passes with repeating_tasks tests
-- [ ] 3.4 typecheck, lint and build:web pass
+- [x] 3.1 npm test passes with recurrence tests
+- [x] 3.2 npm test passes with sync-engine spawn and undo tests
+- [x] 3.3 test:db passes with repeating_tasks tests
+- [x] 3.4 typecheck, lint and build:web pass
 
 #### Manual
 

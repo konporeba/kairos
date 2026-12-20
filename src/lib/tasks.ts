@@ -3,6 +3,7 @@
 // offline and online look the same. No storage or network here: everything is unit-testable.
 // Dates are device-local.
 import { quadrantOf } from '@/lib/priority';
+import { type RepeatFrom } from '@/lib/recurrence';
 import { type Reminder, reminderSet } from '@/lib/reminders';
 import { type Change, type EntityDef, overlay, type Pending, type ServerRow, type Source, wins } from '@/lib/sync-model';
 
@@ -39,6 +40,12 @@ export type Task = {
   boardStatus: BoardStatus;
   /** Reminders relative to the due date (S-10), owner only; none without a due date. */
   reminders: Reminder[];
+  /** Repeat rule (S-10, src/lib/recurrence.ts stored form), owner only; null without a due date. */
+  repeatRule: string | null;
+  /** Next copy counted from the due date or from completion (plain rules only). */
+  repeatFrom: RepeatFrom;
+  /** The task this one was created from when that one was completed; set on create only. */
+  repeatOf: string | null;
   /** Device time of capture (ISO). */
   capturedAt: string;
   /** Per field (server field names), the time of the edit that set it (ISO). */
@@ -72,6 +79,9 @@ export type TaskFields = Partial<{
   captured_at: string;
   board_status: BoardStatus;
   reminders: Reminder[];
+  repeat_rule: string | null;
+  repeat_from: RepeatFrom;
+  repeat_of: string | null;
 }>;
 
 export type TaskRow = {
@@ -95,6 +105,9 @@ export type TaskRow = {
   captured_at: string;
   board_status?: string | null;
   reminders?: unknown;
+  repeat_rule?: string | null;
+  repeat_from?: string | null;
+  repeat_of?: string | null;
   field_edited_at: Record<string, string> | null;
   field_source?: Record<string, Source> | null;
 };
@@ -121,6 +134,9 @@ export function taskFromRow(row: TaskRow): Task {
     capturedAt: row.captured_at,
     boardStatus: row.board_status === 'doing' ? 'doing' : 'todo',
     reminders: row.due_date ? reminderSet(row.reminders) : [],
+    repeatRule: row.due_date ? (row.repeat_rule ?? null) : null,
+    repeatFrom: row.repeat_from === 'completion' ? 'completion' : 'due',
+    repeatOf: row.repeat_of ?? null,
     fieldEditedAt: row.field_edited_at ?? {},
     fieldSource: row.field_source ?? {},
   };
@@ -212,6 +228,9 @@ const FIELD_TO_KEY = {
   captured_at: 'capturedAt',
   board_status: 'boardStatus',
   reminders: 'reminders',
+  repeat_rule: 'repeatRule',
+  repeat_from: 'repeatFrom',
+  repeat_of: 'repeatOf',
 } as const satisfies Record<keyof TaskFields, keyof Task>;
 
 const EMPTY_REMINDERS: Reminder[] = [];
@@ -224,7 +243,7 @@ export const taskEntity: EntityDef<Task> = {
   table: 'tasks',
   columns:
     'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, keywords, ' +
-    'completed_at, deleted_at, captured_at, board_status, reminders, field_edited_at, field_source, updated_at',
+    'completed_at, deleted_at, captured_at, board_status, reminders, repeat_rule, repeat_from, repeat_of, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
   create(id, fields) {
@@ -251,6 +270,9 @@ export const taskEntity: EntityDef<Task> = {
       capturedAt: f.captured_at,
       boardStatus: f.board_status ?? 'todo',
       reminders: f.due_date ? reminderSet(f.reminders) : [],
+      repeatRule: f.due_date ? (f.repeat_rule ?? null) : null,
+      repeatFrom: f.repeat_from === 'completion' ? 'completion' : 'due',
+      repeatOf: f.repeat_of ?? null,
     };
   },
   // Like the server: the AI may correct a title still exactly as captured (and nothing else the
@@ -260,6 +282,9 @@ export const taskEntity: EntityDef<Task> = {
     if (field === 'board_status' && change.source === 'ai') return false;
     // Reminders are the owner's alone too (S-10).
     if (field === 'reminders' && change.source === 'ai') return false;
+    // Repeats too; and the link to the original is set on create only.
+    if ((field === 'repeat_rule' || field === 'repeat_from') && change.source === 'ai') return false;
+    if (field === 'repeat_of') return false;
     const stamp = task.fieldEditedAt[field];
     const source = task.fieldSource[field];
     if (field === 'title' && change.source === 'ai' && source === 'owner' && sameInstant(stamp, task.fieldEditedAt.captured_at)) {
@@ -298,6 +323,10 @@ export const taskEntity: EntityDef<Task> = {
       Array.isArray(task.reminders) &&
       reminders.length === task.reminders.length &&
       reminders.every((r, i) => JSON.stringify(r) === JSON.stringify(task.reminders[i]));
+    // Like the server: no repeat without a due date; rows stored before S-10 have none.
+    const repeatRule = task.dueDate == null ? null : (task.repeatRule ?? null);
+    const repeatFrom: RepeatFrom = task.repeatFrom === 'completion' ? 'completion' : 'due';
+    const repeatOf = task.repeatOf ?? null;
     return dueTime === task.dueTime &&
       startTime === task.startTime &&
       durationMinutes === task.durationMinutes &&
@@ -308,9 +337,26 @@ export const taskEntity: EntityDef<Task> = {
       keywords.length === task.keywords?.length &&
       keywords.every((k, i) => k === task.keywords[i]) &&
       boardStatus === task.boardStatus &&
-      sameReminders
+      sameReminders &&
+      repeatRule === task.repeatRule &&
+      repeatFrom === task.repeatFrom &&
+      repeatOf === task.repeatOf
       ? task
-      : { ...task, dueTime, startTime, durationMinutes, tagIds, parentId, checklist, keywords, boardStatus, reminders: sameReminders ? task.reminders : reminders };
+      : {
+          ...task,
+          dueTime,
+          startTime,
+          durationMinutes,
+          tagIds,
+          parentId,
+          checklist,
+          keywords,
+          boardStatus,
+          reminders: sameReminders ? task.reminders : reminders,
+          repeatRule,
+          repeatFrom,
+          repeatOf,
+        };
   },
   // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them).
   keep(task, now) {

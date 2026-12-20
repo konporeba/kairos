@@ -16,7 +16,7 @@ function task(over: Partial<Task> = {}): Task {
   return {
     id: `t${String(seq).padStart(3, '0')}`, title: `task ${seq}`, rawInput: `task ${seq}`, dueDate: null, dueTime: null,
     important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null, listId: null, tagIds: [],
-    parentId: null, checklist: [], keywords: [], completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [],
+    parentId: null, checklist: [], keywords: [], completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null,
     capturedAt: new Date(2026, 11, 20, 9, seq).toISOString(), fieldEditedAt: {}, fieldSource: {}, ...over,
   };
 }

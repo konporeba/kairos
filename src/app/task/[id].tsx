@@ -7,6 +7,7 @@ import { ActionButton } from '@/components/action-button';
 import { AiMark, AiSuggestions } from '@/components/ai-suggestions';
 import { PostponeHistory } from '@/components/postpone-history';
 import { ReminderField } from '@/components/reminder-field';
+import { RepeatField } from '@/components/repeat-field';
 import { Choice } from '@/components/choice';
 import { TagChip } from '@/components/tag-chip';
 import { TaskChecklist } from '@/components/task-checklist';
@@ -22,9 +23,20 @@ import { aiFieldsOf } from '@/lib/ai-changes';
 import { parseCapture } from '@/lib/capture-parser';
 import { liveListId, liveListIds, listTree } from '@/lib/lists';
 import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
+import {
+  draftOf,
+  firstOnOrAfter,
+  formatRepeat,
+  isPlain,
+  parseRepeat,
+  type RepeatDraft,
+  type RepeatFrom,
+  sameDraft,
+  withStart,
+} from '@/lib/recurrence';
 import { type Reminder, sameReminder } from '@/lib/reminders';
 import { liveTags, matchTag } from '@/lib/tags';
-import { formatDay, formatDuration, liveParent, type PendingTask, type TaskFields, taskEntity } from '@/lib/tasks';
+import { formatDay, formatDuration, liveParent, localDay, type PendingTask, type TaskFields, taskEntity } from '@/lib/tasks';
 
 const DURATIONS = [15, 30, 60, 90];
 
@@ -185,6 +197,8 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
   const [newTag, setNewTag] = useState('');
   const [keywordsText, setKeywordsText] = useState((task.keywords ?? []).join(', '));
   const [reminders, setReminders] = useState<Reminder[]>(task.reminders ?? []);
+  const [repeat, setRepeat] = useState<RepeatDraft | null>(() => draftOf(parseRepeat(task.repeatRule)));
+  const [repeatFrom, setRepeatFrom] = useState<RepeatFrom>(task.repeatFrom ?? 'due');
   const [error, setError] = useState<string | null>(null);
   const [sortNote, setSortNote] = useState<string | null>(null);
   const [sorting, setSorting] = useState(false);
@@ -287,7 +301,28 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
     if (nextDue && (reminders.length !== wasReminders.length || reminders.some((r, i) => !sameReminder(r, wasReminders[i])))) {
       fields.reminders = reminders;
     }
+    // The repeat's anchor is the due date. It moves only when the owner changes the due date or
+    // the repeat here (never on a plain save: a rolled-over copy keeps its series). Without a due
+    // date the server clears the rule itself.
+    const wasDraft = draftOf(parseRepeat(was.repeatRule ?? null));
+    if (nextDue && (!sameDraft(repeat, wasDraft) || (repeat && nextDue !== was.dueDate))) {
+      const rule = repeat ? formatRepeat(withStart({ ...repeat, start: nextDue }, nextDue)) : null;
+      if (rule !== (was.repeatRule ?? null)) fields.repeat_rule = rule;
+    }
+    const nextFrom: RepeatFrom = repeat && isPlain({ ...repeat, start: '2000-01-01' }) ? repeatFrom : 'due';
+    if (nextDue && nextFrom !== (was.repeatFrom ?? 'due')) fields.repeat_from = nextFrom;
     return { fields };
+  }
+
+  /** A repeat picked on a task with no due date: due on its first occurrence from today. */
+  function changeRepeat(draft: RepeatDraft | null, from: RepeatFrom) {
+    setRepeat(draft);
+    setRepeatFrom(from);
+    if (draft && !nextDue) {
+      const today = localDay(now);
+      const first = firstOnOrAfter({ ...draft, start: today }, today);
+      if (first) setDue((was) => ({ ...was, date: first, phrase: '' }));
+    }
   }
 
   async function save() {
@@ -468,6 +503,7 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
         timeZone={settings.timeZone}
         onChange={setReminders}
       />
+      <RepeatField draft={repeat} from={repeatFrom} day={nextDue ?? localDay(now)} now={now} onChange={changeRepeat} />
       <DateFields label="Start" draft={start} onChange={setStart} now={now} />
       {dueMoves && startResolved.date ? (
         <ThemedText type="small" themeColor="textSecondary">
