@@ -141,7 +141,7 @@ select is(
 );
 
 select lives_ok($$ select jobs.rollover_overdue() $$, 'a second run the same day runs');
-select is((select count(*)::int from public.postponements where kind = 'auto'), 4, 'and moves nothing again');
+select is((select count(*)::int from public.postponements where kind = 'auto' and task_id::text like 'd6000000-%'), 4, 'and moves nothing again');
 select is(
   (select detail from public.job_runs where job_name = 'rollover' and owner_id = '16000000-0000-4000-8000-000000000001' order by id desc limit 1),
   'Nothing overdue',

@@ -129,6 +129,18 @@ describe('historyOf', () => {
       ['by you', 4],
     ]);
   });
+
+  it('reads the same list again without changing it (the grouping is shared)', () => {
+    const rows = [
+      p({ id: 'b', fromDate: '2026-12-14', toDate: '2026-12-15', createdAt: '2026-12-15T00:05:00Z' }),
+      p({ id: 'a', kind: 'owner', fromDate: '2026-12-10', toDate: '2026-12-14', createdAt: '2026-12-09T10:00:00Z' }),
+    ];
+    const first = historyOf(T, rows).map((h) => h.id);
+    expect(historyOf(T, rows).map((h) => h.id)).toEqual(first);
+    expect(first).toEqual(['b', 'a']);
+    expect(rows.map((r) => r.id)).toEqual(['b', 'a']);
+    expect(rolloverReason(T, '2026-12-15', rows)).toMatch(/^Moved from .* · 2nd postponement, 5 days late$/);
+  });
 });
 
 describe('helpers', () => {

@@ -1,4 +1,4 @@
-import { type AiChange, canUndo, describeValue, fieldLabel, isRollover, recentApplied } from '@/lib/ai-changes';
+import { type AiChange, aiChangeEntity, canUndo, describeValue, fieldLabel, isRollover, recentApplied } from '@/lib/ai-changes';
 import type { Task } from '@/lib/tasks';
 
 const change = (over: Partial<AiChange>): AiChange => ({
@@ -34,6 +34,16 @@ describe('roll-over entries in the AI log (S-06)', () => {
   it('are left out of the AI activity list', () => {
     const sort = change({ id: 'c2', model: 'jev-1.14.0', field: 'list_id', after: 'L1' });
     expect(recentApplied([change({}), sort])).toEqual([[sort]]);
+  });
+
+  it('are kept on the device for 30 days only, unlike other active entries', () => {
+    const now = new Date('2027-02-01T12:00:00Z');
+    expect(aiChangeEntity.keep(change({}), now)).toBe(false);
+    expect(aiChangeEntity.keep(change({ createdAt: '2027-01-20T23:05:00Z' }), now)).toBe(true);
+    expect(aiChangeEntity.keep(change({ model: 'jev-1.14.0', field: 'list_id' }), now)).toBe(true);
+    expect(aiChangeEntity.fullFetchFilters(now)).toEqual([
+      'and(status.eq.active,or(model.is.null,model.neq.rollover)),created_at.gte.2027-01-02T12:00:00.000Z',
+    ]);
   });
 
   it('read as a due date', () => {

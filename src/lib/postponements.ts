@@ -78,11 +78,31 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
 }
 
-/** A task's postponements, oldest first. */
-function ofTask(taskId: string, postponements: readonly Postponement[]): Postponement[] {
-  return postponements
-    .filter((p) => p.taskId === taskId)
-    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1));
+// Each list's postponements grouped by task, oldest first, worked out once per list: the badge,
+// the reason line and the history read it for every row on every render.
+const byTaskCache = new WeakMap<readonly Postponement[], Map<string, Postponement[]>>();
+const NONE: readonly Postponement[] = [];
+
+function byTask(postponements: readonly Postponement[]): Map<string, Postponement[]> {
+  let index = byTaskCache.get(postponements);
+  if (!index) {
+    index = new Map();
+    for (const p of postponements) {
+      const own = index.get(p.taskId);
+      if (own) own.push(p);
+      else index.set(p.taskId, [p]);
+    }
+    for (const own of index.values()) {
+      own.sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1));
+    }
+    byTaskCache.set(postponements, index);
+  }
+  return index;
+}
+
+/** A task's postponements, oldest first (shared: never mutate). */
+function ofTask(taskId: string, postponements: readonly Postponement[]): readonly Postponement[] {
+  return byTask(postponements).get(taskId) ?? NONE;
 }
 
 export type PostponeStats = { count: number; days: number; chronic: boolean };
@@ -137,7 +157,7 @@ export type HistoryEntry = {
 
 /** A task's postponements for its history list, newest first. */
 export function historyOf(taskId: string, postponements: readonly Postponement[]): HistoryEntry[] {
-  return ofTask(taskId, postponements)
+  return [...ofTask(taskId, postponements)]
     .reverse()
     .map((p) => ({
       id: p.id,
@@ -179,7 +199,7 @@ export function statsByTask(postponements: readonly Postponement[]): Map<string,
   let index = statsCache.get(postponements);
   if (!index) {
     index = new Map();
-    for (const id of new Set(postponements.map((p) => p.taskId))) index.set(id, postponeStats(id, postponements));
+    for (const id of byTask(postponements).keys()) index.set(id, postponeStats(id, postponements));
     statsCache.set(postponements, index);
   }
   return index;

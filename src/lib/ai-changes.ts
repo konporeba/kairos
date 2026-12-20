@@ -77,10 +77,13 @@ export const aiChangeEntity: EntityDef<AiChange> = {
   create: () => null,
   normalise: (row) => row,
   // Open ones (pending suggestions, undoable changes), plus anything from the last 30 days.
-  keep: (row, now) => row.status === 'active' || now.getTime() - Date.parse(row.createdAt) <= KEPT_MS,
+  // Roll-overs stay active but can't be undone, and one is added per task per day it stays
+  // overdue, so only the last 30 days of them are kept (the history reads postponements).
+  keep: (row, now) =>
+    (row.status === 'active' && !isRollover(row)) || now.getTime() - Date.parse(row.createdAt) <= KEPT_MS,
   fullFetchFilters(now) {
     const since = new Date(now.getTime() - KEPT_MS).toISOString();
-    return [`status.eq.active,created_at.gte.${since}`];
+    return [`and(status.eq.active,or(model.is.null,model.neq.rollover)),created_at.gte.${since}`];
   },
 };
 
