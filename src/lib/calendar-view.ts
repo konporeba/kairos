@@ -2,14 +2,15 @@
 // exactly as the Today screen does (the same `buildDayPlan` result is passed in); other days
 // show only what is known about them, meetings and tasks fixed at a time, plus an all-day row
 // of tasks due that day. A day after today also shows the tasks planned for it (S-09: start
-// date that day, no time) as planned blocks in its free time, placed with the shared gap helper
-// in the day plan's order (Q1 → Q4, Q2 in best hours first); their times are a preview. Pure.
+// date that day, no time) as planned blocks in its free time, placed by `placeGiven`, the same
+// function the week plan uses, in the day plan's order; their times are a preview. A task
+// already on Today (e.g. overdue) is in today's plan, so a future day leaves it out. Pure.
 import { dayGaps } from '@/lib/day-gaps';
 import { type DayPlanResult, taskMinutes, usableHours } from '@/lib/day-plan';
 import { type Meeting, meetingsOn } from '@/lib/meetings';
-import { quadrantOf } from '@/lib/priority';
 import { hhmm, minutesOf, type Settings } from '@/lib/settings';
 import { localDay, type Task, todayTasks } from '@/lib/tasks';
+import { placeGiven } from '@/lib/week-plan';
 
 const DAY_END = 24 * 60;
 
@@ -66,12 +67,15 @@ export function calendarDay<T extends Task>(
     plan,
     now,
     settings,
+    onToday: onTodayIds,
   }: {
     tasks: T[];
     meetings: Meeting[];
     plan: DayPlanResult<T> | null;
     now: Date;
     settings?: Pick<Settings, 'workStart' | 'workEnd' | 'bestStart' | 'bestEnd'>;
+    /** Ids of the tasks on Today (see `todayTasks`); pass it to compute it once for several days. */
+    onToday?: Set<string>;
   },
 ): CalendarDay<T> {
   if (date === localDay(now) && plan && plan.date === date) {
@@ -100,10 +104,11 @@ export function calendarDay<T extends Task>(
   const allDay: T[] = [];
   const future = settings !== undefined && date > localDay(now);
   // A task already on Today (e.g. overdue) is in today's plan, not on its start day.
-  const onToday = future ? new Set(todayTasks(tasks, now).map((t) => t.id)) : new Set<string>();
+  const onToday = future ? (onTodayIds ?? new Set(todayTasks(tasks, now).map((t) => t.id))) : new Set<string>();
   const toPlan: T[] = [];
   for (const t of tasks) {
     if (t.deletedAt || t.completedAt) continue;
+    if (onToday.has(t.id) && t.startDate === date) continue;
     const at = t.startDate === date ? hhmm(t.startTime) : null;
     if (at) {
       const start = minutesOf(at);
@@ -117,7 +122,7 @@ export function calendarDay<T extends Task>(
         conflict: false,
         planned: false,
       });
-    } else if (future && t.startDate === date && !onToday.has(t.id)) {
+    } else if (future && t.startDate === date) {
       toPlan.push(t);
     } else if (t.dueDate === date) {
       allDay.push(t);
@@ -131,31 +136,14 @@ export function calendarDay<T extends Task>(
       { start: minutesOf(hours.bestStart), end: minutesOf(hours.bestEnd) },
       blocks.map((b) => ({ start: minutesOf(b.start), end: minutesOf(b.end) })),
     );
-    const quadrant = new Map(toPlan.map((t) => [t.id, quadrantOf(t, now).quadrant]));
-    toPlan.sort(
-      (a, b) =>
-        (quadrant.get(a.id) ?? 4) - (quadrant.get(b.id) ?? 4) ||
-        (a.dueDate ?? '9999-99-99').localeCompare(b.dueDate ?? '9999-99-99') ||
-        (hhmm(a.dueTime) ?? '99:99').localeCompare(hhmm(b.dueTime) ?? '99:99') ||
-        Date.parse(a.capturedAt) - Date.parse(b.capturedAt) ||
-        (a.id < b.id ? -1 : 1),
-    );
-    for (const t of toPlan) {
-      const minutes = taskMinutes(t);
-      const due = t.dueDate === date ? hhmm(t.dueTime) : null;
-      let at: number | null = due ? gaps.fit(minutes, { endBy: minutesOf(due) }) : null;
-      if (at === null && quadrant.get(t.id) === 2) at = gaps.fit(minutes, { best: true });
-      if (at === null) at = gaps.fit(minutes);
-      if (at === null) {
-        allDay.push(t);
-        continue;
-      }
-      gaps.take({ start: at, end: at + minutes });
+    const { placed, unplaced } = placeGiven(date, toPlan, gaps, now);
+    allDay.push(...unplaced);
+    for (const { task, start } of placed) {
       blocks.push({
         kind: 'task',
-        task: t,
-        start: hhmmOf(at),
-        end: hhmmOf(at + minutes),
+        task,
+        start: hhmmOf(start),
+        end: hhmmOf(start + taskMinutes(task)),
         fixed: false,
         fill: false,
         conflict: false,

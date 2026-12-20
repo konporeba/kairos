@@ -1,6 +1,7 @@
-// Free time of one day, shared by the day plan (S-05), the week plan (S-09) and the calendar,
-// so all three place a task in exactly the same gap. Minutes since midnight throughout. A task
-// takes one free gap (it is never split).
+// Free time of one day, shared by the day plan (S-05), the week plan (S-09) and the calendar.
+// The week plan and the calendar also share the order a future day's tasks are placed in
+// (`placeGiven`, week-plan.ts, in the day plan's order), so after approval they agree.
+// Minutes since midnight throughout. A task takes one free gap (it is never split).
 
 export type Range = { start: number; end: number };
 

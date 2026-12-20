@@ -4,13 +4,14 @@
 // LLM. It never changes a task: approving writes each proposed task's start date (the day only,
 // as the owner's change); times are a preview, and each morning the day plan re-flows them.
 //
-// Candidates: open, not deleted, not on Today, no start date (any start date means the day is
+// Candidates: open, not deleted, not on Today nor filling today's best hours, no start date (any start date means the day is
 // already chosen), and either due inside the window or undated and Q1/Q2 (undated: top-level
 // only, like the day plan's fillers).
 //
 // Each work day starts from its work window minus meetings and tasks fixed at a time. Then:
-//   1. Tasks already given that day (start date, no time), and on the first work day only,
-//      today's overflow ("Left from today").
+//   1. Tasks already given that day (start date, no time; `placeGiven`, shared with the calendar,
+//      in the day plan's order), and on the first work day only, today's overflow ("Left from
+//      today").
 //   2. The owner's draft moves, on the chosen day.
 //   3. Dated candidates by Q1, Q2, Q3, Q4 (ties: earlier due date, due time (none last), older
 //      capture, id), each on the earliest work day up to its due date with a gap; on the due day
@@ -37,7 +38,13 @@ export const WEEK_PLAN_DAYS = 7;
 export type WeekDraft = Record<string, string | 'out' | 'in'>;
 
 /** What the week planner needs of the stored approval (see week-plans.ts). */
-export type WeekApproval = { approvedAt: string | null; taskIds: string[]; leftOut: string[] };
+export type WeekApproval = {
+  approvedAt: string | null;
+  taskIds: string[];
+  leftOut: string[];
+  /** First day of the approved window; left-out choices expire once that week has passed. */
+  firstDay?: string | null;
+};
 
 export type WeekSlotKind = 'kept' | 'carried' | 'moved' | 'proposed';
 
@@ -122,6 +129,47 @@ function cmpNullsLast(a: string | null, b: string | null): number {
 
 const byCapture = (a: Task, b: Task) => Date.parse(a.capturedAt) - Date.parse(b.capturedAt) || cmp(a.id, b.id);
 
+/**
+ * Places the tasks already given to a future day (start date that day, no time) into its free
+ * time, in the day plan's order, so the week screen after approval, the calendar and the
+ * morning plan agree: tasks due at a time that day first (earliest), then Q1 → Q4; ties by due
+ * date, due time, older capture, id. Each ends by its due time when it can; Q2 tries best hours
+ * first; then any gap. Takes the placed time from `gaps`.
+ */
+export function placeGiven<T extends Task>(
+  date: string,
+  tasks: T[],
+  gaps: DayGaps,
+  now: Date,
+  quadrant: (t: T) => Quadrant = (t) => quadrantOf(t, now).quadrant,
+): { placed: { task: T; start: number }[]; unplaced: T[] } {
+  const dueAt = (t: T) => (t.dueDate === date ? hhmm(t.dueTime) : null);
+  const ordered = [...tasks].sort(
+    (a, b) =>
+      cmpNullsLast(dueAt(a), dueAt(b)) ||
+      quadrant(a) - quadrant(b) ||
+      cmpNullsLast(a.dueDate, b.dueDate) ||
+      cmpNullsLast(hhmm(a.dueTime), hhmm(b.dueTime)) ||
+      byCapture(a, b),
+  );
+  const placed: { task: T; start: number }[] = [];
+  const unplaced: T[] = [];
+  for (const task of ordered) {
+    const { minutes } = taskLength(task);
+    const due = dueAt(task);
+    let at: number | null = due ? gaps.fit(minutes, { endBy: minutesOf(due) }) : null;
+    if (at === null && quadrant(task) === 2) at = gaps.fit(minutes, { best: true });
+    if (at === null) at = gaps.fit(minutes);
+    if (at === null) {
+      unplaced.push(task);
+      continue;
+    }
+    gaps.take({ start: at, end: at + minutes });
+    placed.push({ task, start: at });
+  }
+  return { placed, unplaced };
+}
+
 export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlanResult<T> {
   const { tasks, meetings, settings, today, stored, draft, now } = input;
   const dates = weekPlanDays(now);
@@ -129,7 +177,9 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
   const work: Range = { start: minutesOf(hours.workStart), end: minutesOf(hours.workEnd) };
   const best: Range = { start: minutesOf(hours.bestStart), end: minutesOf(hours.bestEnd) };
   const approved = stored?.approvedAt ? new Set(stored.taskIds) : null;
-  const storedOut = new Set(stored?.approvedAt ? stored.leftOut : []);
+  // Left out for the approved week only: once all of its 7 days have passed, plan them again.
+  const outStillApplies = !!stored?.approvedAt && (!stored.firstDay || addDays(stored.firstDay, WEEK_PLAN_DAYS) > dates[0]);
+  const storedOut = new Set(outStillApplies && stored ? stored.leftOut : []);
 
   const quadrantCache = new Map<string, Quadrant>();
   const quadrant = (t: T): Quadrant => {
@@ -146,7 +196,11 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
     cmpNullsLast(hhmm(a.dueTime), hhmm(b.dueTime)) ||
     byCapture(a, b);
 
-  const onToday = new Set(todayTasks(tasks, now).map((t) => t.id));
+  // On Today, or filling today's free best hours in today's plan: today's, not the week's.
+  const onToday = new Set([
+    ...todayTasks(tasks, now).map((t) => t.id),
+    ...today.slots.flatMap((s) => (s.kind === 'task' && s.fill ? [s.task.id] : [])),
+  ]);
   const open = tasks.filter((t) => !t.completedAt && !t.deletedAt && !onToday.has(t.id));
 
   // The days, each from its work window minus meetings and fixed tasks.
@@ -217,13 +271,13 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
     return at;
   };
 
-  const put = (day: Day, task: T, kind: WeekSlotKind, reason: string, start: number | null, isNew = false) => {
+  const put = (day: Day, task: T, kind: WeekSlotKind, reason: string, start: number | null, isNew = false, taken = false) => {
     const slot = { ...slotFor(task, kind, reason, start), isNew };
     if (start === null) {
       day.unslotted.push(slot);
       return;
     }
-    day.gaps.take({ start, end: start + taskLength(task).minutes });
+    if (!taken) day.gaps.take({ start, end: start + taskLength(task).minutes });
     day.slots.push(slot);
   };
 
@@ -231,10 +285,13 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
   const give = (day: Day, task: T, kind: WeekSlotKind, reason: string, isNew = false) =>
     put(day, task, kind, reason, fitOn(day, task, false), isNew);
 
-  // 1. Tasks already given a day, then today's overflow on the first work day.
+  // 1. Tasks already given a day (placed as the calendar and the morning plan place them), then
+  // today's overflow on the first work day.
   for (const day of days) {
-    const kept = open.filter((t) => t.startDate === day.date && !hhmm(t.startTime)).sort(byPriority);
-    for (const t of kept) give(day, t, 'kept', 'Your day');
+    const kept = open.filter((t) => t.startDate === day.date && !hhmm(t.startTime));
+    const { placed, unplaced } = placeGiven(day.date, kept, day.gaps, now, quadrant);
+    for (const p of placed) put(day, p.task, 'kept', 'Your day', p.start, false, true);
+    for (const t of unplaced) put(day, t, 'kept', 'Your day', null);
   }
   if (workDays.length > 0) {
     for (const t of today.overflow) {
@@ -288,7 +345,8 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
   for (const t of dated) {
     const until = workDays.filter((d) => d.date <= (t.dueDate as string));
     const time = hhmm(t.dueTime);
-    const reason = `Due ${shortDay(t.dueDate as string)}${time ? ` by ${time}` : ''}`;
+    // Q4 (not urgent, not important): the PRD suggests deleting it, so say so.
+    const reason = `Due ${shortDay(t.dueDate as string)}${time ? ` by ${time}` : ''}${quadrant(t) === 4 ? ' · consider deleting' : ''}`;
     let placed = false;
     if (quadrant(t) === 2) {
       for (const d of until) {
@@ -355,8 +413,12 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
   };
 }
 
-/** Whether the week plan needs (re-)approving: never approved, or new tasks arrived since. */
+/**
+ * Whether the week plan needs (re-)approving: never approved, any task proposed (Approve writes
+ * every proposal shown, new or not), or new tasks shown since (e.g. one that doesn't fit, so
+ * approving records it as seen).
+ */
 export function needsWeekApproval(result: WeekPlanResult, stored: WeekApproval | null): boolean {
   if (!stored?.approvedAt) return true;
-  return result.newTaskIds.length > 0;
+  return result.proposals.length > 0 || result.newTaskIds.length > 0;
 }

@@ -79,11 +79,14 @@ const SETTINGS: Hours = { ...DEFAULT_HOURS, workDays: [...DEFAULT_WORK_DAYS] };
 
 function week(
   tasks: Task[],
-  opts: { meetings?: Meeting[]; stored?: WeekApproval | null; draft?: WeekDraft; settings?: Hours } = {},
+  opts: { meetings?: Meeting[]; stored?: WeekApproval | null; draft?: WeekDraft; settings?: Hours; todayFree?: boolean } = {},
 ) {
   const meetings = opts.meetings ?? [];
   const settings = opts.settings ?? SETTINGS;
-  const today = buildDayPlan({ tasks, meetings, settings, plan: null, now: NOW });
+  // Today's best hours are busy unless a test needs them: otherwise today's plan pulls undated
+  // Q2 tasks in as fillers, and those are today's, not the week's.
+  const todayMeetings = opts.todayFree ? meetings : [...meetings, meeting(TODAY, settings.bestStart, settings.bestEnd)];
+  const today = buildDayPlan({ tasks, meetings: todayMeetings, settings, plan: null, now: NOW });
   return buildWeekPlan({
     tasks,
     meetings,
@@ -161,7 +164,7 @@ describe('buildWeekPlan', () => {
     const fill = q1({ title: 'fill', dueDate: TODAY, durationMinutes: 120 });
     const left = q3({ title: 'left', dueDate: TODAY, durationMinutes: 60 });
     const tomorrowQ1 = q1({ title: 'q1', dueDate: THU, durationMinutes: 60 });
-    const r = week([fill, left, tomorrowQ1], { settings });
+    const r = week([fill, left, tomorrowQ1], { settings, todayFree: true });
     expect(slotOf(r, left)).toMatchObject({ kind: 'carried', reason: 'Left from today', date: THU, start: '08:00' });
     expect(slotOf(r, tomorrowQ1)).toMatchObject({ date: THU, start: '09:00' });
     expect(r.proposals).toEqual([{ taskId: tomorrowQ1.id, day: THU }]);
@@ -232,6 +235,15 @@ describe('buildWeekPlan', () => {
     expect(r.candidateIds).toEqual([huge.id, undated.id]);
   });
 
+  it("does not propose tasks filling today's free best hours (they are today's)", () => {
+    const filler = q2({ title: 'filler', durationMinutes: 60 });
+    const r = week([filler], { todayFree: true });
+    expect(slotOf(r, filler)).toBeUndefined();
+    expect(r.candidateIds).toEqual([]);
+    // With today's best hours taken, the same task is the week's.
+    expect(dayOf(week([filler]), filler)).toBe(THU);
+  });
+
   it('never proposes undated Q3/Q4 or tasks due after the window', () => {
     const r = week([q3({ title: 'q3' }), q4({ title: 'q4' }), q1({ title: 'late', dueDate: AFTER })]);
     expect(where(r)).toEqual([]);
@@ -297,12 +309,38 @@ describe('buildWeekPlan', () => {
     expect(back.leftOut).toEqual([]);
   });
 
-  it('needs approval when never approved, not when nothing is new', () => {
+  it('a left-out choice lasts for the approved week only', () => {
+    const skipped = q1({ title: 'skipped', dueDate: FRI });
+    const approval = (firstDay: string): WeekApproval => ({
+      approvedAt: '2026-12-10T18:00:00Z',
+      firstDay,
+      taskIds: [skipped.id],
+      leftOut: [skipped.id],
+    });
+    // Approved window Thu 17 – Wed 23 has passed (today is Wed 23, the window starts Thu 24).
+    expect(dayOf(week([skipped], { stored: approval('2026-12-17') }), skipped)).toBe(THU);
+    // Approved window Fri 18 – Thu 24 still covers tomorrow: still left out.
+    expect(week([skipped], { stored: approval('2026-12-18') }).leftOut.map((t) => t.title)).toEqual(['skipped']);
+  });
+
+  it('suggests deleting a proposed Q4 task', () => {
+    const r = week([q4({ title: 'meh', dueDate: FRI }), q3({ title: 'call', dueDate: FRI })]);
+    expect(taskSlots(r).map((s) => s.reason)).toEqual(['Due Fri 25', 'Due Fri 25 · consider deleting']);
+  });
+
+  it('needs approval when never approved or anything is proposed or new; not when nothing is left to place', () => {
     const a = q1({ title: 'a', dueDate: FRI });
     expect(needsWeekApproval(week([a]), null)).toBe(true);
     expect(week([a]).newTaskIds).toEqual([]);
+    // Seen at the last approval but still proposed (e.g. it didn't fit then): Approve can write it.
     const stored: WeekApproval = { approvedAt: '2026-12-22T18:00:00Z', taskIds: [a.id], leftOut: [] };
-    expect(needsWeekApproval(week([a], { stored }), stored)).toBe(false);
+    expect(needsWeekApproval(week([a], { stored }), stored)).toBe(true);
+    // Planned already (a start date in the window): nothing to approve.
+    const planned = { ...a, startDate: THU };
+    expect(needsWeekApproval(week([planned], { stored }), stored)).toBe(false);
+    // A new task that doesn't fit is shown as new, so approving records it as seen.
+    const huge = q1({ title: 'huge', dueDate: THU, durationMinutes: 900 });
+    expect(needsWeekApproval(week([planned, huge], { stored }), stored)).toBe(true);
   });
 
   it('a new task that is not shown (an undated Q2 with no room) is not counted as new', () => {

@@ -331,6 +331,17 @@ Additive: a new table with no backfill. Existing tasks are unaffected until the 
 - Entity + sync pattern: `src/lib/day-plans.ts`, `supabase/migrations/20261219090000_day_plan.sql:227,293`
 - Prior plans: `context/archive/2026-12-18-ai-day-plan/`, `context/archive/2026-12-19-overload-warning/`, `context/archive/2026-12-20-calendar-board-matrix-views/`
 
+## Review addenda (2026-12-20)
+
+From the implementation review (`reviews/impl-review.md`):
+
+- F1: a future day's given tasks are placed by one shared function (`placeGiven`, week-plan.ts) in the day plan's order (tasks due at a time that day first), used by the week plan's kept tasks and the calendar's future days.
+- F2: tasks filling today's free best hours in today's plan are today's, never week candidates.
+- F3: Approve is enabled whenever any task is proposed (or new tasks are shown, or a draft exists), and it writes every proposal shown, not only new ones. "New" marks rows and counts on Today's link.
+- F8: a left-out choice lasts for the approved week only; once its 7 days have passed (`first_day` + 7 ≤ the window's first day), the task is planned again.
+- F9: a proposed Q4 task's reason ends "· consider deleting" (PRD: Q4 is suggested for deletion).
+- F10: `newTaskIds` counts only candidates that are shown (an undated Q2 with no room is not "new"); `useTasks` exposes the single row as `weekPlan`, not `weekPlans`.
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.

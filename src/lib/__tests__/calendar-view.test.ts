@@ -2,6 +2,7 @@ import { addDays, calendarDay, layoutColumns } from '@/lib/calendar-view';
 import { buildDayPlan } from '@/lib/day-plan';
 import type { Meeting } from '@/lib/meetings';
 import type { Task } from '@/lib/tasks';
+import { buildWeekPlan } from '@/lib/week-plan';
 
 // Monday 21 Dec 2026, 08:00 device time; work day 08:00-17:00.
 const MON = '2026-12-21';
@@ -145,8 +146,34 @@ describe('calendarDay: planned blocks on future days (S-09)', () => {
       task({ title: 'report', startDate: TUE, dueDate: TUE, dueTime: '09:00', durationMinutes: 60 }),
     ];
     const day = calendarDay(TUE, { tasks, meetings: [], plan: null, now: NOW, settings: SETTINGS });
-    expect(blocksOf(day)).toEqual(['08:00-09:00 q1 ~', '09:00-10:00 report ~']);
-    // q1 goes first by quadrant; report can no longer end by 09:00, so it takes the next gap.
+    // As in the morning day plan: a task due at a time that day goes first, ending by it.
+    expect(blocksOf(day)).toEqual(['08:00-09:00 report ~', '09:00-10:00 q1 ~']);
+  });
+
+  it('places a day exactly as the week plan shows it after approval', () => {
+    const tasks = [
+      task({ title: 'q2', startDate: TUE, important: true, urgent: false, durationMinutes: 60 }),
+      task({ title: 'q1', startDate: TUE, important: true, urgent: true, durationMinutes: 45 }),
+      task({ title: 'due 10', startDate: TUE, dueDate: TUE, dueTime: '10:00', durationMinutes: 30 }),
+      task({ title: 'q3', startDate: TUE, important: false, urgent: true }),
+    ];
+    const meetings = [meeting(TUE, '09:00', '09:30')];
+    const settings = { ...SETTINGS, workDays: [1, 2, 3, 4, 5] };
+    const today = buildDayPlan({ tasks, meetings, settings, plan: null, now: NOW });
+    const week = buildWeekPlan({ tasks, meetings, settings, today, stored: null, draft: {}, now: NOW });
+    const tue = week.days.find((d) => d.date === TUE);
+    const fromWeek = (tue?.slots ?? []).map((s) =>
+      s.kind === 'meeting' ? `${s.start}-${s.end} meeting` : `${s.start}-${s.end} ${s.task.title} ~`,
+    );
+    const day = calendarDay(TUE, { tasks, meetings, plan: today, now: NOW, settings });
+    expect(blocksOf(day)).toEqual(fromWeek);
+    expect(blocksOf(day)[0]).toBe('08:00-08:30 due 10 ~');
+  });
+
+  it('leaves out of a future day a fixed task that is already on Today (overdue)', () => {
+    const tasks = [task({ title: 'overdue fixed', startDate: TUE, startTime: '08:00', dueDate: '2026-12-18' })];
+    const day = calendarDay(TUE, { tasks, meetings: [], plan: null, now: NOW, settings: SETTINGS });
+    expect(day.blocks).toEqual([]);
   });
 
   it('does not plan today, past days, tasks already on Today, or without settings', () => {

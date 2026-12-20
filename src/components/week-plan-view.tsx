@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Choice, choiceStyles } from '@/components/choice';
 import { TaskRow } from '@/components/task-row';
 import { ThemedText } from '@/components/themed-text';
-import { showUndo } from '@/components/undo-toast';
+import { showActions, showUndo } from '@/components/undo-toast';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -26,16 +26,21 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  */
 export function WeekPlanView({ now }: { now: Date }) {
   const theme = useTheme();
-  const { weekPlan: stored, update, saveWeekPlan } = useTasks();
+  const { weekPlan: stored, update, saveWeekPlan, currentTask } = useTasks();
   const [draft, setDraft] = useState<WeekDraft>({});
   const [showLeftOut, setShowLeftOut] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // An approval in progress: the button is disabled and a second tap is ignored (the ref guards
+  // taps that arrive before the re-render).
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const plan = useWeekPlan(now, draft);
   const workDays = plan.days.filter((d) => d.workDay).map((d) => d.date);
   const otherDays = plan.days.filter((d) => !d.workDay).map((d) => d.date);
   const dayChoices = [...workDays, ...otherDays];
   const drafted = Object.keys(draft).length > 0;
-  const canApprove = drafted || needsWeekApproval(plan, stored);
+  const canApprove = !saving && (drafted || needsWeekApproval(plan, stored));
+  // Left-out tasks shown here that the last approval left out (Add back must override it).
   const storedOut = new Set(stored?.approvedAt ? stored.leftOut : []);
 
   const setChoice = (taskId: string, choice: WeekDraft[string] | null) =>
@@ -47,6 +52,18 @@ export function WeekPlanView({ now }: { now: Date }) {
     });
 
   async function approve() {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      await approveOnce();
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
+  async function approveOnce() {
     const proposals = plan.proposals;
     const before: WeekPlanFields = {
       first_day: stored?.firstDay ?? null,
@@ -54,16 +71,42 @@ export function WeekPlanView({ now }: { now: Date }) {
       task_ids: stored?.taskIds ?? [],
       left_out: stored?.leftOut ?? [],
     };
+    // What was actually written, so Undo reverses exactly that, even after a failure part-way.
+    const written: { taskId: string; day: string }[] = [];
+    let saved = false;
+    const undo = () => {
+      void (async () => {
+        try {
+          for (const p of written) {
+            // Leave a task whose day the owner changed since (during the toast) as it is.
+            if (currentTask(p.taskId)?.startDate !== p.day) continue;
+            await update(p.taskId, { start_date: null });
+          }
+          if (saved) await saveWeekPlan(before);
+        } catch {
+          showActions("Couldn't undo everything on this device. Check the planned days.", []);
+        }
+      })();
+    };
     try {
-      for (const p of proposals) await update(p.taskId, { start_date: p.day });
+      for (const p of proposals) {
+        await update(p.taskId, { start_date: p.day });
+        written.push(p);
+      }
       await saveWeekPlan({
         first_day: plan.days[0].date,
         approved_at: new Date().toISOString(),
         task_ids: plan.candidateIds,
         left_out: plan.leftOut.map((t) => t.id),
       });
+      saved = true;
     } catch {
-      setProblem("Couldn't save on this device. Try again.");
+      if (written.length === 0) {
+        setProblem("Couldn't save on this device. Try again.");
+        return;
+      }
+      setProblem(`${plural(written.length, 'task was', 'tasks were')} planned before saving failed. Undo, or approve again.`);
+      showUndo(`Planned ${plural(written.length, 'task')}, then saving failed`, undo);
       return;
     }
     setProblem(null);
@@ -73,12 +116,7 @@ export function WeekPlanView({ now }: { now: Date }) {
       proposals.length > 0
         ? `Planned ${plural(proposals.length, 'task')} over ${plural(days, 'day')}`
         : 'Week plan approved';
-    showUndo(message, () => {
-      void (async () => {
-        for (const p of proposals) await update(p.taskId, { start_date: null });
-        await saveWeekPlan(before);
-      })();
-    });
+    showUndo(message, undo);
   }
 
   async function moveKept(task: PendingTask, day: string) {
@@ -116,7 +154,9 @@ export function WeekPlanView({ now }: { now: Date }) {
           </ThemedText>
         </Pressable>
         <ThemedText type="small" themeColor="textSecondary" style={styles.grow}>
-          {canApprove
+          {saving
+            ? 'Saving…'
+            : canApprove
             ? `${plural(plan.proposals.length, 'task')} to plan${plan.newTaskIds.length > 0 && stored?.approvedAt ? ` · ${plan.newTaskIds.length} new` : ''}`
             : '✓ Week plan approved'}
         </ThemedText>
@@ -319,7 +359,12 @@ function TaskSlotView({
         <View style={styles.picker}>
           <View role="radiogroup" aria-label={`Day for ${task.title}`} style={choiceStyles.choices}>
             {dayChoices.map((d) => (
-              <Choice key={d} label={shortDay(d)} selected={d === date} onPress={() => choose(d)} />
+              <Choice
+                key={d}
+                label={task.dueDate && d > task.dueDate ? `${shortDay(d)} · after due` : shortDay(d)}
+                selected={d === date}
+                onPress={() => choose(d)}
+              />
             ))}
           </View>
           {draftable ? (

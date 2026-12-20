@@ -13,7 +13,7 @@ import { addDays, type Block, calendarDay, layoutColumns } from '@/lib/calendar-
 import { buildDayPlan, usableHours } from '@/lib/day-plan';
 import { planFor } from '@/lib/day-plans';
 import { isWorkDay, minutesOf } from '@/lib/settings';
-import { formatDay, localDay, type PendingTask } from '@/lib/tasks';
+import { formatDay, localDay, type PendingTask, todayTasks } from '@/lib/tasks';
 
 const HOUR = 48; // px per hour
 const GUTTER = 40;
@@ -113,9 +113,13 @@ export function CalendarView({ now }: { now: Date }) {
 
   const stored = useMemo(() => planFor(dayPlans, today), [dayPlans, today]);
   const plan = useMemo(() => buildDayPlan({ tasks, meetings, settings, plan: stored, now }), [tasks, meetings, settings, stored, now]);
+  const onToday = useMemo(() => new Set(todayTasks(tasks, now).map((t) => t.id)), [tasks, now]);
   const days = useMemo(
-    () => Array.from({ length: count }, (_, i) => calendarDay(addDays(first, i), { tasks, meetings, plan, now, settings })),
-    [first, count, tasks, meetings, plan, now, settings],
+    () =>
+      Array.from({ length: count }, (_, i) =>
+        calendarDay(addDays(first, i), { tasks, meetings, plan, now, settings, onToday }),
+      ),
+    [first, count, tasks, meetings, plan, now, settings, onToday],
   );
   const hours = usableHours(settings);
   const nowTop = ((now.getHours() * 60 + now.getMinutes()) / 60) * HOUR;

@@ -112,6 +112,8 @@ export function useTasks() {
     restoreMeeting: engine.restoreMeeting,
     /** The meetings right now (for work that awaited, e.g. reading a screenshot). */
     currentMeetings: () => engine.getState().meetings,
+    /** A task as it is right now (for an Undo that runs after the screen changed or closed). */
+    currentTask: (id: string) => engine.getState().tasks.find((t) => t.id === id),
     saveDayPlan: engine.saveDayPlan,
     saveWeekPlan: engine.saveWeekPlan,
     retry: engine.retry,
