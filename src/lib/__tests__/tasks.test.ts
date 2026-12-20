@@ -337,6 +337,13 @@ describe('board status (S-08)', () => {
     expect(created.boardStatus).toBe('todo');
   });
 
+  it('a task stored before S-08 (no status) reads as todo', () => {
+    const old = { ...task(), boardStatus: undefined } as unknown as Task;
+    expect(taskEntity.normalise(old).boardStatus).toBe('todo');
+    const doing = task({ boardStatus: 'doing' });
+    expect(taskEntity.normalise(doing)).toBe(doing);
+  });
+
   it('an owner change sets it; an AI change never does', () => {
     const t = task();
     expect(applyChanges([t], [change(t.id, at(14, 10), { board_status: 'doing' })])[0].boardStatus).toBe('doing');

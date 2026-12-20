@@ -98,7 +98,9 @@ export function CalendarView({ now }: { now: Date }) {
   const height = useWindowDimensions().height;
   const today = localDay(now);
   const [mode, setMode] = useState<Mode>(lastMode);
-  const [anchor, setAnchor] = useState(today);
+  // null = follow today (also across midnight) until the owner steps to another day.
+  const [picked, setAnchor] = useState<string | null>(null);
+  const anchor = picked ?? today;
   const [editing, setEditing] = useState<{ id: string; date: string } | null>(null);
   const scroller = useRef<ScrollViewInstance>(null);
   const scrolled = useRef(false);
@@ -130,7 +132,7 @@ export function CalendarView({ now }: { now: Date }) {
           <Pressable role="button" accessibilityLabel="Earlier" hitSlop={8} onPress={() => setAnchor(addDays(first, -count))}>
             <ThemedText style={{ color: theme.accent }}>‹</ThemedText>
           </Pressable>
-          <Pressable role="button" accessibilityLabel="Go to today" onPress={() => setAnchor(today)}>
+          <Pressable role="button" accessibilityLabel="Go to today" onPress={() => setAnchor(null)}>
             <ThemedText type="small" style={{ color: theme.accent }}>
               Today
             </ThemedText>

@@ -277,6 +277,8 @@ export const taskEntity: EntityDef<Task> = {
     const keywords = textSet(task.keywords);
     const parentId = task.parentId == null || task.parentId === task.id ? null : task.parentId;
     const checklist = Array.isArray(task.checklist) ? task.checklist : [];
+    // Tasks stored on a device before S-08 have no board status: they are To do.
+    const boardStatus: BoardStatus = task.boardStatus === 'doing' ? 'doing' : 'todo';
     return dueTime === task.dueTime &&
       startTime === task.startTime &&
       durationMinutes === task.durationMinutes &&
@@ -285,9 +287,10 @@ export const taskEntity: EntityDef<Task> = {
       parentId === task.parentId &&
       checklist === task.checklist &&
       keywords.length === task.keywords?.length &&
-      keywords.every((k, i) => k === task.keywords[i])
+      keywords.every((k, i) => k === task.keywords[i]) &&
+      boardStatus === task.boardStatus
       ? task
-      : { ...task, dueTime, startTime, durationMinutes, tagIds, parentId, checklist, keywords };
+      : { ...task, dueTime, startTime, durationMinutes, tagIds, parentId, checklist, keywords, boardStatus };
   },
   // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them).
   keep(task, now) {

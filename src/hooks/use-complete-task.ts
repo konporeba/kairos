@@ -7,7 +7,7 @@ import type { PendingTask } from '@/lib/tasks';
  * asks whether to complete those too ("Complete all"), with Undo for the task itself.
  */
 export function useCompleteTask() {
-  const { complete, subtasks } = useTasks();
+  const { complete, update, subtasks } = useTasks();
   return async (task: PendingTask, done: boolean) => {
     await complete(task.id, done);
     if (!done) return;
@@ -23,7 +23,8 @@ export function useCompleteTask() {
           })();
         },
       },
-      { label: 'Undo', run: () => void complete(task.id, false) },
+      // Undo restores the board column the task was in (reopening elsewhere puts it in To do).
+      { label: 'Undo', run: () => void update(task.id, { completed_at: null, board_status: task.boardStatus }) },
     ]);
   };
 }

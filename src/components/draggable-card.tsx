@@ -15,12 +15,14 @@ type DragContext = {
   start: () => void;
   move: (x: number, y: number) => void;
   drop: (itemId: string, x: number, y: number) => void;
-  hovered: string | null;
   /** True right after a drag, so the tap that ends it does not open the card. */
   justDragged: () => boolean;
 };
 
+// Two contexts: the actions stay the same for a whole drag (so targets never re-register and
+// lose their measured place mid-drag), and only the targets read which one is hovered.
 const Context = createContext<DragContext | null>(null);
+const HoverContext = createContext<string | null>(null);
 
 // A fine pointer (mouse, trackpad) lifts on movement; touch needs a long press.
 const finePointer = Platform.OS === 'web' && globalThis.matchMedia?.('(pointer: fine)').matches === true;
@@ -40,6 +42,7 @@ export function DragArea({ enabled, onDrop, children }: { enabled: boolean; onDr
   }, [onDrop]);
 
   const value = useMemo<DragContext>(() => {
+    // Only refs and the state setter are used here, so the actions change only with `enabled`.
     const hit = (x: number, y: number) => {
       for (const [id, r] of rects.current) if (inside(r, x, y)) return id;
       return null;
@@ -49,8 +52,8 @@ export function DragArea({ enabled, onDrop, children }: { enabled: boolean; onDr
       register(id, ref) {
         targets.current.set(id, ref);
         return () => {
-          targets.current.delete(id);
-          rects.current.delete(id);
+          // Measured places are cleared when the next drag starts, not here.
+          if (targets.current.get(id) === ref) targets.current.delete(id);
         };
       },
       // Targets are measured when a drag starts (they do not move while one is held).
@@ -70,21 +73,25 @@ export function DragArea({ enabled, onDrop, children }: { enabled: boolean; onDr
         setHovered(null);
         if (id) dropRef.current(itemId, id);
       },
-      hovered,
       justDragged: () => Date.now() - lastDrag.current < 400,
     };
-  }, [enabled, hovered]);
+  }, [enabled]);
 
-  return <Context value={value}>{children}</Context>;
+  return (
+    <Context value={value}>
+      <HoverContext value={hovered}>{children}</HoverContext>
+    </Context>
+  );
 }
 
 /** A drop target: pass `ref` to its View; `over` is true while a card is held above it. */
 export function useDropTarget(id: string): { ref: { current: HostInstance | null }; over: boolean } {
   const ctx = use(Context);
+  const hovered = use(HoverContext);
   const ref = useRef<HostInstance | null>(null);
   const register = ctx?.register;
   useEffect(() => register?.(id, ref), [register, id]);
-  return { ref, over: ctx?.hovered === id };
+  return { ref, over: hovered === id };
 }
 
 /** Whether a drag just ended (a card's tap handler checks this before opening the task). */

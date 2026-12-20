@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Choice, choiceStyles } from '@/components/choice';
@@ -135,7 +135,18 @@ export function BoardView({ columns, now }: { columns: BoardColumns<PendingTask>
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
   const pager = useRef<ScrollViewInstance>(null);
+  // The page a tab tap is scrolling to: until it is reached, the scroll does not change the tab.
+  const target = useRef<number | null>(null);
+  const pageRef = useRef(0);
   const move = useMoveCard();
+  const select = (i: number) => {
+    pageRef.current = i;
+    setPage(i);
+  };
+  // After a width change (rotation), keep the chosen page in view.
+  useEffect(() => {
+    if (width > 0) pager.current?.scrollTo({ x: pageRef.current * width, animated: false });
+  }, [width]);
 
   if (wide) {
     // A drop applies the same change as the column's chip.
@@ -158,8 +169,17 @@ export function BoardView({ columns, now }: { columns: BoardColumns<PendingTask>
   }
 
   const show = (i: number) => {
-    setPage(i);
+    target.current = i;
+    select(i);
     pager.current?.scrollTo({ x: i * width, animated: true });
+  };
+  const scrolledTo = (x: number) => {
+    if (target.current !== null) {
+      if (Math.abs(x - target.current * width) < 2) target.current = null;
+      return;
+    }
+    const next = Math.round(x / width);
+    if (next !== pageRef.current) select(next);
   };
   return (
     <View style={styles.pages} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
@@ -175,11 +195,11 @@ export function BoardView({ columns, now }: { columns: BoardColumns<PendingTask>
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           scrollEventThrottle={16}
-          onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
-          onScroll={(e) => {
-            const next = Math.round(e.nativeEvent.contentOffset.x / width);
-            if (next !== page) setPage(next);
-          }}>
+          onMomentumScrollEnd={(e) => {
+            target.current = null;
+            scrolledTo(e.nativeEvent.contentOffset.x);
+          }}
+          onScroll={(e) => scrolledTo(e.nativeEvent.contentOffset.x)}>
           {COLUMNS.map((c) => (
             <BoardColumn key={c.key} column={c} cards={columns[c.key]} now={now} width={width} />
           ))}

@@ -64,7 +64,7 @@ export default function ViewsScreen() {
 
   return (
     <TaskScreen
-      listId={filter === 'all' || filter === 'inbox' ? null : filter}
+      listId={filtered && filter !== 'all' && filter !== 'inbox' ? filter : null}
       header={
         <ThemedView style={styles.header}>
           <ThemedText type="subtitle">Views</ThemedText>
