@@ -261,7 +261,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Parallel with:** S-03, S-04
 - **Blockers:** —
 - **Unknowns:**
-  - Do notifications reach the owner's Home Screen web app on iPhone in the EU? — Owner: user. Block: no.
+  - ~~Do notifications reach the owner's Home Screen web app on iPhone in the EU?~~ Resolved 2026-12-20: yes (question 6).
 - **Risk:** Reminder reliability is a trust breaker; delivered through monitored jobs (F-03) so a silent failure shows up.
 - **Status:** in-progress
 
@@ -542,7 +542,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 3. **Meeting-notes access path:** how the app reads meeting notes and action items from the meeting-notes tool reliably. — Owner: user + research. Block: S-12.
 4. **Email capture mechanism:** star vs. label vs. forward, and what level of mailbox access that requires for a single private user. — Owner: user. Block: S-13 (and S-16 through it).
 5. **What makes a recommendation "top"?** Rating, distance, price, availability — and whether they differ for services vs. products. — Owner: user. Block: S-28, S-29 (non-blocking; resolve during plan).
-6. **Do notifications reach a Home Screen web app on the owner's iPhone in the EU?** No post-2024 source confirmed it (infrastructure.md). — Owner: user. Block: S-10, S-11 (non-blocking; verify on device early).
+6. ~~**Do notifications reach a Home Screen web app on the owner's iPhone in the EU?**~~ Resolved 2026-12-20: yes. Test and real reminders arrived on the owner's iPhone Home Screen app (S-10).
 7. ~~**Backend plan for a daily driver:**~~ Resolved 2026-12-15: Supabase Free plus the nightly Pi backup (infrastructure.md).
 
 ## Parked

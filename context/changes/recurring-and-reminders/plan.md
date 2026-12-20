@@ -609,10 +609,10 @@ Ship everything still pending to production and verify the full flow on the owne
 
 #### Manual
 
-- [ ] 1.5 Library trial run sends a test notification from local functions to a desktop browser
-- [ ] 1.6 VAPID secrets set, migration pushed and function deployed after owner's yes
-- [ ] 1.7 iPhone Home Screen app in Poland receives Send test and opens Kairos
-- [ ] 1.8 Desktop Send test arrives; removed device stops receiving
+- [x] 1.5 Library trial run sends a test notification from local functions to a desktop browser
+- [x] 1.6 VAPID secrets set, migration pushed and function deployed after owner's yes
+- [x] 1.7 iPhone Home Screen app in Poland receives Send test and opens Kairos
+- [x] 1.8 Desktop Send test arrives; removed device stops receiving
 
 ### Phase 2: Reminders
 
@@ -625,11 +625,11 @@ Ship everything still pending to production and verify the full flow on the owne
 
 #### Manual
 
-- [ ] 2.5 At-time reminder notifies once within a minute locally
-- [ ] 2.6 Day-before reminder previews correctly and appears in Due now
-- [ ] 2.7 Completed task sends no reminder
-- [ ] 2.8 Time zone prompt appears and Use moves the fire time
-- [ ] 2.9 Reminders job shows healthy on Account
+- [x] 2.5 At-time reminder notifies once within a minute locally
+- [x] 2.6 Day-before reminder previews correctly and appears in Due now
+- [x] 2.7 Completed task sends no reminder
+- [x] 2.8 Time zone prompt appears and Use moves the fire time
+- [x] 2.9 Reminders job shows healthy on Account
 
 ### Phase 3: Repeating tasks
 
@@ -642,10 +642,10 @@ Ship everything still pending to production and verify the full flow on the owne
 
 #### Manual
 
-- [ ] 3.5 Weekly Mon/Thu task spawns the right next copy; Undo restores
-- [ ] 3.6 Every 3 days from completion lands 3 days after completion
-- [ ] 3.7 Offline double completion on two devices leaves one next copy
-- [ ] 3.8 Reminders carry over to the next copy and fire
+- [x] 3.5 Weekly Mon/Thu task spawns the right next copy; Undo restores
+- [x] 3.6 Every 3 days from completion lands 3 days after completion
+- [x] 3.7 Offline double completion on two devices leaves one next copy
+- [x] 3.8 Reminders carry over to the next copy and fire
 
 ### Phase 4: Quick add and Calendar
 
@@ -656,8 +656,8 @@ Ship everything still pending to production and verify the full flow on the owne
 
 #### Manual
 
-- [ ] 4.3 Quick add phrases create the right repeat, reminder and first due date
-- [ ] 4.4 Calendar shows faint occurrences that open the live task
+- [x] 4.3 Quick add phrases create the right repeat, reminder and first due date
+- [x] 4.4 Calendar shows faint occurrences that open the live task
 
 ### Phase 5: Production and iPhone checks
 
@@ -668,7 +668,7 @@ Ship everything still pending to production and verify the full flow on the owne
 
 #### Manual
 
-- [ ] 5.3 Timed and all-day reminders arrive once on iPhone and open the task
-- [ ] 5.4 With notifications off, the reminder shows in Due now
-- [ ] 5.5 Repeating task completed on iPhone shows next copy on desktop
-- [ ] 5.6 Reminders job healthy after an hour with about 6 heartbeats an hour
+- [x] 5.3 Timed and all-day reminders arrive once on iPhone and open the task
+- [x] 5.4 With notifications off, the reminder shows in Due now
+- [x] 5.5 Repeating task completed on iPhone shows next copy on desktop
+- [x] 5.6 Reminders job healthy after an hour with about 6 heartbeats an hour
