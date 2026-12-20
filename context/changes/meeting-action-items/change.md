@@ -1,7 +1,7 @@
 ---
 change_id: meeting-action-items
 title: Meeting action items
-status: implementing
+status: implemented
 created: 2026-12-20
 updated: 2026-12-20
 archived_at: null

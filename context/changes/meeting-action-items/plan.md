@@ -490,8 +490,8 @@ Add the fallback for meetings Wispr didn't record (or while it's disconnected), 
 #### Manual
 
 - [x] 1.7 `wispr-contract.md` is filled in from a live connection, and fixtures are saved and anonymised — edaf964
-- [ ] 1.8 On the deployed web app on the iPhone, Connect → Wispr sign-in → back on Account showing "Connected"
-- [ ] 1.9 Disconnect, then Connect again, works; a tampered state or a foreign return origin shows an error
+- [x] 1.8 On the deployed web app on the iPhone, Connect → Wispr sign-in → back on Account showing "Connected" — edaf964
+- [x] 1.9 Disconnect, then Connect again, works; a tampered state or a foreign return origin shows an error — edaf964
 
 ### Phase 2: Meeting import pipeline
 
@@ -529,14 +529,14 @@ Add the fallback for meetings Wispr didn't record (or while it's disconnected), 
 
 #### Automated
 
-- [x] 4.1 Function tests pass (re-read returns and creates nothing, existing-task marking, owner JWT required): `npm run test:functions`
-- [x] 4.2 Unit tests pass (paste queued offline, process request after confirm, re-read add builds waiting-for fields): `npm test`
-- [x] 4.3 Type checking passes: `npm run typecheck`
-- [x] 4.4 Linting passes: `npx expo lint`
-- [x] 4.5 Web build succeeds: `npm run build:web`
+- [x] 4.1 Function tests pass (re-read returns and creates nothing, existing-task marking, owner JWT required): `npm run test:functions` — b3da4af
+- [x] 4.2 Unit tests pass (paste queued offline, process request after confirm, re-read add builds waiting-for fields): `npm test` — b3da4af
+- [x] 4.3 Type checking passes: `npm run typecheck` — b3da4af
+- [x] 4.4 Linting passes: `npx expo lint` — b3da4af
+- [x] 4.5 Web build succeeds: `npm run build:web` — b3da4af
 
 #### Manual
 
-- [x] 4.6 Pasted notes offline on the iPhone become tasks within a minute of being back online
-- [x] 4.7 Re-read a real meeting after adding an item in Wispr: only the new item is offered, and adding it creates one task
-- [x] 4.8 End to end over a normal workday: every Notetaker action item becomes a task without typing
+- [x] 4.6 Pasted notes offline on the iPhone become tasks within a minute of being back online — b3da4af
+- [x] 4.7 Re-read a real meeting after adding an item in Wispr: only the new item is offered, and adding it creates one task — b3da4af
+- [x] 4.8 End to end over a normal workday: every Notetaker action item becomes a task without typing — b3da4af
