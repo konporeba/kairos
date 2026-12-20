@@ -498,7 +498,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 
 ## Backlog Handoff
 
-"Ready for `/10x-plan`" updated 2026-12-19: `yes` = every prerequisite is done and nothing blocks it.
+"Ready for `/10x-plan`" updated 2026-12-20: `yes` = every prerequisite is done and nothing blocks it.
 
 | Roadmap ID | Change ID                    | Suggested issue title                                     | Ready for `/10x-plan` | Notes |
 | ---------- | ---------------------------- | --------------------------------------------------------- | --------------------- | ----- |
@@ -512,10 +512,10 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 | S-05       | ai-day-plan                  | AI morning day plan around meetings (north star)          | done                  | Archived 2026-12-19 |
 | S-06       | overdue-replan-and-postpones | Auto re-plan overdue tasks and count postponements        | done                  | Archived 2026-12-20 |
 | S-07       | overload-warning             | Warn when a day or week is overbooked                     | done                  | Archived 2026-12-20 |
-| S-08       | calendar-board-matrix-views  | Calendar, Kanban and Eisenhower views                     | yes                   | Run `/10x-plan calendar-board-matrix-views` |
-| S-09       | ai-week-plan                 | AI plan for next week in the calendar view                | no                    | After S-08 |
-| S-10       | recurring-and-reminders      | Recurring tasks and reminders on iPhone and web           | yes                   | Run `/10x-plan recurring-and-reminders`; check EU push early (question 6) |
-| S-11       | waiting-for-follow-ups       | Waiting-for tracking with follow-up nudges                | no                    | After S-10 |
+| S-08       | calendar-board-matrix-views  | Calendar, Kanban and Eisenhower views                     | done                  | Archived 2026-12-20 |
+| S-09       | ai-week-plan                 | AI plan for next week in the calendar view                | done                  | Archived 2026-12-20 |
+| S-10       | recurring-and-reminders      | Recurring tasks and reminders on iPhone and web           | done                  | Archived 2026-12-20 |
+| S-11       | waiting-for-follow-ups       | Waiting-for tracking with follow-up nudges                | yes                   | Run `/10x-plan waiting-for-follow-ups` (next: unblocks S-12) |
 | S-12       | meeting-action-items         | Meeting action items become tasks automatically           | no                    | Blocked: meeting-notes access path |
 | S-13       | email-capture                | Turn emails into linked tasks                             | no                    | Blocked: email capture mechanism |
 | S-14       | photo-capture                | Photo or screenshot to task                               | yes                   | Run `/10x-plan photo-capture` |
@@ -525,8 +525,8 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 | S-18       | ai-tool-access               | Access for the owner's AI tools with change log           | yes                   | Run `/10x-plan ai-tool-access` |
 | S-19       | learned-estimates            | Task timer and learned estimates                          | yes                   | Run `/10x-plan learned-estimates` |
 | S-20       | ready-by-forecast            | Ready-by forecast with shareable text                     | no                    | After S-19 |
-| S-21       | stuck-task-decisions         | Stuck-task decisions with AI breakdown                    | no                    | After S-06 |
-| S-22       | wrap-up-and-streaks          | End-of-day wrap-up and plan streaks                       | no                    | After S-06 |
+| S-21       | stuck-task-decisions         | Stuck-task decisions with AI breakdown                    | yes                   | Run `/10x-plan stuck-task-decisions` |
+| S-22       | wrap-up-and-streaks          | End-of-day wrap-up and plan streaks                       | yes                   | Run `/10x-plan wrap-up-and-streaks` |
 | S-23       | task-search                  | Search all tasks                                          | yes                   | Run `/10x-plan task-search` |
 | S-24       | habits                       | Habits with check-ins and streaks                         | yes                   | Run `/10x-plan habits` |
 | S-25       | projects-goals-health        | Projects, goals and project health                        | no                    | After S-20 |
