@@ -3,7 +3,7 @@ project: "Task Manager"
 version: 1
 status: active
 created: 2026-12-13
-updated: 2026-12-20
+updated: 2026-12-21
 prd_version: 1
 main_goal: quality
 top_blocker: none
@@ -515,7 +515,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 | S-08       | calendar-board-matrix-views  | Calendar, Kanban and Eisenhower views                     | done                  | Archived 2026-12-20 |
 | S-09       | ai-week-plan                 | AI plan for next week in the calendar view                | done                  | Archived 2026-12-20 |
 | S-10       | recurring-and-reminders      | Recurring tasks and reminders on iPhone and web           | done                  | Archived 2026-12-20 |
-| S-11       | waiting-for-follow-ups       | Waiting-for tracking with follow-up nudges                | yes                   | Run `/10x-plan waiting-for-follow-ups` (next: unblocks S-12) |
+| S-11       | waiting-for-follow-ups       | Waiting-for tracking with follow-up nudges                | done                  | Archived 2026-12-20 |
 | S-12       | meeting-action-items         | Meeting action items become tasks automatically           | done                  | Archived 2026-12-20 |
 | S-13       | email-capture                | Turn emails into linked tasks                             | no                    | Blocked: email capture mechanism |
 | S-14       | photo-capture                | Photo or screenshot to task                               | yes                   | Run `/10x-plan photo-capture` |
@@ -539,7 +539,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 
 1. ~~**Which AI model is "JEV"?**~~ Resolved 2026-12-19: Jev from TypeSafe AI (sorting, S-04).
 2. **Do both web and iPhone need all five views?** iPhone app is primary, with a web version. — Owner: user. Block: S-08 (non-blocking).
-3. **Meeting-notes access path:** how the app reads meeting notes and action items from the meeting-notes tool reliably. — Owner: user + research. Block: S-12.
+3. ~~**Meeting-notes access path:** how the app reads meeting notes and action items from the meeting-notes tool reliably.~~ Resolved 2026-12-20: Wispr Flow's MCP server, polled every 10 minutes by a Supabase Edge Function; pasted notes as the fallback (S-12).
 4. **Email capture mechanism:** star vs. label vs. forward, and what level of mailbox access that requires for a single private user. — Owner: user. Block: S-13 (and S-16 through it).
 5. **What makes a recommendation "top"?** Rating, distance, price, availability — and whether they differ for services vs. products. — Owner: user. Block: S-28, S-29 (non-blocking; resolve during plan).
 6. ~~**Do notifications reach a Home Screen web app on the owner's iPhone in the EU?**~~ Resolved 2026-12-20: yes. Test and real reminders arrived on the owner's iPhone Home Screen app (S-10).
