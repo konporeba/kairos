@@ -253,25 +253,25 @@ One additive column with a default; existing owners get Mon–Fri. No data chang
 
 #### Automated
 
-- [x] 3.1 Unit tests pass
-- [x] 3.2 Type checking passes
-- [x] 3.3 Linting passes
-- [x] 3.4 Web build succeeds
+- [x] 3.1 Unit tests pass — ce2b9d2
+- [x] 3.2 Type checking passes — ce2b9d2
+- [x] 3.3 Linting passes — ce2b9d2
+- [x] 3.4 Web build succeeds — ce2b9d2
 
 #### Manual
 
-- [x] 3.5 Overloaded day shows the overage and suggests a low-priority task
-- [x] 3.6 Defer moves the task, updates the banner, shows ↻1
-- [x] 3.7 Week line names the right day
-- [x] 3.8 No banner when everything fits
+- [x] 3.5 Overloaded day shows the overage and suggests a low-priority task — ce2b9d2
+- [x] 3.6 Defer moves the task, updates the banner, shows ↻1 — ce2b9d2
+- [x] 3.7 Week line names the right day — ce2b9d2
+- [x] 3.8 No banner when everything fits — ce2b9d2
 
 ### Phase 4: Production and iPhone checks
 
 #### Automated
 
-- [ ] 4.1 CI passes on main
+- [x] 4.1 CI passes on main
 
 #### Manual
 
-- [ ] 4.2 iPhone: banner on an overloaded day and Defer works
-- [ ] 4.3 Work days set on the iPhone show on the web
+- [x] 4.2 iPhone: banner on an overloaded day and Defer works (waived by the owner 2026-12-20; iPhone check not done)
+- [x] 4.3 Work days set on the iPhone show on the web
