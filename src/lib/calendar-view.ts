@@ -1,11 +1,15 @@
 // The in-app calendar (S-08): blocks per day as a time grid. Today shows the day plan's slots
 // exactly as the Today screen does (the same `buildDayPlan` result is passed in); other days
 // show only what is known about them, meetings and tasks fixed at a time, plus an all-day row
-// of tasks due that day. It never plans a future day (S-09 does the week). Pure.
-import { type DayPlanResult, taskMinutes } from '@/lib/day-plan';
+// of tasks due that day. A day after today also shows the tasks planned for it (S-09: start
+// date that day, no time) as planned blocks in its free time, placed with the shared gap helper
+// in the day plan's order (Q1 → Q4, Q2 in best hours first); their times are a preview. Pure.
+import { dayGaps } from '@/lib/day-gaps';
+import { type DayPlanResult, taskMinutes, usableHours } from '@/lib/day-plan';
 import { type Meeting, meetingsOn } from '@/lib/meetings';
-import { hhmm, minutesOf } from '@/lib/settings';
-import { localDay, type Task } from '@/lib/tasks';
+import { quadrantOf } from '@/lib/priority';
+import { hhmm, minutesOf, type Settings } from '@/lib/settings';
+import { localDay, type Task, todayTasks } from '@/lib/tasks';
 
 const DAY_END = 24 * 60;
 
@@ -22,11 +26,13 @@ export type Block<T extends Task = Task> =
       fill: boolean;
       /** Overlaps a meeting or another fixed task (today only, from the plan). */
       conflict: boolean;
+      /** Planned for this future day (S-09): the time is a preview, not fixed. */
+      planned: boolean;
     };
 
 export type CalendarDay<T extends Task = Task> = {
   date: string;
-  /** Tasks without a time that day: due that day (other days), or not fitting today. */
+  /** Tasks without a time that day: due that day, planned but with no gap (other days), or not fitting today. */
   allDay: T[];
   /** By start time. */
   blocks: Block<T>[];
@@ -49,17 +55,39 @@ export function addDays(date: string, days: number): string {
 
 /**
  * One day of the calendar. `plan` is today's `buildDayPlan` result and is used only when
- * `date` is today; other days are built from meetings and tasks fixed at a time that day.
+ * `date` is today; other days are built from meetings and tasks fixed at a time that day, and
+ * (after today, when `settings` are given) the tasks planned for that day.
  */
 export function calendarDay<T extends Task>(
   date: string,
-  { tasks, meetings, plan, now }: { tasks: T[]; meetings: Meeting[]; plan: DayPlanResult<T> | null; now: Date },
+  {
+    tasks,
+    meetings,
+    plan,
+    now,
+    settings,
+  }: {
+    tasks: T[];
+    meetings: Meeting[];
+    plan: DayPlanResult<T> | null;
+    now: Date;
+    settings?: Pick<Settings, 'workStart' | 'workEnd' | 'bestStart' | 'bestEnd'>;
+  },
 ): CalendarDay<T> {
   if (date === localDay(now) && plan && plan.date === date) {
     const blocks: Block<T>[] = plan.slots.map((s) =>
       s.kind === 'meeting'
         ? { kind: 'meeting', meeting: s.meeting, start: s.start, end: s.end }
-        : { kind: 'task', task: s.task, start: s.start, end: s.end, fixed: s.fixed, fill: s.fill, conflict: s.conflict },
+        : {
+            kind: 'task',
+            task: s.task,
+            start: s.start,
+            end: s.end,
+            fixed: s.fixed,
+            fill: s.fill,
+            conflict: s.conflict,
+            planned: false,
+          },
     );
     return { date, allDay: plan.overflow, blocks };
   }
@@ -70,16 +98,72 @@ export function calendarDay<T extends Task>(
     blocks.push({ kind: 'meeting', meeting: m, start: m.startsAt, end: m.endsAt });
   }
   const allDay: T[] = [];
+  const future = settings !== undefined && date > localDay(now);
+  // A task already on Today (e.g. overdue) is in today's plan, not on its start day.
+  const onToday = future ? new Set(todayTasks(tasks, now).map((t) => t.id)) : new Set<string>();
+  const toPlan: T[] = [];
   for (const t of tasks) {
     if (t.deletedAt || t.completedAt) continue;
     const at = t.startDate === date ? hhmm(t.startTime) : null;
     if (at) {
       const start = minutesOf(at);
-      blocks.push({ kind: 'task', task: t, start: at, end: hhmmOf(start + taskMinutes(t)), fixed: true, fill: false, conflict: false });
+      blocks.push({
+        kind: 'task',
+        task: t,
+        start: at,
+        end: hhmmOf(start + taskMinutes(t)),
+        fixed: true,
+        fill: false,
+        conflict: false,
+        planned: false,
+      });
+    } else if (future && t.startDate === date && !onToday.has(t.id)) {
+      toPlan.push(t);
     } else if (t.dueDate === date) {
       allDay.push(t);
     }
   }
+
+  if (future && toPlan.length > 0) {
+    const hours = usableHours(settings);
+    const gaps = dayGaps(
+      { start: minutesOf(hours.workStart), end: minutesOf(hours.workEnd) },
+      { start: minutesOf(hours.bestStart), end: minutesOf(hours.bestEnd) },
+      blocks.map((b) => ({ start: minutesOf(b.start), end: minutesOf(b.end) })),
+    );
+    const quadrant = new Map(toPlan.map((t) => [t.id, quadrantOf(t, now).quadrant]));
+    toPlan.sort(
+      (a, b) =>
+        (quadrant.get(a.id) ?? 4) - (quadrant.get(b.id) ?? 4) ||
+        (a.dueDate ?? '9999-99-99').localeCompare(b.dueDate ?? '9999-99-99') ||
+        (hhmm(a.dueTime) ?? '99:99').localeCompare(hhmm(b.dueTime) ?? '99:99') ||
+        Date.parse(a.capturedAt) - Date.parse(b.capturedAt) ||
+        (a.id < b.id ? -1 : 1),
+    );
+    for (const t of toPlan) {
+      const minutes = taskMinutes(t);
+      const due = t.dueDate === date ? hhmm(t.dueTime) : null;
+      let at: number | null = due ? gaps.fit(minutes, { endBy: minutesOf(due) }) : null;
+      if (at === null && quadrant.get(t.id) === 2) at = gaps.fit(minutes, { best: true });
+      if (at === null) at = gaps.fit(minutes);
+      if (at === null) {
+        allDay.push(t);
+        continue;
+      }
+      gaps.take({ start: at, end: at + minutes });
+      blocks.push({
+        kind: 'task',
+        task: t,
+        start: hhmmOf(at),
+        end: hhmmOf(at + minutes),
+        fixed: false,
+        fill: false,
+        conflict: false,
+        planned: true,
+      });
+    }
+  }
+
   allDay.sort(
     (a, b) =>
       (a.dueTime ?? '99:99').localeCompare(b.dueTime ?? '99:99') ||

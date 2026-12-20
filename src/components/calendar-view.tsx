@@ -70,15 +70,17 @@ function BlockView({ block, column, columns, onMeeting }: { block: Block<Pending
   return (
     <Pressable
       role="link"
-      accessibilityLabel={`${t.title}, ${block.start} to ${block.end}${block.conflict ? ', overlaps' : ''}. Opens the task`}
+      accessibilityLabel={`${t.title}, ${block.start} to ${block.end}${block.planned ? ', planned, time not fixed' : ''}${block.conflict ? ', overlaps' : ''}. Opens the task`}
       onPress={() => openTask(t.id)}
       style={[
         styles.block,
         position,
         { backgroundColor: theme.backgroundElement, borderColor: theme.accent, borderLeftWidth: 3, opacity: block.fill ? 0.75 : 1 },
+        block.planned ? styles.planned : null,
       ]}>
       <ThemedText type="small" numberOfLines={height > 30 ? 2 : 1}>
         {block.conflict ? '⚠ ' : ''}
+        {block.planned ? '~' : ''}
         {block.start} {t.title}
       </ThemedText>
     </Pressable>
@@ -88,8 +90,9 @@ function BlockView({ block, column, columns, onMeeting }: { block: Block<Pending
 /**
  * The in-app calendar (S-08): one day or several (3 on a phone, a week on a wide window) as a
  * time grid that opens at the work day. Today shows Today's plan; other days show meetings and
- * fixed tasks, with tasks due that day in the all-day row. Tapping a block opens the task or the
- * meeting editor.
+ * fixed tasks, with tasks due that day in the all-day row; days after today also show the tasks
+ * planned for them (S-09) as dashed "~" blocks with preview times. Tapping a block opens the
+ * task or the meeting editor.
  */
 export function CalendarView({ now }: { now: Date }) {
   const theme = useTheme();
@@ -111,8 +114,8 @@ export function CalendarView({ now }: { now: Date }) {
   const stored = useMemo(() => planFor(dayPlans, today), [dayPlans, today]);
   const plan = useMemo(() => buildDayPlan({ tasks, meetings, settings, plan: stored, now }), [tasks, meetings, settings, stored, now]);
   const days = useMemo(
-    () => Array.from({ length: count }, (_, i) => calendarDay(addDays(first, i), { tasks, meetings, plan, now })),
-    [first, count, tasks, meetings, plan, now],
+    () => Array.from({ length: count }, (_, i) => calendarDay(addDays(first, i), { tasks, meetings, plan, now, settings })),
+    [first, count, tasks, meetings, plan, now, settings],
   );
   const hours = usableHours(settings);
   const nowTop = ((now.getHours() * 60 + now.getMinutes()) / 60) * HOUR;
@@ -300,6 +303,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: Spacing.one,
     overflow: 'hidden',
+  },
+  planned: {
+    borderStyle: 'dashed',
+    opacity: 0.85,
   },
   nowLine: {
     position: 'absolute',

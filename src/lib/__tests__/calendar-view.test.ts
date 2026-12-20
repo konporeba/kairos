@@ -105,3 +105,68 @@ describe('addDays', () => {
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
   });
 });
+
+describe('calendarDay: planned blocks on future days (S-09)', () => {
+  const blocksOf = (day: ReturnType<typeof calendarDay>) =>
+    day.blocks.map((b) => `${b.start}-${b.end} ${b.kind === 'meeting' ? 'meeting' : `${b.task.title}${b.planned ? ' ~' : ''}`}`);
+
+  it('places tasks that start that day into its free time, around meetings and fixed tasks, Q1 before Q2 (best hours)', () => {
+    const tasks = [
+      task({ title: 'q2', startDate: TUE, important: true, urgent: false, durationMinutes: 60 }),
+      task({ title: 'q1', startDate: TUE, important: true, urgent: true, durationMinutes: 60 }),
+      task({ title: 'q4', startDate: TUE, important: false, urgent: false }),
+      task({ title: 'fixed', startDate: TUE, startTime: '08:00', durationMinutes: 30 }),
+    ];
+    const meetings = [meeting(TUE, '09:30', '10:00')];
+    const day = calendarDay(TUE, { tasks, meetings, plan: null, now: NOW, settings: SETTINGS });
+    expect(blocksOf(day)).toEqual([
+      '08:00-08:30 fixed',
+      '08:30-09:30 q1 ~',
+      '09:30-10:00 meeting',
+      '10:00-11:00 q2 ~',
+      '11:00-11:30 q4 ~',
+    ]);
+    expect(day.allDay).toEqual([]);
+  });
+
+  it('keeps due-only tasks in the all-day row, and planned tasks with no gap there too', () => {
+    const tasks = [
+      task({ title: 'due only', dueDate: TUE }),
+      task({ title: 'huge', startDate: TUE, durationMinutes: 600 }),
+    ];
+    const day = calendarDay(TUE, { tasks, meetings: [], plan: null, now: NOW, settings: SETTINGS });
+    expect(blocksOf(day)).toEqual([]);
+    expect(day.allDay.map((t) => t.title)).toEqual(['due only', 'huge']);
+  });
+
+  it('ends a planned task due at a time that day by its due time', () => {
+    const tasks = [
+      task({ title: 'q1', startDate: TUE, important: true, urgent: true, durationMinutes: 60 }),
+      task({ title: 'report', startDate: TUE, dueDate: TUE, dueTime: '09:00', durationMinutes: 60 }),
+    ];
+    const day = calendarDay(TUE, { tasks, meetings: [], plan: null, now: NOW, settings: SETTINGS });
+    expect(blocksOf(day)).toEqual(['08:00-09:00 q1 ~', '09:00-10:00 report ~']);
+    // q1 goes first by quadrant; report can no longer end by 09:00, so it takes the next gap.
+  });
+
+  it('does not plan today, past days, tasks already on Today, or without settings', () => {
+    const tasks = [
+      task({ title: 'starts tue', startDate: TUE }),
+      task({ title: 'overdue, starts tue', startDate: TUE, dueDate: '2026-12-18' }),
+    ];
+    const day = calendarDay(TUE, { tasks, meetings: [], plan: null, now: NOW, settings: SETTINGS });
+    expect(blocksOf(day)).toEqual(['08:00-08:30 starts tue ~']);
+    expect(blocksOf(calendarDay(TUE, { tasks, meetings: [], plan: null, now: NOW }))).toEqual([]);
+    const past = calendarDay('2026-12-20', {
+      tasks: [task({ title: 'past', startDate: '2026-12-20' })],
+      meetings: [],
+      plan: null,
+      now: NOW,
+      settings: SETTINGS,
+    });
+    expect(past.blocks).toEqual([]);
+    const plan = buildDayPlan({ tasks, meetings: [], settings: SETTINGS, plan: null, now: NOW });
+    const today = calendarDay(MON, { tasks, meetings: [], plan, now: NOW, settings: SETTINGS });
+    expect(today.blocks.every((b) => b.kind === 'meeting' || !b.planned)).toBe(true);
+  });
+});

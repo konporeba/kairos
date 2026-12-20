@@ -361,29 +361,29 @@ Additive: a new table with no backfill. Existing tasks are unaffected until the 
 
 #### Automated
 
-- [x] 3.1 Unit tests pass: `npm test`
-- [x] 3.2 Type checking passes: `npm run typecheck`
-- [x] 3.3 Linting passes: `npx expo lint`
-- [x] 3.4 Web build succeeds: `npm run build:web`
+- [x] 3.1 Unit tests pass: `npm test` — 66451a9
+- [x] 3.2 Type checking passes: `npm run typecheck` — 66451a9
+- [x] 3.3 Linting passes: `npx expo lint` — 66451a9
+- [x] 3.4 Web build succeeds: `npm run build:web` — 66451a9
 
 #### Manual
 
-- [x] 3.5 Screen lists tomorrow through +6 with reasons; Q2 in best hours on earliest days; too-large due task under "Doesn't fit this week"
-- [x] 3.6 Move and leave out change the preview; Approve sets start dates; Undo restores everything
-- [x] 3.7 After approval, a new undated important task shows "1 new"; re-approving places only it
-- [x] 3.8 Reads cleanly and every control is tappable at phone width
+- [x] 3.5 Screen lists tomorrow through +6 with reasons; Q2 in best hours on earliest days; too-large due task under "Doesn't fit this week" — 66451a9
+- [x] 3.6 Move and leave out change the preview; Approve sets start dates; Undo restores everything — 66451a9
+- [x] 3.7 After approval, a new undated important task shows "1 new"; re-approving places only it — 66451a9
+- [x] 3.8 Reads cleanly and every control is tappable at phone width — 66451a9
 
 ### Phase 4: Calendar shows planned blocks
 
 #### Automated
 
-- [ ] 4.1 Unit tests pass: `npm test`
-- [ ] 4.2 Type checking passes: `npm run typecheck`
-- [ ] 4.3 Linting passes: `npx expo lint`
+- [x] 4.1 Unit tests pass: `npm test`
+- [x] 4.2 Type checking passes: `npm run typecheck`
+- [x] 4.3 Linting passes: `npx expo lint`
 
 #### Manual
 
-- [ ] 4.4 After approving, Calendar shows planned tasks as preview blocks on their days around meetings; tapping opens the task
+- [x] 4.4 After approving, Calendar shows planned tasks as preview blocks on their days around meetings; tapping opens the task
 
 ### Phase 5: Production and iPhone checks
 
