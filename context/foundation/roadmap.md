@@ -50,7 +50,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-05 | ai-day-plan                  | approve an AI-built, re-flowing day plan around meetings read from a calendar screenshot | S-04, F-03 | US-01, FR-021, FR-035 | done |
 | S-06 | overdue-replan-and-postpones | see overdue tasks re-placed with a reason and each task's postpone count | S-05         | FR-024, FR-028                   | done |
 | S-07 | overload-warning             | be warned when a day or week is overbooked, with deferral suggestions  | S-05           | FR-023                           | done |
-| S-08 | calendar-board-matrix-views  | view tasks as Calendar blocks, Kanban and Eisenhower matrix            | S-04           | FR-020                           | in-progress |
+| S-08 | calendar-board-matrix-views  | view tasks as Calendar blocks, Kanban and Eisenhower matrix            | S-04           | FR-020                           | done |
 | S-09 | ai-week-plan                 | approve an AI plan for next week placed as blocks in the calendar view | S-05, S-08     | FR-022                           | proposed |
 | S-10 | recurring-and-reminders      | set recurring tasks and get reminders on iPhone and web                | S-02, F-03     | FR-012                           | proposed |
 | S-11 | waiting-for-follow-ups       | track what others owe, get nudged, pick the next follow-up interval    | S-10           | FR-027                           | proposed |
@@ -238,7 +238,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Unknowns:**
   - Do both web and iPhone need all five views? (PRD Open Question 2) — Owner: user. Block: no.
 - **Risk:** Views read existing data only; kept out of the north-star path so the plan isn't gated on layout work.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-09: AI week plan
 
@@ -570,3 +570,4 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **S-05: user can open Kairos in the morning, see today's plan ordered by priority with time slots around meetings read from a calendar screenshot, approve or adjust it, and have it re-flow as the day changes.** — Archived 2026-12-19 → `context/archive/2026-12-18-ai-day-plan/`. Lesson: —.
 - **S-06: user can see overdue tasks re-placed automatically with a one-line reason, and each task's postpone count, days slipped and chronic marker.** — Archived 2026-12-20 → `context/archive/2026-12-19-overdue-replan-and-postpones/`. Lesson: —.
 - **S-07: user can be warned when a day or week holds more work than available hours, with concrete suggestions of what to defer.** — Archived 2026-12-20 → `context/archive/2026-12-19-overload-warning/`. Lesson: —.
+- **S-08: user can view tasks as time blocks in the in-app calendar, as a Kanban board, and as an Eisenhower matrix.** — Archived 2026-12-20 → `context/archive/2026-12-20-calendar-board-matrix-views/`. Lesson: —.
