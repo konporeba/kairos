@@ -269,9 +269,9 @@ One additive column with a default; existing owners get Mon–Fri. No data chang
 
 #### Automated
 
-- [x] 4.1 CI passes on main
+- [x] 4.1 CI passes on main — b9d2aaa
 
 #### Manual
 
-- [x] 4.2 iPhone: banner on an overloaded day and Defer works (waived by the owner 2026-12-20; iPhone check not done)
-- [x] 4.3 Work days set on the iPhone show on the web
+- [x] 4.2 iPhone: banner on an overloaded day and Defer works (waived by the owner 2026-12-20; iPhone check not done) — b9d2aaa
+- [x] 4.3 Work days set on the iPhone show on the web — b9d2aaa
