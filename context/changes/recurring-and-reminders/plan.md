@@ -594,6 +594,11 @@ Ship everything still pending to production and verify the full flow on the owne
 - Declarative Web Push: https://webkit.org/blog/16535/meet-declarative-web-push/
 - Apple web push guide: https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers
 
+## Review addenda
+
+- Push library (Phase 1): none. `@pushforge/builder` sends only the legacy `aesgcm` encoding, which Safari/iOS reject; Web Push is our own RFC 8291/8292 code in `supabase/functions/_shared/webpush.ts`.
+- Implementation review 2026-12-20: findings and fixes in `reviews/impl-review.md`; schema fixes in `supabase/migrations/20261227090000_review_fixes.sql`.
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.

@@ -88,6 +88,11 @@ function sweepDeps(db: SupabaseClient): SweepDeps {
       const { error } = await db.from('job_runs').insert({ owner_id: owner, job_name: 'reminders', status, detail, started_at: new Date().toISOString() });
       if (error) console.error('send-reminders: could not record the run', error.message);
     },
+    async pendingOwners() {
+      const { data, error } = await db.from('reminder_sends').select('owner_id').eq('status', 'claimed');
+      if (error) return [];
+      return [...new Set((data ?? []).map((r) => (r as { owner_id: string }).owner_id))];
+    },
     today,
     appUrl: appUrlFrom(Deno.env.get('KAIROS_APP_URL')),
   };
@@ -119,7 +124,7 @@ Deno.serve(async (req) => {
     try {
       return json(await sweepReminders(sweepDeps(db)));
     } catch (error) {
-      // Claims stay; the job retries them and reports them failed after 3 attempts.
+      // Claims stay; the job retries them. The sweep already wrote a failed run per owner.
       console.error('send-reminders: sweep failed', error instanceof Error ? error.message : error);
       return json({ error: 'sweep failed' }, 500);
     }

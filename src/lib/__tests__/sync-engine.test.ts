@@ -1238,9 +1238,11 @@ describe('Repeating tasks (S-10)', () => {
     expect(result.subtaskIds).toHaveLength(1);
     expect(tasks.get(result.subtaskIds![0])).toMatchObject({ title: 'stretch', parentId: copy?.id, repeatOf: SUB, completedAt: null });
 
-    // Copy first, then the completion, stored together.
+    // Subtask copies, then the copy, then the completion, stored together.
     const outbox = (await store.loadState(OWNER)).outbox;
     expect(outbox.at(-1)).toMatchObject({ row_id: T, fields: { completed_at: expect.any(String) } });
+    const at = (id: string | undefined) => outbox.findIndex((c) => c.row_id === id);
+    expect(at(result.subtaskIds![0])).toBeLessThan(at(copy?.id));
     expect(outbox.find((c) => c.row_id === copy?.id && c.source === 'ai')?.fields).toEqual({ list_id: LIST });
     sync.stop();
   });

@@ -16,7 +16,7 @@ import { formatDay, formatDue, liveParent, type PendingTask, startedToday } from
 /**
  * Checkbox, title, due date/time (overdue in the accent colour), start date when that is why
  * the task is on Today, its parent's title (for a subtask), tags, checklist and subtask progress,
- * quadrant badge (Q1–Q4), the postpone badge (↻3 · 5d), a bell for reminders, an "AI suggests" mark and a "not synced" mark. The checkbox
+ * quadrant badge (Q1–Q4), the postpone badge (↻3 · 5d), a bell for reminders, 🔁 for a repeat, an "AI suggests" mark and a "not synced" mark. The checkbox
  * completes / un-completes; tapping the row opens the editor.
  */
 export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; now: Date; hideParent?: boolean }) {
@@ -110,7 +110,7 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
             ) : null}
             {task.repeatRule && task.dueDate ? (
               <ThemedText type="small" themeColor="textSecondary" accessibilityLabel="Repeats">
-                ↻
+                🔁
               </ThemedText>
             ) : null}
             <PostponeBadge stats={postponed} />

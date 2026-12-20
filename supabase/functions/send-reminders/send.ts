@@ -80,6 +80,8 @@ export type SweepDeps = SendDeps & {
   /** 'claimed' leaves it for the job to retry (it gives up after 3 attempts). */
   finish(id: number, status: 'sent' | 'claimed', detail: string): Promise<void>;
   logRun(owner: string, status: 'ok' | 'failed', detail: string): Promise<void>;
+  /** Owners with claims waiting: who to tell when the sweep fails before it knows its claims. */
+  pendingOwners(): Promise<string[]>;
   today(timeZone?: string): string;
   appUrl: string;
 };
@@ -113,14 +115,24 @@ export type SweepReport = { sent: number; skipped: number; retry: number };
  * (and was not gone), the claim stays for the job to retry. One job_runs row per owner.
  */
 export async function sweepReminders(deps: SweepDeps): Promise<SweepReport> {
-  const claims = await deps.claimed();
+  let claims: Claim[] | null = null;
+  let tasks: Map<string, ReminderTask>;
   const report: SweepReport = { sent: 0, skipped: 0, retry: 0 };
-  if (claims.length === 0) return report;
-  const tasks = new Map((await deps.tasks([...new Set(claims.map((c) => c.task_id))])).map((t) => [t.id, t]));
-  const owners = new Map<string, { sent: number; retry: number; error?: string }>();
+  try {
+    claims = await deps.claimed();
+    if (claims.length === 0) return report;
+    tasks = new Map((await deps.tasks([...new Set(claims.map((c) => c.task_id))])).map((t) => [t.id, t]));
+  } catch (error) {
+    // A crash before sending is a failed run with its reason, not a silent gap (review F6).
+    const owners = claims ? [...new Set(claims.map((c) => c.owner_id))] : await deps.pendingOwners().catch(() => []);
+    const why = error instanceof Error ? error.message : String(error);
+    for (const owner of owners) await deps.logRun(owner, 'failed', `Sweep failed: ${why}`.slice(0, 500));
+    throw error;
+  }
+  const owners = new Map<string, { sent: number; retry: number; partial: number; partialDetail?: string; error?: string }>();
 
   for (const claim of claims) {
-    const tally = owners.get(claim.owner_id) ?? { sent: 0, retry: 0 };
+    const tally = owners.get(claim.owner_id) ?? { sent: 0, retry: 0, partial: 0 };
     owners.set(claim.owner_id, tally);
     try {
       const task = tasks.get(claim.task_id);
@@ -142,6 +154,12 @@ export async function sweepReminders(deps: SweepDeps): Promise<SweepReport> {
         await deps.finish(claim.id, 'sent', delivered > 0 ? `Delivered to ${delivered} of ${results.length} devices` : 'No devices: shown in Due now only');
         report.sent++;
         tally.sent++;
+        // Delivered somewhere, but a device still subscribed failed: the run says so (review F7).
+        const failing = results.filter((r) => !r.ok && !r.gone);
+        if (delivered > 0 && failing.length > 0) {
+          tally.partial++;
+          tally.partialDetail = failing.map((r) => `${r.label} (${r.status || 'no reply'})`).join(', ');
+        }
       } else {
         const statuses = results.map((r) => r.status || 'no reply').join(', ');
         await deps.finish(claim.id, 'claimed', `Not delivered (${statuses}); will retry`);
@@ -159,6 +177,12 @@ export async function sweepReminders(deps: SweepDeps): Promise<SweepReport> {
     if (tally.retry > 0) {
       const why = tally.error ? `: ${tally.error}` : '';
       await deps.logRun(owner, 'failed', `${tally.retry} reminder${tally.retry === 1 ? '' : 's'} not delivered yet${why}`.slice(0, 500));
+    } else if (tally.partial > 0) {
+      await deps.logRun(
+        owner,
+        'failed',
+        `Sent ${tally.sent} reminder${tally.sent === 1 ? '' : 's'}, but not to every device: ${tally.partialDetail}`.slice(0, 500),
+      );
     } else if (tally.sent > 0) {
       await deps.logRun(owner, 'ok', `Sent ${tally.sent} reminder${tally.sent === 1 ? '' : 's'}`);
     }

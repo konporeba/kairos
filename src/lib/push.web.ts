@@ -1,5 +1,7 @@
 // Web Push on this device (S-10): whether notifications can work here, turning them on from
-// the owner's tap, and re-saving the subscription each time the app opens (iOS can drop it).
+// the owner's tap, and re-saving the subscription when the browser replaced it (iOS can).
+// The device remembers the endpoint it saved: a device removed from the list (here or on
+// another device) is not added back on the next open.
 //
 // Rules from the platforms:
 // - permission is asked only from a tap, and Notification.requestPermission() is the first
@@ -15,6 +17,26 @@ import type { PushState, TurnOnResult } from './push';
 export type { PushState, TurnOnResult } from './push';
 
 const KEY_CACHE = 'kairos-vapid-public-key';
+const KEY_CHECKED = 'kairos-vapid-public-key-at';
+const SAVED_ENDPOINT = 'kairos-push-endpoint';
+const KEY_CHECK_MS = 24 * 60 * 60 * 1000;
+
+function readLocal(name: string): string | null {
+  try {
+    return localStorage.getItem(name);
+  } catch {
+    return null;
+  }
+}
+
+function writeLocal(name: string, value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(name);
+    else localStorage.setItem(name, value);
+  } catch {
+    // storage blocked: worked out again next time
+  }
+}
 
 function supported(): boolean {
   return (
@@ -40,22 +62,20 @@ async function registration(): Promise<ServiceWorkerRegistration | null> {
 }
 
 function cachedKey(): string | null {
-  try {
-    return localStorage.getItem(KEY_CACHE);
-  } catch {
-    return null;
-  }
+  return readLocal(KEY_CACHE);
 }
 
-/** Fetches the server's public key ahead of the tap, so the tap does no network wait first. */
-async function publicKey(): Promise<string | null> {
+/**
+ * The server's public key, fetched ahead of the tap so the tap does no network wait first.
+ * Asked at most once a day (it changes only when the owner rotates the key pair).
+ */
+async function publicKey(force = false): Promise<string | null> {
+  const checked = Number(readLocal(KEY_CHECKED) ?? 0);
+  if (!force && cachedKey() && Date.now() - checked < KEY_CHECK_MS) return cachedKey();
   const fresh = await fetchPublicKey();
   if (fresh) {
-    try {
-      localStorage.setItem(KEY_CACHE, fresh);
-    } catch {
-      // storage blocked: the key is fetched again next time
-    }
+    writeLocal(KEY_CACHE, fresh);
+    writeLocal(KEY_CHECKED, String(Date.now()));
     return fresh;
   }
   return cachedKey();
@@ -80,12 +100,14 @@ async function save(sub: PushSubscription): Promise<boolean> {
   const p256dh = json.keys?.p256dh;
   const auth = json.keys?.auth;
   if (!json.endpoint || !p256dh || !auth) return false;
-  return saveSubscription({
+  const ok = await saveSubscription({
     endpoint: json.endpoint,
     p256dh,
     auth,
     label: deviceLabel(navigator.userAgent, navigator.maxTouchPoints ?? 0),
   });
+  if (ok) writeLocal(SAVED_ENDPOINT, json.endpoint);
+  return ok;
 }
 
 export async function pushState(): Promise<PushState> {
@@ -112,7 +134,7 @@ export async function turnOnPush(): Promise<TurnOnResult> {
   }
   const reg = await registration();
   if (!reg) return { ok: false, reason: 'Reminders work in the installed app, not in this preview.' };
-  const key = cachedKey() ?? (await publicKey());
+  const key = cachedKey() ?? (await publicKey(true));
   if (!key) return { ok: false, reason: "Couldn't reach Kairos to set up reminders. Try again when you're online." };
   try {
     let sub = await reg.pushManager.getSubscription();
@@ -135,22 +157,38 @@ export async function currentEndpoint(): Promise<string | null> {
   return sub?.endpoint ?? null;
 }
 
+/** Stops reminders on this device: the browser drops its subscription (Remove on this device). */
+export async function turnOffPush(): Promise<void> {
+  try {
+    const reg = supported() ? await registration() : null;
+    const sub = await reg?.pushManager.getSubscription();
+    await sub?.unsubscribe();
+  } catch {
+    // the server row is removed anyway; a stale subscription gets no reminders
+  }
+  writeLocal(SAVED_ENDPOINT, null);
+}
+
 /**
- * Re-saves this device's subscription (each app open). If the server's key changed, the
- * device subscribes again with the new key; that needs no tap once permission is granted.
- * Prefetches the public key so a later tap does not wait on the network.
+ * On app open: re-saves this device's subscription when the browser replaced it, or subscribes
+ * again when the server's key changed (no tap needed once permission is granted). A subscription
+ * this device already saved is not saved again, so a device removed from the list stays removed.
+ * Prefetches the public key (at most daily) so a later tap does not wait on the network.
  */
 export async function refreshPushSubscription(): Promise<void> {
   try {
-    if (!supported()) return;
+    if (!supported() || Notification.permission === 'denied') return;
     const key = await publicKey();
     if (Notification.permission !== 'granted') return;
     const reg = await registration();
     let sub = (await reg?.pushManager.getSubscription()) ?? null;
     if (!reg || !sub) return;
+    const saved = readLocal(SAVED_ENDPOINT);
     if (key && !sameKey(sub, key)) {
       await sub.unsubscribe();
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(key) });
+    } else if (saved === sub.endpoint) {
+      return;
     }
     await save(sub);
   } catch {

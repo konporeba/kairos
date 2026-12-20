@@ -38,7 +38,7 @@ export type CompleteResult = {
   spawnedId?: string;
   /** Its due date. */
   nextDue?: string;
-  /** The copies of the task's open subtasks, under the next copy. */
+  /** Copies (open) of the task's live subtasks this device holds, under the next copy; the server adds any others. */
   subtaskIds?: string[];
   /** The task repeated, but its series has ended (past "Ends on"). */
   ended?: boolean;
@@ -379,6 +379,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       repeat_from: original.repeatFrom,
       ...(original.parentId ? { parent_id: original.parentId } : {}),
     });
+    const parentSpecs = specs.length;
     const subtaskIds: string[] = [];
     for (const sub of visible.task) {
       if (sub.parentId !== original.id || sub.id === original.id || sub.deletedAt) continue;
@@ -387,7 +388,9 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       subtaskIds.push(id);
       copyOf(sub, id, { parent_id: spawnedId, ...(sub.dueDate ? { due_date: shift(sub.dueDate) ?? sub.dueDate } : {}) });
     }
-    return { specs, result: { spawnedId, nextDue: due, subtaskIds } };
+    // Subtask copies go first: when the copy itself arrives, the server adds copies of the live
+    // subtasks this device no longer holds (completed over 7 days ago), skipping these.
+    return { specs: [...specs.slice(parentSpecs), ...specs.slice(0, parentSpecs)], result: { spawnedId, nextDue: due, subtaskIds } };
   }
 
   function clearRetry() {

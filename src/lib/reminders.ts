@@ -137,7 +137,10 @@ export function dueNow<T extends Pick<Task, 'id' | 'dueDate' | 'dueTime' | 'comp
   now: Date,
   dismissed: ReadonlySet<string> = new Set(),
 ): DueNowItem<T>[] {
-  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  // Midnight in the owner's zone, the same zone the moments use (review F9).
+  const zone = safeTimeZone(timeZone);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const startOfDay = zonedInstant(today, '00:00', zone).getTime();
   const out: DueNowItem<T>[] = [];
   for (const task of tasks) {
     if (task.completedAt || task.deletedAt || task.reminders.length === 0) continue;
@@ -177,4 +180,22 @@ export function reminderPresets(hasDueTime: boolean): Reminder[] {
 
 export function sameReminder(a: Reminder, b: Reminder): boolean {
   return reminderKey(a) === reminderKey(b);
+}
+
+/**
+ * A reminder typed by the owner at their own time: "7:30", "6pm", "2 days before at 7:30",
+ * "1 day before 18:00". On the day unless days before are given (0–7). Null when not understood.
+ */
+export function parseReminderText(text: string): Reminder | null {
+  const m = /^\s*(?:(\d)\s*days?\s*before\s*)?(?:at\s*)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s*$/i.exec(text);
+  if (!m) return null;
+  const days = m[1] ? Number(m[1]) : 0;
+  let h = Number(m[2]);
+  const min = m[3] ? Number(m[3]) : 0;
+  if (m[4]) {
+    if (h < 1 || h > 12) return null;
+    h = (h % 12) + (m[4].toLowerCase() === 'pm' ? 12 : 0);
+  }
+  if (days > MAX_DAYS_BEFORE || h > 23 || min > 59) return null;
+  return { days, at: `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}` };
 }

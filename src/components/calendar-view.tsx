@@ -75,7 +75,7 @@ function BlockView({ block, column, columns, onMeeting }: { block: Block<Pending
         onPress={() => openTask(t.id)}
         style={[styles.block, position, styles.occurrence, { borderColor: theme.textSecondary }]}>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={height > 30 ? 2 : 1}>
-          ↻ {block.start} {t.title}
+          🔁 {block.start} {t.title}
         </ThemedText>
       </Pressable>
     );
@@ -194,7 +194,7 @@ export function CalendarView({ now }: { now: Date }) {
                 onPress={() => openTask(t.id)}
                 style={[styles.allDay, styles.occurrence, { borderColor: theme.textSecondary }]}>
                 <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                  ↻ {t.title}
+                  🔁 {t.title}
                 </ThemedText>
               </Pressable>
             ))}

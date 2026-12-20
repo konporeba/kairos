@@ -18,3 +18,5 @@ export async function currentEndpoint(): Promise<string | null> {
 }
 
 export async function refreshPushSubscription(): Promise<void> {}
+
+export async function turnOffPush(): Promise<void> {}

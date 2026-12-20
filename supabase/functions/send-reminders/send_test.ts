@@ -119,6 +119,7 @@ async function sweepDeps(claims: Claim[], tasks: ReminderTask[], devices: Device
     timeZone: () => Promise.resolve('Europe/Warsaw'),
     finish: (id, status, detail) => Promise.resolve(void finished.push(`${id} ${status} ${detail}`)),
     logRun: (owner, status, detail) => Promise.resolve(void runs.push(`${owner} ${status} ${detail}`)),
+    pendingOwners: () => Promise.resolve(['o1']),
     today: () => '2027-01-15',
     appUrl: 'https://app.example',
   };
@@ -167,4 +168,25 @@ Deno.test('sweepReminders: nothing claimed → nothing read or logged', async ()
   sweep.tasks = () => Promise.reject(new Error('should not read'));
   assert.deepEqual(await sweepReminders(sweep), { sent: 0, skipped: 0, retry: 0 });
   assert.deepEqual(runs, []);
+});
+
+Deno.test('sweepReminders: a device failing while another got it marks it sent but logs a failed run', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const laptop = await device('l', 'https://fcm.googleapis.com/l');
+  const { sweep, finished, runs } = await sweepDeps([claim(1, 'a')], [TASK('a')], [phone, laptop], { 'https://fcm.googleapis.com/l': 403 });
+  assert.deepEqual(await sweepReminders(sweep), { sent: 1, skipped: 0, retry: 0 });
+  assert.deepEqual(finished, ['1 sent Delivered to 1 of 2 devices']);
+  assert.equal(runs.length, 1);
+  assert.match(runs[0], /^o1 failed Sent 1 reminder, but not to every device: .*\(403\)$/);
+});
+
+Deno.test('sweepReminders: a crash before sending logs a failed run and rethrows', async () => {
+  const { sweep, runs } = await sweepDeps([], [], [], {});
+  sweep.claimed = () => Promise.reject(new Error('db down'));
+  await assert.rejects(() => sweepReminders(sweep), /db down/);
+  assert.deepEqual(runs, ['o1 failed Sweep failed: db down']);
+  const later = await sweepDeps([claim(1, 'a', 'o2')], [], [], {});
+  later.sweep.tasks = () => Promise.reject(new Error('read failed'));
+  await assert.rejects(() => sweepReminders(later.sweep), /read failed/);
+  assert.deepEqual(later.runs, ['o2 failed Sweep failed: read failed']);
 });

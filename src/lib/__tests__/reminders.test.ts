@@ -1,4 +1,4 @@
-import { dueNow, reminderLabel, reminderMoments, reminderPresets, reminderSet, zonedInstant } from '@/lib/reminders';
+import { dueNow, parseReminderText, reminderLabel, reminderMoments, reminderPresets, reminderSet, zonedInstant } from '@/lib/reminders';
 
 const W = 'Europe/Warsaw';
 const iso = (task: Parameters<typeof reminderMoments>[0], tz = W) => reminderMoments(task, tz).map((m) => m.key);
@@ -90,6 +90,15 @@ describe('dueNow', () => {
     ]);
   });
 
+  it("counts today from midnight in the owner's zone, not the device's", () => {
+    // Tokyo is UTC+9: 00:30 there on 15 Jan is 15:30Z on 14 Jan; "today" there starts at 15:00Z on 14 Jan.
+    const tokyo = [{ ...base, id: 't', dueDate: '2027-01-15', dueTime: '00:30', reminders: [{ minutes: 0 }] }];
+    expect(dueNow(tokyo, 'Asia/Tokyo', new Date('2027-01-14T16:00:00Z')).map((i) => i.task.id)).toEqual(['t']);
+    // Fired yesterday in Tokyo (23:50 on 14 Jan = 14:50Z): not today any more.
+    const late = [{ ...base, id: 'y', dueDate: '2027-01-14', dueTime: '23:50', reminders: [{ minutes: 0 }] }];
+    expect(dueNow(late, 'Asia/Tokyo', new Date('2027-01-14T16:00:00Z'))).toEqual([]);
+  });
+
   it('"Got it" hides that moment on this device', () => {
     expect(dueNow(tasks, W, now, new Set(['a|2027-01-15T12:45:00.000Z'])).map((i) => i.task.id)).toEqual(['c']);
   });
@@ -109,5 +118,18 @@ describe('labels and presets', () => {
   it('timed tasks get minute presets, untimed ones day presets', () => {
     expect(reminderPresets(true)[0]).toEqual({ minutes: 0 });
     expect(reminderPresets(false)[0]).toEqual({ days: 0, at: '09:00' });
+  });
+});
+
+describe('parseReminderText', () => {
+  it('reads a time on the day, or days before at a time', () => {
+    expect(parseReminderText('7:30')).toEqual({ days: 0, at: '07:30' });
+    expect(parseReminderText('at 6pm')).toEqual({ days: 0, at: '18:00' });
+    expect(parseReminderText('2 days before at 7:30')).toEqual({ days: 2, at: '07:30' });
+    expect(parseReminderText('1 day before 18.15')).toEqual({ days: 1, at: '18:15' });
+  });
+
+  it('refuses what it cannot use', () => {
+    for (const text of ['', 'soon', '25:00', '8 days before at 9', '13pm', '9:75']) expect(parseReminderText(text)).toBeNull();
   });
 });

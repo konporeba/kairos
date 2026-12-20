@@ -1,10 +1,14 @@
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Choice, choiceStyles } from '@/components/choice';
 import { ThemedText } from '@/components/themed-text';
+import { ThemedTextInput } from '@/components/themed-text-input';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import {
   MAX_REMINDERS,
+  parseReminderText,
   type Reminder,
   reminderLabel,
   reminderMoments,
@@ -34,6 +38,9 @@ export function ReminderField({
   timeZone: string;
   onChange: (next: Reminder[]) => void;
 }) {
+  const theme = useTheme();
+  const [custom, setCustom] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
   if (!dueDate) {
     return (
       <View style={styles.section}>
@@ -54,6 +61,14 @@ export function ReminderField({
     else if (!full) onChange([...reminders, r]);
   };
   const moments = reminderMoments({ dueDate, dueTime, reminders }, timeZone);
+  // The owner's own time: "7:30" on the day, or "2 days before at 7:30".
+  const addCustom = () => {
+    const r = parseReminderText(custom);
+    if (!r) return setProblem('Try 7:30, 6pm or "2 days before at 7:30".');
+    setProblem(null);
+    setCustom('');
+    if (!reminders.some((x) => sameReminder(x, r))) onChange([...reminders, r]);
+  };
 
   return (
     <View style={styles.section}>
@@ -68,6 +83,28 @@ export function ReminderField({
           />
         ))}
       </View>
+      {!full ? (
+        <View style={styles.row}>
+          <ThemedTextInput
+            value={custom}
+            onChangeText={setCustom}
+            onSubmitEditing={addCustom}
+            placeholder="Own time — e.g. 7:30 or 2 days before at 18:00"
+            accessibilityLabel="Reminder at your own time"
+            style={styles.input}
+          />
+          <Pressable role="button" onPress={addCustom} disabled={!custom.trim()}>
+            <ThemedText type="small" style={{ color: theme.accent }}>
+              Add
+            </ThemedText>
+          </Pressable>
+        </View>
+      ) : null}
+      {problem ? (
+        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+          {problem}
+        </ThemedText>
+      ) : null}
       {full ? (
         <ThemedText type="small" themeColor="textSecondary">
           Up to {MAX_REMINDERS} reminders; remove one to pick another.
@@ -83,5 +120,13 @@ export function ReminderField({
 const styles = StyleSheet.create({
   section: {
     gap: Spacing.two,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  input: {
+    flex: 1,
   },
 });

@@ -1,7 +1,7 @@
 ---
 change_id: recurring-and-reminders
 title: Recurring tasks and reminders on iPhone and web (S-10)
-status: implemented
+status: impl_reviewed
 created: 2026-12-20
 updated: 2026-12-20
 ---
@@ -53,3 +53,14 @@ Implementation notes (phase 4):
 Rollout (2026-12-20, owner's go-ahead in chat):
 - Production migrations 20261225090000–20261226090000 applied; `send-reminders` deployed; `VAPID_PRIVATE_JWK` and `VAPID_SUBJECT` set (subject is the app URL, not an email, since it is sent to the push services); Vault `kairos_send_reminders_url` created. Web deployed by CI at 9dd7f0a.
 - First production heartbeat: ok at 14:50 UTC; cron runs every minute without errors.
+
+Review fixes (2026-12-20, `reviews/impl-review.md`):
+- Removing this device also unsubscribes the browser, and opening the app no longer saves an unchanged subscription again, so a removed device stays removed. The public key is fetched at most once a day.
+- A repeat copy keeps every subtask, including ones done more than 7 days earlier: the server copies any subtask the device no longer had (`sync.copy_missing_subtasks`).
+- The server skips an AI change for a missing row only when it carries sorting fields alone.
+- The `reminders` job deletes cron run history older than 7 days (about 1,440 rows a day otherwise).
+- A sweep that crashes, or that reaches only some devices, writes a failed `job_runs` row.
+- "Repeat from completion" works for weekly and monthly repeats (the day is dropped); "Ends on" shows the saved end date; repeating tasks use 🔁 so they no longer look like the postpone badge.
+- "Due now" starts the day at midnight in the owner's time zone.
+- Reminders at the owner's own time: "7:30", "6pm" or "2 days before at 18:00".
+- Accepted as they are: a device that keeps failing is not removed automatically (the device list shows its failures and Remove); sorting values copied onto a repeat copy are not logged in `ai_changes`, because they repeat earlier AI decisions rather than make new ones; a failed send stays `claimed` so the next sweep retries it.

@@ -2,8 +2,9 @@
 // as a Supabase function secret; never paste it into chat or commit it:
 //   npm run vapid-keys
 //   npx supabase secrets set VAPID_PRIVATE_JWK='<the JSON line>' VAPID_SUBJECT='mailto:you@example.com'
-// The public key needs no setting: the app asks send-reminders for it. Changing the key pair
-// later means every device has to turn reminders on again.
+// The public key needs no setting: the app asks send-reminders for it (at most daily). After a
+// key change each device subscribes again by itself the next time Kairos opens there (it was
+// already allowed); until then it gets no reminders.
 import { webcrypto } from 'node:crypto';
 
 const { subtle } = webcrypto;

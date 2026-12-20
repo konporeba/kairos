@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { currentEndpoint, pushState, type PushState, turnOnPush } from '@/lib/push';
+import { currentEndpoint, pushState, type PushState, turnOffPush, turnOnPush } from '@/lib/push';
 import { listDevices, type ReminderDevice, removeDevice, sendTest, type TestResult } from '@/lib/reminder-api';
 
 const STATE_TEXT: Record<PushState, string> = {
@@ -46,7 +46,8 @@ export function ReminderDevices() {
     let live = true;
     void Promise.all([pushState(), listDevices(), currentEndpoint()]).then(([s, list, endpoint]) => {
       if (!live) return;
-      setState(s);
+      // Subscribed here but not in the list (removed, maybe on another device): offer Turn on.
+      setState(s === 'on' && list !== null && !list.some((d) => d.endpoint === endpoint) ? 'off' : s);
       setDevices(list);
       setHere(endpoint);
     });
@@ -66,9 +67,11 @@ export function ReminderDevices() {
     });
   }
 
-  async function remove(id: string) {
+  async function remove(device: ReminderDevice) {
     setBusy(true);
-    const ok = await removeDevice(id);
+    // This device: the browser drops its subscription too, or the next open would add it back.
+    if (device.endpoint === here) await turnOffPush();
+    const ok = await removeDevice(device.id);
     setBusy(false);
     if (!ok) setMessage("Couldn't remove that device. Try again.");
     load();
@@ -132,7 +135,7 @@ export function ReminderDevices() {
                 accessibilityLabel={`Remove ${d.label}`}
                 accessibilityState={{ disabled: busy }}
                 disabled={busy}
-                onPress={() => void remove(d.id)}>
+                onPress={() => void remove(d)}>
                 <ThemedText type="small" style={{ color: theme.accent }}>
                   Remove
                 </ThemedText>

@@ -20,6 +20,20 @@ import {
   WEEKDAY_SHORT,
 } from '@/lib/recurrence';
 
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function untilLabel(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return `${d} ${MONTH_SHORT[m - 1]} ${y}`;
+}
+
+/** Back to counting from the due date: weekly and monthly get their day again (keeping N and the end). */
+function presetKeep(draft: RepeatDraft, day: string): RepeatDraft {
+  if (draft.byDay?.length || draft.byMonthDay !== undefined) return draft;
+  const preset = presetDraft(draft.freq === 'weekly' ? 'weekly' : 'monthly', day);
+  return { ...preset, interval: draft.interval, ...(draft.until ? { until: draft.until } : {}) };
+}
+
 const UNIT: Record<RepeatDraft['freq'], [string, string]> = {
   daily: ['day', 'days'],
   weekly: ['week', 'weeks'],
@@ -49,7 +63,8 @@ export function RepeatField({
 }) {
   const theme = useTheme();
   const [intervalText, setIntervalText] = useState(draft && draft.interval > 1 ? String(draft.interval) : '');
-  const [untilText, setUntilText] = useState('');
+  // An existing end date shows as typed text ("31 Mar 2027"), which the date parser reads back.
+  const [untilText, setUntilText] = useState(() => (draft?.until ? untilLabel(draft.until) : ''));
   const [untilProblem, setUntilProblem] = useState<string | null>(null);
   const kind = draft ? kindOf(draft) : null;
 
@@ -88,7 +103,12 @@ export function RepeatField({
     onChange({ ...draft, until: date }, from);
   };
 
-  const plain = draft ? isPlain({ ...draft, start: day }) : false;
+  // From completion counts plain steps only: choosing it drops the weekdays or month day.
+  const fromCompletion = () => {
+    if (!draft) return;
+    const { byDay: _byDay, byMonthDay: _byMonthDay, ...plain } = draft;
+    onChange(plain, 'completion');
+  };
 
   return (
     <View style={styles.section}>
@@ -112,7 +132,7 @@ export function RepeatField({
         <View style={choiceStyles.choices} role="radiogroup" accessibilityLabel="Day of the month">
           <Choice
             label={`On day ${Number(day.slice(8))}`}
-            selected={draft.byMonthDay !== -1}
+            selected={draft.byMonthDay !== undefined && draft.byMonthDay !== -1}
             onPress={() => onChange({ ...draft, byMonthDay: Number(day.slice(8)) }, 'due')}
           />
           <Choice label="On the last day" selected={draft.byMonthDay === -1} onPress={() => onChange({ ...draft, byMonthDay: -1 }, 'due')} />
@@ -147,10 +167,18 @@ export function RepeatField({
               {untilProblem}
             </ThemedText>
           ) : null}
-          {plain ? (
+          {kind !== 'weekdays' ? (
             <View style={choiceStyles.choices} role="radiogroup" accessibilityLabel="Repeat from">
-              <Choice label="From due date" selected={from === 'due'} onPress={() => onChange(draft, 'due')} />
-              <Choice label="From completion" selected={from === 'completion'} onPress={() => onChange(draft, 'completion')} />
+              <Choice
+                label="From due date"
+                selected={from === 'due' || !isPlain({ ...draft, start: day })}
+                onPress={() => onChange(draft.freq === 'weekly' || draft.freq === 'monthly' ? presetKeep(draft, day) : draft, 'due')}
+              />
+              <Choice
+                label="From completion"
+                selected={from === 'completion' && isPlain({ ...draft, start: day })}
+                onPress={fromCompletion}
+              />
             </View>
           ) : null}
           <ThemedText type="small" themeColor="textSecondary">
