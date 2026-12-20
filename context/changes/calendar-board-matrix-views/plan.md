@@ -337,32 +337,32 @@ Additive column with a default; existing tasks become `todo`. The redefined `syn
 
 #### Automated
 
-- [x] 3.1 Unit tests pass
-- [x] 3.2 Type checking passes
-- [x] 3.3 Linting passes
-- [x] 3.4 Web build succeeds
+- [x] 3.1 Unit tests pass — d8e8eda
+- [x] 3.2 Type checking passes — d8e8eda
+- [x] 3.3 Linting passes — d8e8eda
+- [x] 3.4 Web build succeeds — d8e8eda
 
 #### Manual
 
-- [x] 3.5 Today's column matches Today
-- [x] 3.6 A future day shows meetings, fixed tasks and the all-day row
-- [x] 3.7 Toggle and day navigation work; overlaps sit side by side
-- [x] 3.8 Tapping a block opens the task or meeting
+- [x] 3.5 Today's column matches Today — d8e8eda
+- [x] 3.6 A future day shows meetings, fixed tasks and the all-day row — d8e8eda
+- [x] 3.7 Toggle and day navigation work; overlaps sit side by side — d8e8eda
+- [x] 3.8 Tapping a block opens the task or meeting — d8e8eda
 
 ### Phase 4: Drag on wide screens
 
 #### Automated
 
-- [ ] 4.1 Unit tests pass
-- [ ] 4.2 Type checking passes
-- [ ] 4.3 Linting passes
-- [ ] 4.4 Web build succeeds
+- [x] 4.1 Unit tests pass
+- [x] 4.2 Type checking passes
+- [x] 4.3 Linting passes
+- [x] 4.4 Web build succeeds
 
 #### Manual
 
-- [ ] 4.5 Dragging on a wide window moves a card like its chip
-- [ ] 4.6 Columns still scroll vertically
-- [ ] 4.7 Drag is off at phone width and chips work
+- [x] 4.5 Dragging on a wide window moves a card like its chip
+- [x] 4.6 Columns still scroll vertically
+- [x] 4.7 Drag is off at phone width and chips work
 
 ### Phase 5: Production and iPhone checks
 

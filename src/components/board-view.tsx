@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Choice, choiceStyles } from '@/components/choice';
+import { DragArea, DraggableCard, useDropTarget, useJustDragged } from '@/components/draggable-card';
 import { WIDE } from '@/components/matrix-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -35,69 +36,74 @@ function useMoveCard() {
 function BoardCard({ card, column, now }: { card: Card<PendingTask>; column: Column; now: Date }) {
   const theme = useTheme();
   const move = useMoveCard();
+  const justDragged = useJustDragged();
   const { task, subtasks } = card;
   const due = column === 'done' ? null : formatDue(task, now);
   const { quadrant } = quadrantOf(task, now);
   return (
-    <ThemedView type="backgroundElement" style={styles.card}>
-      <Pressable
-        role="link"
-        accessibilityHint="Opens the task to edit it"
-        onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}>
-        <ThemedText style={column === 'done' ? { color: theme.textSecondary, textDecorationLine: 'line-through' } : undefined}>
-          {task.title}
-        </ThemedText>
-      </Pressable>
-      <View style={styles.meta}>
-        {column !== 'done' ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            Q{quadrant}
+    <DraggableCard id={task.id}>
+      <ThemedView type="backgroundElement" style={styles.card}>
+        <Pressable
+          role="link"
+          accessibilityHint="Opens the task to edit it"
+          onPress={() => !justDragged() && router.push({ pathname: '/task/[id]', params: { id: task.id } })}>
+          <ThemedText style={column === 'done' ? { color: theme.textSecondary, textDecorationLine: 'line-through' } : undefined}>
+            {task.title}
           </ThemedText>
-        ) : null}
-        {due ? (
-          <ThemedText
-            type="small"
-            themeColor={due.overdue ? undefined : 'textSecondary'}
-            style={due.overdue ? { color: theme.accent } : undefined}>
-            {due.overdue ? `Overdue · ${due.label}` : due.label}
-          </ThemedText>
-        ) : null}
-        {subtasks.total > 0 ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            {subtasks.done}/{subtasks.total} subtasks
-          </ThemedText>
-        ) : null}
-        {task.pending ? (
-          <ThemedText type="small" themeColor="textSecondary" accessibilityLabel="Not synced yet">
-            ○ Not synced
-          </ThemedText>
-        ) : null}
-      </View>
-      <View style={styles.chips}>
-        {COLUMNS.filter((c) => c.key !== column).map((c) => (
-          <Pressable
-            key={c.key}
-            role="button"
-            accessibilityLabel={`Move "${task.title}" to ${c.label}`}
-            onPress={() => move(task, column, c.key)}
-            style={[styles.chip, { borderColor: theme.backgroundSelected }]}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              → {c.label}
+        </Pressable>
+        <View style={styles.meta}>
+          {column !== 'done' ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              Q{quadrant}
             </ThemedText>
-          </Pressable>
-        ))}
-      </View>
-    </ThemedView>
+          ) : null}
+          {due ? (
+            <ThemedText
+              type="small"
+              themeColor={due.overdue ? undefined : 'textSecondary'}
+              style={due.overdue ? { color: theme.accent } : undefined}>
+              {due.overdue ? `Overdue · ${due.label}` : due.label}
+            </ThemedText>
+          ) : null}
+          {subtasks.total > 0 ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {subtasks.done}/{subtasks.total} subtasks
+            </ThemedText>
+          ) : null}
+          {task.pending ? (
+            <ThemedText type="small" themeColor="textSecondary" accessibilityLabel="Not synced yet">
+              ○ Not synced
+            </ThemedText>
+          ) : null}
+        </View>
+        <View style={styles.chips}>
+          {COLUMNS.filter((c) => c.key !== column).map((c) => (
+            <Pressable
+              key={c.key}
+              role="button"
+              accessibilityLabel={`Move "${task.title}" to ${c.label}`}
+              onPress={() => move(task, column, c.key)}
+              style={[styles.chip, { borderColor: theme.backgroundSelected }]}>
+              <ThemedText type="small" style={{ color: theme.accent }}>
+                → {c.label}
+              </ThemedText>
+            </Pressable>
+          ))}
+        </View>
+      </ThemedView>
+    </DraggableCard>
   );
 }
 
 function BoardColumn({ column, cards, now, width }: { column: (typeof COLUMNS)[number]; cards: Card<PendingTask>[]; now: Date; width?: number }) {
   const theme = useTheme();
+  const { ref, over } = useDropTarget(column.key);
   return (
     <View
+      ref={ref}
       role="region"
       aria-label={`${column.label}, ${cards.length}`}
-      style={[styles.column, width ? { width } : styles.columnWide, { borderColor: theme.backgroundSelected }]}>
+      style={[styles.column, width ? { width } : styles.columnWide, { borderColor: over ? theme.accent : theme.backgroundSelected }]}>
       <View style={styles.heading}>
         <ThemedText type="smallBold">{column.label}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
@@ -129,14 +135,25 @@ export function BoardView({ columns, now }: { columns: BoardColumns<PendingTask>
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
   const pager = useRef<ScrollViewInstance>(null);
+  const move = useMoveCard();
 
   if (wide) {
+    // A drop applies the same change as the column's chip.
+    const onDrop = (taskId: string, target: string) => {
+      const from = COLUMNS.find((c) => columns[c.key].some((card) => card.task.id === taskId))?.key;
+      const to = COLUMNS.find((c) => c.key === target)?.key;
+      const card = from ? columns[from].find((c) => c.task.id === taskId) : undefined;
+      if (!from || !to || !card || from === to) return;
+      move(card.task, from, to);
+    };
     return (
-      <View style={styles.row}>
-        {COLUMNS.map((c) => (
-          <BoardColumn key={c.key} column={c} cards={columns[c.key]} now={now} />
-        ))}
-      </View>
+      <DragArea enabled onDrop={onDrop}>
+        <View style={styles.row}>
+          {COLUMNS.map((c) => (
+            <BoardColumn key={c.key} column={c} cards={columns[c.key]} now={now} />
+          ))}
+        </View>
+      </DragArea>
     );
   }
 
