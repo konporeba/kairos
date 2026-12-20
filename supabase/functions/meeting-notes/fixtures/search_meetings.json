@@ -1,0 +1,31 @@
+{
+  "meetings": [
+    {
+      "id": "0b8f2c1e-5d4a-4a7e-9a61-3f2d9c7b1a01",
+      "title": "Weekly sync: pilot planning",
+      "content_excerpt": "Discussed pilot site options and timing. Next steps: Tom to confirm pricing by Friday; send the agenda tomorrow.",
+      "finalized": true,
+      "has_transcript": true,
+      "attendees": [],
+      "start": "2026-12-18T09:00:00.000000Z",
+      "end": "2026-12-18T09:45:00.000000Z",
+      "modified_at": "2026-12-18T09:58:12.000000Z",
+      "share_link": "https://app.wisprflow.ai/notes/0b8f2c1e-5d4a-4a7e-9a61-3f2d9c7b1a01"
+    },
+    {
+      "id": "6c3e9d2b-1f7a-4e5c-8b20-7a4d1e9f2c02",
+      "title": "Supplier call",
+      "content_excerpt": "Call still being summarised.",
+      "finalized": false,
+      "has_transcript": true,
+      "attendees": [],
+      "start": "2026-12-18T14:00:00.000000Z",
+      "end": "2026-12-18T14:30:00.000000Z",
+      "modified_at": "2026-12-18T14:31:02.000000Z",
+      "share_link": "https://app.wisprflow.ai/notes/6c3e9d2b-1f7a-4e5c-8b20-7a4d1e9f2c02"
+    }
+  ],
+  "count": 2,
+  "has_more": false,
+  "note": "Synthetic fixture with the live reply's shape (2026-12-20); no real meeting content."
+}

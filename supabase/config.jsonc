@@ -465,6 +465,9 @@
     },
     "send-reminders": {
       "verify_jwt": false
+    },
+    "wispr-auth": {
+      "verify_jwt": false
     }
   },
 

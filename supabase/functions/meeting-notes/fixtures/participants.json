@@ -1,0 +1,11 @@
+{
+  "meeting_id": "0b8f2c1e-5d4a-4a7e-9a61-3f2d9c7b1a01",
+  "user": { "name": "Owner Example", "email": "owner@example.com", "domain": "example.com" },
+  "participants": [
+    { "name": "Owner", "origin": "speaker", "is_self": true, "emails": [], "spoke": true, "relationship": "self", "role": "self" },
+    { "name": "Tom Nowak", "origin": "calendar", "is_self": false, "emails": [], "spoke": true, "relationship": "unknown", "role": "attendee" },
+    { "name": "Anna", "origin": "speaker", "is_self": false, "emails": [], "spoke": true, "relationship": "unknown", "role": "speaker-only" }
+  ],
+  "mentioned_contacts": [],
+  "note": "Synthetic fixture with the live reply's shape (2026-12-20); no real people."
+}

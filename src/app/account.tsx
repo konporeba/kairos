@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,6 +9,7 @@ import { ReminderDevices } from '@/components/reminder-devices';
 import { ScheduledJobs } from '@/components/scheduled-jobs';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { WisprConnection } from '@/components/wispr-connection';
 import { WorkHours } from '@/components/work-hours';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -66,6 +67,8 @@ export default function AccountScreen() {
   const ownerId = useOwnerId();
   const { canLock, lockNow, turnOff } = useLockGate();
   const [pending, setPending] = useState(false);
+  const { wispr } = useLocalSearchParams<{ wispr?: string }>();
+  const clearWisprResult = useCallback(() => router.setParams({ wispr: undefined }), []);
 
   async function handleSignOut() {
     if (!(await confirmUnsynced(ownerId))) return;
@@ -114,6 +117,8 @@ export default function AccountScreen() {
         <ReminderDevices />
 
         <FollowUpTime />
+
+        <WisprConnection result={wispr} onResultShown={clearWisprResult} />
 
         <ScheduledJobs />
 

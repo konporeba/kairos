@@ -43,7 +43,7 @@ export type JevResult = {
 
 export class ProviderError extends Error {
   constructor(
-    readonly provider: 'jev' | 'claude',
+    readonly provider: 'jev' | 'claude' | 'wispr',
     message: string,
     readonly status?: number,
   ) {

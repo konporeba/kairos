@@ -56,7 +56,7 @@
     "db:reset": "supabase db reset",
     "test:db": "supabase test db",
     "vapid-keys": "node scripts/vapid-keys.mjs",
-    "test:functions": "cd supabase/functions && npx -y deno@2.9.9 check ai-sort/index.ts ai-preview/index.ts read-calendar/index.ts send-reminders/index.ts && npx -y deno@2.9.9 test --no-prompt",
+    "test:functions": "cd supabase/functions && npx -y deno@2.9.9 check ai-sort/index.ts ai-preview/index.ts read-calendar/index.ts send-reminders/index.ts wispr-auth/index.ts && npx -y deno@2.9.9 test --no-prompt",
     "test": "jest"
   },
   "private": true,

@@ -20,9 +20,11 @@
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
   ],
-  // Edge functions run on Deno and are checked with `deno check` (npm run test:functions).
+  // Edge functions run on Deno and are checked with `deno check` (npm run test:functions);
+  // context/ holds docs and Deno spike scripts of a change, never app code.
   "exclude": [
     "node_modules",
-    "supabase/functions"
+    "supabase/functions",
+    "context"
   ]
 }

@@ -54,7 +54,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-09 | ai-week-plan                 | approve an AI plan for next week placed as blocks in the calendar view | S-05, S-08     | FR-022                           | done |
 | S-10 | recurring-and-reminders      | set recurring tasks and get reminders on iPhone and web                | S-02, F-03     | FR-012                           | done        |
 | S-11 | waiting-for-follow-ups       | track what others owe, get nudged, pick the next follow-up interval    | S-10           | FR-027                           | done        |
-| S-12 | meeting-action-items         | get meeting action items as tasks automatically, others' as waiting-for | S-04, S-11    | FR-004                           | blocked  |
+| S-12 | meeting-action-items         | get meeting action items as tasks automatically, others' as waiting-for | S-04, S-11    | FR-004                           | in-progress |
 | S-13 | email-capture                | turn starred, labelled or forwarded emails into linked tasks           | S-04           | FR-003                           | blocked  |
 | S-14 | photo-capture                | capture a photo or screenshot with a note and get a task from it       | S-04           | FR-005                           | proposed |
 | S-15 | notes-and-attachments        | add notes and attachments to a task                                   | S-02           | FR-013                           | proposed |
@@ -288,7 +288,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Unknowns:**
   - How does the app read meeting notes and action items from the meeting-notes tool reliably? (PRD Open Question 3) — Owner: user + research. Block: yes.
 - **Risk:** Highest-value capture source and the least certain integration; blocked until an access path is confirmed.
-- **Status:** blocked
+- **Status:** in-progress
 
 ### S-13: Email capture
 
