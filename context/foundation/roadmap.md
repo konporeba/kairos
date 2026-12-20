@@ -53,7 +53,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-08 | calendar-board-matrix-views  | view tasks as Calendar blocks, Kanban and Eisenhower matrix            | S-04           | FR-020                           | done |
 | S-09 | ai-week-plan                 | approve an AI plan for next week placed as blocks in the calendar view | S-05, S-08     | FR-022                           | done |
 | S-10 | recurring-and-reminders      | set recurring tasks and get reminders on iPhone and web                | S-02, F-03     | FR-012                           | done        |
-| S-11 | waiting-for-follow-ups       | track what others owe, get nudged, pick the next follow-up interval    | S-10           | FR-027                           | in-progress |
+| S-11 | waiting-for-follow-ups       | track what others owe, get nudged, pick the next follow-up interval    | S-10           | FR-027                           | done        |
 | S-12 | meeting-action-items         | get meeting action items as tasks automatically, others' as waiting-for | S-04, S-11    | FR-004                           | blocked  |
 | S-13 | email-capture                | turn starred, labelled or forwarded emails into linked tasks           | S-04           | FR-003                           | blocked  |
 | S-14 | photo-capture                | capture a photo or screenshot with a note and get a task from it       | S-04           | FR-005                           | proposed |
@@ -275,7 +275,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Primary success criterion "no follow-up slips unnoticed"; built before meeting import so items owed by others have a home.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-12: Meeting action items
 
@@ -573,3 +573,4 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **S-08: user can view tasks as time blocks in the in-app calendar, as a Kanban board, and as an Eisenhower matrix.** — Archived 2026-12-20 → `context/archive/2026-12-20-calendar-board-matrix-views/`. Lesson: —.
 - **S-09: user can get an AI plan for next week placed as blocks in the in-app calendar by priority, and approve it.** — Archived 2026-12-20 → `context/archive/2026-12-20-ai-week-plan/`. Lesson: —.
 - **S-10: user can set recurring tasks and get reminders that notify on iPhone and web.** — Archived 2026-12-20 → `context/archive/2026-12-20-recurring-and-reminders/`. Lesson: —.
+- **S-11: user can track tasks others owe them, get nudged when follow-up is due, and choose the next follow-up interval (e.g. 2 / 3 / 7 days).** — Archived 2026-12-20 → `context/archive/2026-12-20-waiting-for-follow-ups/`. Lesson: —.

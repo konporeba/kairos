@@ -1,9 +1,10 @@
 ---
 change_id: waiting-for-follow-ups
 title: Waiting-for follow-ups (S-11)
-status: impl_reviewed
+status: archived
 created: 2026-12-20
 updated: 2026-12-20
+archived_at: 2026-12-20T18:39:06Z
 ---
 
 ## Notes
