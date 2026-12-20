@@ -13,7 +13,8 @@
 //   5. Time left in the best hours is filled with open, undated important-not-urgent tasks
 //      (oldest capture first).
 // Each task takes one free gap from now on (it is not split); a task that fits nowhere is
-// listed as not fitting. A task without a duration counts as 30 minutes.
+// listed as not fitting. A task without a duration counts as 30 minutes. Gaps: day-gaps.ts.
+import { dayGaps, overlaps, type Range } from '@/lib/day-gaps';
 import type { DayPlan } from '@/lib/day-plans';
 import { type Meeting, meetingsOn } from '@/lib/meetings';
 import { type Quadrant, quadrantOf } from '@/lib/priority';
@@ -68,17 +69,15 @@ export type PlanInput<T extends Task> = {
   now: Date;
 };
 
-type Range = { start: number; end: number };
-
 const DAY_END = 24 * 60;
 
-function hhmmOf(minutes: number): string {
+export function hhmmOf(minutes: number): string {
   const m = Math.max(0, Math.min(DAY_END - 1, Math.round(minutes)));
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
 /** End as "HH:MM", with a block reaching midnight shown as 24:00. */
-function endOf(minutes: number): string {
+export function endOf(minutes: number): string {
   return minutes >= DAY_END ? '24:00' : hhmmOf(minutes);
 }
 
@@ -102,45 +101,13 @@ export function usableHours(settings: PlanInput<Task>['settings']): DayPlanResul
   return { workStart, workEnd, bestStart, bestEnd };
 }
 
-/** Free ranges of `window` once `busy` is taken out. */
-function subtract(window: Range, busy: Range[]): Range[] {
-  let free: Range[] = window.end > window.start ? [window] : [];
-  for (const b of busy) {
-    const next: Range[] = [];
-    for (const f of free) {
-      if (b.end <= f.start || b.start >= f.end) {
-        next.push(f);
-        continue;
-      }
-      if (b.start > f.start) next.push({ start: f.start, end: b.start });
-      if (b.end < f.end) next.push({ start: b.end, end: f.end });
-    }
-    free = next;
-  }
-  return free.sort((a, b) => a.start - b.start);
-}
-
-const overlaps = (a: Range, b: Range) => a.start < b.end && b.start < a.end;
-
-/** Earliest start in `free` (inside `within`, and ending by `endBy` when given) for `minutes`. */
-function firstFit(free: Range[], minutes: number, within?: Range, endBy?: number): number | null {
-  for (const f of free) {
-    const start = within ? Math.max(f.start, within.start) : f.start;
-    const end = within ? Math.min(f.end, within.end) : f.end;
-    if (end - start < minutes) continue;
-    if (endBy !== undefined && start + minutes > endBy) continue;
-    return start;
-  }
-  return null;
-}
-
 /** Minutes the planner gives a task (its duration, else the 30-minute default). */
 export function taskMinutes(task: Task): number {
-  return lengthOf(task).minutes;
+  return taskLength(task).minutes;
 }
 
 /** Duration in minutes, and whether it is the default. */
-function lengthOf(task: Task): { minutes: number; estimated: boolean } {
+export function taskLength(task: Task): { minutes: number; estimated: boolean } {
   return task.durationMinutes && task.durationMinutes > 0
     ? { minutes: task.durationMinutes, estimated: false }
     : { minutes: DEFAULT_TASK_MINUTES, estimated: true };
@@ -161,19 +128,20 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
   const quadrant = new Map<string, Quadrant>(open.map((t) => [t.id, quadrantOf(t, now).quadrant]));
 
   const slots: Slot<T>[] = [];
-  const busy: Range[] = [];
+  const gaps = dayGaps(work, best);
 
   // 1. Meetings (only those that make sense), then fixed tasks.
+  const meetingRanges: Range[] = [];
   for (const m of meetingsOn(meetings, date)) {
     const range = { start: minutesOf(m.startsAt), end: minutesOf(m.endsAt) };
     if (range.end <= range.start) continue;
-    busy.push(range);
+    meetingRanges.push(range);
+    gaps.take(range);
     slots.push({ kind: 'meeting', meeting: m, start: m.startsAt, end: m.endsAt });
   }
-  const meetingRanges = [...busy];
 
   const taskSlot = (task: T, start: number, extra: Partial<TaskSlot<T>> = {}): TaskSlot<T> => {
-    const { minutes, estimated } = lengthOf(task);
+    const { minutes, estimated } = taskLength(task);
     return {
       kind: 'task',
       task,
@@ -194,10 +162,10 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
   for (const task of open) {
     const at = task.startDate === date ? hhmm(task.startTime) : null;
     if (!at) continue;
-    const range = { start: minutesOf(at), end: minutesOf(at) + lengthOf(task).minutes };
+    const range = { start: minutesOf(at), end: minutesOf(at) + taskLength(task).minutes };
     const conflict = meetingRanges.some((r) => overlaps(r, range)) || fixedRanges.some((r) => overlaps(r, range));
     fixedRanges.push(range);
-    busy.push(range);
+    gaps.take(range);
     placed.add(task.id);
     slots.push(taskSlot(task, range.start, { fixed: true, conflict }));
   }
@@ -208,10 +176,10 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
     if (placed.has(task.id)) continue;
     const pin = hhmm(todayPlan?.pins[task.id]);
     if (!pin) continue;
-    const range = { start: minutesOf(pin), end: minutesOf(pin) + lengthOf(task).minutes };
+    const range = { start: minutesOf(pin), end: minutesOf(pin) + taskLength(task).minutes };
     if (!pinFits(range.start, range.end - range.start, hours) || range.end <= nowMin) continue;
-    const conflict = busy.some((r) => overlaps(r, range));
-    busy.push(range);
+    const conflict = gaps.clashes(range);
+    gaps.take(range);
     placed.add(task.id);
     slots.push(
       taskSlot(task, range.start, { pinned: true, conflict, isNew: approved !== null && !approved.has(task.id) }),
@@ -243,25 +211,23 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
   // earlier than the one before it (when it can; else it takes any free time rather than not fit).
   let after = work.start;
   const place = (task: T, isNew: boolean, inOrder = false) => {
-    const { minutes } = lengthOf(task);
-    const all = subtract(work, busy);
-    const later = all.map((r) => ({ start: Math.max(r.start, after), end: r.end })).filter((r) => r.end > r.start);
-    const start = (inOrder ? pick(later) : null) ?? pick(all);
+    const { minutes } = taskLength(task);
+    const start = (inOrder ? pick(after) : null) ?? pick();
     if (start === null) {
       overflow.push(task);
       return;
     }
     if (inOrder) after = start;
-    busy.push({ start, end: start + minutes });
+    gaps.take({ start, end: start + minutes });
     slots.push(taskSlot(task, start, { isNew }));
 
-    function pick(free: Range[]): number | null {
+    function pick(from?: number): number | null {
       const due = dueAt(task);
       const endBy = due ? minutesOf(due) : undefined;
       let at: number | null = null;
-      if (endBy !== undefined) at = firstFit(free, minutes, undefined, endBy);
-      if (at === null && quadrant.get(task.id) === 2) at = firstFit(free, minutes, best);
-      if (at === null) at = firstFit(free, minutes);
+      if (endBy !== undefined) at = gaps.fit(minutes, { endBy, from });
+      if (at === null && quadrant.get(task.id) === 2) at = gaps.fit(minutes, { best: true, from });
+      if (at === null) at = gaps.fit(minutes, { from });
       return at;
     }
   };
@@ -287,19 +253,18 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
           )
           .sort((a, b) => Date.parse(a.capturedAt) - Date.parse(b.capturedAt) || (a.id < b.id ? -1 : 1));
   for (const task of fillers) {
-    const { minutes } = lengthOf(task);
-    const free = subtract(work, busy);
-    if (!free.some((r) => Math.min(r.end, best.end) > Math.max(r.start, best.start))) break; // best hours full
-    const start = firstFit(free, minutes, best);
+    const { minutes } = taskLength(task);
+    if (!gaps.hasBestTime()) break; // best hours full
+    const start = gaps.fit(minutes, { best: true });
     if (start === null) continue;
-    busy.push({ start, end: start + minutes });
+    gaps.take({ start, end: start + minutes });
     slots.push(taskSlot(task, start, { fill: true, isNew: approved !== null && !approved.has(task.id) }));
   }
 
   slots.sort((a, b) =>
     a.start < b.start ? -1 : a.start > b.start ? 1 : a.kind === 'meeting' ? -1 : b.kind === 'meeting' ? 1 : 0,
   );
-  const freeMinutes = subtract(work, busy).reduce((sum, r) => sum + (r.end - r.start), 0);
+  const freeMinutes = gaps.freeMinutes();
   const newTaskIds = approved
     ? [
         ...slots.filter((s): s is TaskSlot<T> => s.kind === 'task' && s.isNew).map((s) => s.task.id),
