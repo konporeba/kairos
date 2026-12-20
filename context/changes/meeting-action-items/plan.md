@@ -480,16 +480,16 @@ Add the fallback for meetings Wispr didn't record (or while it's disconnected), 
 
 #### Automated
 
-- [x] 1.1 Migration applies cleanly: `npm run db:reset`
-- [x] 1.2 DB tests pass, including the new grants checks: `npm run test:db`
-- [x] 1.3 Function tests pass (`wispr` and `wispr-auth`): `npm run test:functions`
-- [x] 1.4 Unit tests pass: `npm test`
-- [x] 1.5 Type checking passes: `npm run typecheck`
-- [x] 1.6 Linting passes: `npx expo lint`
+- [x] 1.1 Migration applies cleanly: `npm run db:reset` — edaf964
+- [x] 1.2 DB tests pass, including the new grants checks: `npm run test:db` — edaf964
+- [x] 1.3 Function tests pass (`wispr` and `wispr-auth`): `npm run test:functions` — edaf964
+- [x] 1.4 Unit tests pass: `npm test` — edaf964
+- [x] 1.5 Type checking passes: `npm run typecheck` — edaf964
+- [x] 1.6 Linting passes: `npx expo lint` — edaf964
 
 #### Manual
 
-- [x] 1.7 `wispr-contract.md` is filled in from a live connection, and fixtures are saved and anonymised
+- [x] 1.7 `wispr-contract.md` is filled in from a live connection, and fixtures are saved and anonymised — edaf964
 - [ ] 1.8 On the deployed web app on the iPhone, Connect → Wispr sign-in → back on Account showing "Connected"
 - [ ] 1.9 Disconnect, then Connect again, works; a tampered state or a foreign return origin shows an error
 
@@ -497,18 +497,18 @@ Add the fallback for meetings Wispr didn't record (or while it's disconnected), 
 
 #### Automated
 
-- [ ] 2.1 Migrations apply cleanly: `npm run db:reset`
-- [ ] 2.2 DB tests pass (import idempotency, waiting-for/follow-up, suggestions, fallback at attempt 3, RLS): `npm run test:db`
-- [ ] 2.3 Function tests pass (extract, sweep, settle rule, connected-at cut-off, 5-per-run cap, expiry → failed run): `npm run test:functions`
-- [ ] 2.4 Unit tests pass (`JOBS` entry): `npm test`
-- [ ] 2.5 Type checking passes: `npm run typecheck`
-- [ ] 2.6 Linting passes: `npx expo lint`
+- [x] 2.1 Migrations apply cleanly: `npm run db:reset`
+- [x] 2.2 DB tests pass (import idempotency, waiting-for/follow-up, suggestions, fallback at attempt 3, RLS): `npm run test:db`
+- [x] 2.3 Function tests pass (extract, sweep, settle rule, connected-at cut-off, 5-per-run cap, expiry → failed run): `npm run test:functions`
+- [x] 2.4 Unit tests pass (`JOBS` entry): `npm test`
+- [x] 2.5 Type checking passes: `npm run typecheck`
+- [x] 2.6 Linting passes: `npx expo lint`
 
 #### Manual
 
-- [ ] 2.7 Golden set: `npm run eval:meetings` gets every owner class right on ≥ 9 of 10 cases
-- [ ] 2.8 Production: a real meeting becomes a task and a waiting-for task within ~30 min, with no duplicates after later runs
-- [ ] 2.9 The job shows as healthy; a revoked token shows "sign-in expired" and a failed job
+- [x] 2.7 Golden set: `npm run eval:meetings` gets every owner class right on ≥ 9 of 10 cases
+- [x] 2.8 Production: a real meeting becomes a task and a waiting-for task within ~30 min, with no duplicates after later runs
+- [x] 2.9 The job shows as healthy; a revoked token shows "sign-in expired" and a failed job
 
 ### Phase 3: In-app surfaces
 

@@ -44,3 +44,6 @@ example
 
 # Cloudflare Wrangler local state
 .wrangler/
+
+# Golden set: real meetings stay local (ops/golden/meetings/README.md)
+ops/golden/meetings/private/

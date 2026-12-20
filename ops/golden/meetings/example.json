@@ -1,0 +1,21 @@
+{
+  "input": {
+    "title": "Weekly sync: pilot planning",
+    "meetingDate": "2026-12-18",
+    "attendees": [
+      { "name": "Owner", "relationship": "self" },
+      { "name": "Tom Nowak", "relationship": "colleague" },
+      { "name": "Anna", "relationship": "unknown" }
+    ],
+    "summary": "### Pilot timing\n- Pilot to start in Q1 if pricing is confirmed.\n\n### Next Steps\n- I'll send the agenda for the next sync tomorrow.\n- Tom will confirm supplier pricing by Friday.\n- We should book a room for the workshop.\n- Anna might look into the contract terms.",
+    "notes": "",
+    "shared": false,
+    "ownerName": "Owner Example"
+  },
+  "expected": [
+    { "title_contains": "agenda", "owner": "me", "dueDate": "2026-12-19" },
+    { "title_contains": "pricing", "owner": "other", "person": "Tom" },
+    { "title_contains": "room", "owner": "unclear" },
+    { "title_contains": "contract", "owner": "unclear", "person": "Anna" }
+  ]
+}

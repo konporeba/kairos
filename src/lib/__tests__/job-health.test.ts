@@ -20,6 +20,10 @@ describe('JOBS', () => {
     expect(JOBS).toContainEqual({ name: 'rollover', label: 'Overdue roll-over', intervalMs: HOUR_MS, graceMs: 2 * HOUR_MS });
   });
 
+  it('lists the meeting-notes job (S-12)', () => {
+    expect(JOBS).toContainEqual({ name: 'meeting-notes', label: 'Meeting notes', intervalMs: 10 * 60_000, graceMs: 30 * 60_000 });
+  });
+
   it('lists the reminders job (S-10)', () => {
     expect(JOBS).toContainEqual({ name: 'reminders', label: 'Reminders', intervalMs: 10 * 60_000, graceMs: 20 * 60_000 });
   });

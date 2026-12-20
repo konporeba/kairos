@@ -468,6 +468,9 @@
     },
     "wispr-auth": {
       "verify_jwt": false
+    },
+    "meeting-notes": {
+      "verify_jwt": false
     }
   },
 

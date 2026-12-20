@@ -363,14 +363,19 @@ export type WisprMeeting = WisprMeetingRef & {
   notes: string;
   /** The owner's to-dos on the meeting. */
   todos: string[];
+  /** Attendee names from the meeting itself (at most 5; the only list for a shared meeting). */
+  attendees: string[];
 };
 export type WisprParticipant = { name: string; relationship: 'self' | 'colleague' | 'external' | 'unknown' };
+/** A meeting's participants, and the owner's own name in Wispr (its `user`), when given. */
+export type WisprParticipants = { people: WisprParticipant[]; selfName: string | null };
 
 export type WisprClient = {
   /** Meetings that started at or after `since` (Wispr filters on start), oldest first. */
   searchMeetings(q: { since: string; until?: string; cursor?: string; limit?: number }): Promise<{ meetings: WisprMeetingRef[]; nextCursor?: string }>;
   getMeeting(id: string): Promise<WisprMeeting>;
-  participants(id: string): Promise<WisprParticipant[]>;
+  /** The owner's own meetings only: Wispr does not list participants of shared ones. */
+  participants(id: string): Promise<WisprParticipants>;
   listTools(): Promise<unknown>;
 };
 
@@ -417,11 +422,13 @@ export function meetingOf(raw: unknown, fallbackId: string): WisprMeeting {
   const o = (raw && typeof raw === 'object' ? ((raw as Record<string, unknown>).meeting ?? raw) : {}) as Record<string, unknown>;
   const ref = meetingRef({ id: fallbackId, ...o }) ?? meetingRef({ id: fallbackId })!;
   const todos = Array.isArray(o.todos) ? o.todos.map(textOfTodo).filter((t): t is string => t !== null) : [];
+  const attendees = Array.isArray(o.attendees) ? o.attendees.map(attendeeName).filter((t): t is string => t !== null) : [];
   return {
     ...ref,
     summary: textOf(pick(o, 'summary', 'derived_summary')),
     notes: textOf(pick(o, 'content', 'notes')),
     todos,
+    attendees,
   };
 }
 
@@ -431,7 +438,20 @@ function textOfTodo(t: unknown): string | null {
   return null;
 }
 
+/** An attendee's name (never an email). */
+function attendeeName(a: unknown): string | null {
+  const name = typeof a === 'string' ? str(a) : a && typeof a === 'object' ? str(pick(a as Record<string, unknown>, 'name', 'display_name')) : null;
+  return name && !name.includes('@') ? name : null;
+}
+
 const RELATIONSHIPS = new Set(['self', 'colleague', 'external', 'unknown']);
+
+/** The owner's name from a participants reply (`user.name`), or the self participant's. */
+export function selfNameOf(raw: unknown, people: WisprParticipant[]): string | null {
+  const user = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>).user : null;
+  const name = user && typeof user === 'object' ? str((user as Record<string, unknown>).name) : null;
+  return name ?? people.find((p) => p.relationship === 'self')?.name ?? null;
+}
 
 export function participantsOf(raw: unknown): WisprParticipant[] {
   const list = Array.isArray(raw) ? raw : ((raw as Record<string, unknown> | null)?.participants ?? []);
@@ -549,7 +569,9 @@ export async function connectWispr(deps: ConnectDeps, owner: string): Promise<Wi
       return meetingOf(await withAuth(() => session.callTool(TOOLS.get, { meeting_id: id })), id);
     },
     async participants(id) {
-      return participantsOf(await withAuth(() => session.callTool(TOOLS.participants, { meeting_id: id })));
+      const raw = await withAuth(() => session.callTool(TOOLS.participants, { meeting_id: id }));
+      const people = participantsOf(raw);
+      return { people, selfName: selfNameOf(raw, people) };
     },
   };
 }

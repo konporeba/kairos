@@ -27,6 +27,8 @@ export const JOBS: readonly JobDefinition[] = [
   { name: 'rollover', label: 'Overdue roll-over', intervalMs: HOUR_MS, graceMs: 2 * HOUR_MS },
   // S-10: checks every minute for reminders to send; writes a heartbeat every 10 minutes.
   { name: 'reminders', label: 'Reminders', intervalMs: 10 * MINUTE_MS, graceMs: 20 * MINUTE_MS },
+  // S-12: reads new Wispr Flow meetings and pasted notes, and turns their action items into tasks.
+  { name: 'meeting-notes', label: 'Meeting notes', intervalMs: 10 * MINUTE_MS, graceMs: 30 * MINUTE_MS },
 ];
 
 export type JobRun = {

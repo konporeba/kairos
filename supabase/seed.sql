@@ -48,3 +48,5 @@ select vault.create_secret('http://host.docker.internal:55321/functions/v1/ai-so
 select vault.create_secret('kairos-local-cron-secret', 'kairos_cron_secret');
 -- Local only: where the reminders job posts claimed reminders (S-10).
 select vault.create_secret('http://host.docker.internal:55321/functions/v1/send-reminders', 'kairos_send_reminders_url');
+-- Local only: where the meeting-notes sweep posts (S-12).
+select vault.create_secret('http://host.docker.internal:55321/functions/v1/meeting-notes', 'kairos_meeting_notes_url');

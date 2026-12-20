@@ -293,11 +293,15 @@ Deno.test('getMeeting and participants map the live reply shapes', async () => {
   assert.equal(meeting.notes, '');
   assert.deepEqual(meeting.todos, []);
   assert.equal(meeting.finalized, true);
-  assert.deepEqual(await wispr.participants('0b8f2c1e-5d4a-4a7e-9a61-3f2d9c7b1a01'), [
-    { name: 'Owner', relationship: 'self' },
-    { name: 'Tom Nowak', relationship: 'unknown' },
-    { name: 'Anna', relationship: 'unknown' },
-  ]);
+  assert.deepEqual(meeting.attendees, []);
+  assert.deepEqual(await wispr.participants('0b8f2c1e-5d4a-4a7e-9a61-3f2d9c7b1a01'), {
+    people: [
+      { name: 'Owner', relationship: 'self' },
+      { name: 'Tom Nowak', relationship: 'unknown' },
+      { name: 'Anna', relationship: 'unknown' },
+    ],
+    selfName: 'Owner Example',
+  });
   assert.deepEqual(calls.map(([n, a]) => [n, a.meeting_id]), [
     ['get_meeting', '0b8f2c1e-5d4a-4a7e-9a61-3f2d9c7b1a01'],
     ['get_meeting_participants_enriched', '0b8f2c1e-5d4a-4a7e-9a61-3f2d9c7b1a01'],
