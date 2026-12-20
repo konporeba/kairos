@@ -11,7 +11,7 @@ function TabGlyph({ glyph, color }: { glyph: string; color: ColorValue }) {
   );
 }
 
-/** Today and List. JavaScript tabs: supported on web, where the Home Screen app runs. */
+/** Today, List and Views. JavaScript tabs: supported on web, where the Home Screen app runs. */
 export default function TabsLayout() {
   const theme = useTheme();
   return (
@@ -30,6 +30,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="list"
         options={{ title: 'List', tabBarIcon: ({ color }) => <TabGlyph glyph="☰" color={color} /> }}
+      />
+      <Tabs.Screen
+        name="views"
+        options={{ title: 'Views', tabBarIcon: ({ color }) => <TabGlyph glyph="▦" color={color} /> }}
       />
     </Tabs>
   );
