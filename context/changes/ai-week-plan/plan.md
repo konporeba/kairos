@@ -377,22 +377,22 @@ Additive: a new table with no backfill. Existing tasks are unaffected until the 
 
 #### Automated
 
-- [x] 4.1 Unit tests pass: `npm test`
-- [x] 4.2 Type checking passes: `npm run typecheck`
-- [x] 4.3 Linting passes: `npx expo lint`
+- [x] 4.1 Unit tests pass: `npm test` — 8dcc378
+- [x] 4.2 Type checking passes: `npm run typecheck` — 8dcc378
+- [x] 4.3 Linting passes: `npx expo lint` — 8dcc378
 
 #### Manual
 
-- [x] 4.4 After approving, Calendar shows planned tasks as preview blocks on their days around meetings; tapping opens the task
+- [x] 4.4 After approving, Calendar shows planned tasks as preview blocks on their days around meetings; tapping opens the task — 8dcc378
 
 ### Phase 5: Production and iPhone checks
 
 #### Automated
 
-- [ ] 5.1 CI passes on main
+- [x] 5.1 CI passes on main
 
 #### Manual
 
-- [ ] 5.2 On the iPhone, Plan next 7 days shows a sensible plan and approving takes under 5 minutes
-- [ ] 5.3 A task approved for tomorrow is on tomorrow's Today and in the calendar before then
-- [ ] 5.4 An approval made on the iPhone shows on the web
+- [x] 5.2 On the iPhone, Plan next 7 days shows a sensible plan and approving takes under 5 minutes
+- [x] 5.3 A task approved for tomorrow is on tomorrow's Today and in the calendar before then
+- [x] 5.4 An approval made on the iPhone shows on the web
