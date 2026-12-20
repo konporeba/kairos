@@ -7,7 +7,7 @@
 // rest of the queue. No network or storage code here: both are injected, so the guarantees
 // are unit-tested.
 import { type DayPlan, type DayPlanFields, dayPlanId } from '@/lib/day-plans';
-import type { MeetingNote } from '@/lib/meeting-notes';
+import { type MeetingNote, type MeetingNoteFields, pasteStartedAt, type RereadItem } from '@/lib/meeting-notes';
 import type { Meeting, MeetingFields, MeetingSource } from '@/lib/meetings';
 import type { Postponement } from '@/lib/postponements';
 import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
@@ -96,6 +96,11 @@ export type SyncApi = {
    * sorted before, in batches, and says how it went. Optional: absent in tests.
    */
   sortNow?(taskIds: string[]): Promise<SortOutcome>;
+  /**
+   * Asks the server to read a pasted meeting note now (S-12). True when it ran; any failure
+   * leaves it to the 10-minute sweep, so the device never retries. Optional: absent in tests.
+   */
+  processNote?(noteId: string): Promise<boolean>;
 };
 
 /** How an on-request AI sort went. */
@@ -452,6 +457,25 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     outbox = outbox.filter((c) => !drop.has(c.id)); // keeps changes appended meanwhile
     emit();
     requestSort(changes);
+    requestProcess(changes);
+  }
+
+  /**
+   * Pasted meeting notes now on the server: have them read right away (fire and forget), then
+   * sync again to bring their tasks down. The note was saved before any AI step; a failure only
+   * waits for the server's sweep.
+   */
+  function requestProcess(sent: Change[]) {
+    if (!api.processNote) return;
+    const pasted = sent.filter((c) => c.entity === 'meeting_note' && c.fields.origin === 'paste').map((c) => c.row_id);
+    for (const id of new Set(pasted)) {
+      void api
+        .processNote(id)
+        .catch(() => false)
+        .then((ran) => {
+          if (ran && !stopped) void sync();
+        });
+    }
   }
 
   /**
@@ -813,6 +837,35 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     removeMeeting: (id: string) => meeting(id, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']),
     restoreMeeting: (id: string) => meeting(id, { deleted_at: null }),
 
+    /**
+     * Saves pasted meeting notes (S-12) like any capture: on the device first, then synced; the
+     * server reads their action items once it has them. Resolves with the note's id.
+     */
+    async pasteNote(note: { title?: string; day: string; text: string }): Promise<string> {
+      await ready;
+      const id = newId();
+      const fields: MeetingNoteFields = { origin: 'paste', started_at: pasteStartedAt(note.day, now()), summary: note.text };
+      if (note.title?.trim()) fields.title = note.title.trim();
+      await enqueue('meeting_note', id, fields);
+      return id;
+    },
+
+    /**
+     * Adds items the owner ticked in "Re-read meeting" as their own tasks, linked to the note
+     * (S-12). Someone else's item waits on that person with the usual follow-up. The owner chose
+     * these, so they are not AI changes. Resolves with the new task ids.
+     */
+    async addMeetingTasks(noteId: string, items: RereadItem[]): Promise<string[]> {
+      await ready;
+      const ids: string[] = [];
+      for (const item of items) {
+        const id = newId();
+        ids.push(id);
+        await task(id, (editedAt) => rereadTaskFields(item, noteId, editedAt, localDay(new Date(editedAt))));
+      }
+      return ids;
+    },
+
     /** Stores the owner's choices for a day's plan (one row per day, the same id on every device). */
     saveDayPlan: (planDate: string, fields: DayPlanFields) =>
       enqueue('day_plan', dayPlanId(ownerId, planDate), { plan_date: planDate, ...fields }),
@@ -931,6 +984,22 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       return outcome;
     },
   };
+}
+
+/** The task "Re-read meeting" adds for one ticked item (S-12). */
+export function rereadTaskFields(item: RereadItem, noteId: string, capturedAt: string, today: string): TaskFields {
+  const quote = item.quote.trim();
+  const fields: TaskFields = {
+    title: item.title,
+    raw_input: quote || item.title,
+    captured_at: capturedAt,
+    meeting_note_id: noteId,
+  };
+  if (quote) fields.source_quote = quote.slice(0, 500);
+  if (item.dueDate) fields.due_date = item.dueDate;
+  const person = item.owner === 'other' ? waitingName(item.people[0]) : null;
+  if (person) Object.assign(fields, waitingFields(person, today, item.dueDate));
+  return fields;
 }
 
 function messageOf(error: unknown): string {

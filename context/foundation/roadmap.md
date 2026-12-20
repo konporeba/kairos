@@ -286,7 +286,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Parallel with:** S-13, S-14
 - **Blockers:** —
 - **Unknowns:**
-  - How does the app read meeting notes and action items from the meeting-notes tool reliably? (PRD Open Question 3) — Owner: user + research. Block: yes.
+  - ~~How does the app read meeting notes and action items from the meeting-notes tool reliably? (PRD Open Question 3)~~ Resolved 2026-12-20: Wispr Flow's MCP server, polled from a Supabase Edge Function; pasted notes as fallback.
 - **Risk:** Highest-value capture source and the least certain integration; blocked until an access path is confirmed.
 - **Status:** in-progress
 

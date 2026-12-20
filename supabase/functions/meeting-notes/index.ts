@@ -2,19 +2,23 @@
 // * the meeting-notes job (pg_cron + pg_net, every 10 min): POST { sweep: true } with the
 //   x-kairos-cron header. For every owner: saves new settled Wispr Flow meetings, reads up to 5
 //   pending notes (Wispr or pasted) and imports their tasks, then records the run in job_runs.
-// * the owner's device: POST { process: meetingNoteId } with the owner's JWT, right after a
-//   pasted note syncs (phase 4). Reads that one note now instead of at the next sweep.
-// ({ reread } comes in phase 4.) verify_jwt is off for this function (supabase/config.jsonc);
-// callers are checked here. Meeting text is never logged.
+// * the owner's device, with the owner's JWT:
+//   - POST { process: meetingNoteId } right after a pasted note syncs: reads that one note now
+//     instead of at the next sweep.
+//   - POST { reread: meetingNoteId }: the meeting's items again, each marked when it is already
+//     a task (reread.ts). Creates nothing; the owner picks what to add on the device.
+// verify_jwt is off for this function (supabase/config.jsonc); callers are checked in
+// handler.ts. Meeting text is never logged.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
 
-import { adminClient, CORS, json, ownerOf, sameSecret } from '../_shared/http.ts';
+import { adminClient, json, ownerOf } from '../_shared/http.ts';
 import { createClaude } from '../_shared/claude.ts';
 import { connectWispr, DEFAULT_WISPR_MCP_URL, rpcStore } from '../_shared/wispr.ts';
 import { extractItems } from './extract.ts';
+import { handle } from './handler.ts';
+import { type ExistingTask, reread, type RereadDeps, type RereadNote, rereadItems } from './reread.ts';
 import { type Connection, type NoteRow, processNotes, sweepOwner, type SweepDeps } from './sweep.ts';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NOTE_COLUMNS = 'id,origin,shared,title,started_at,attendees,summary,notes';
 
 function deps(db: SupabaseClient): SweepDeps {
@@ -94,6 +98,39 @@ function deps(db: SupabaseClient): SweepDeps {
   };
 }
 
+function rereadDeps(db: SupabaseClient, sweep: SweepDeps): RereadDeps {
+  let claude: ReturnType<typeof createClaude> | undefined;
+  const check = <T>({ data, error }: { data: T; error: { message: string } | null }, what: string): T => {
+    if (error) throw new Error(`${what}: ${error.message}`);
+    return data;
+  };
+  return {
+    async note(owner, id) {
+      const row = check(
+        await db.from('meeting_notes').select(`${NOTE_COLUMNS},wispr_meeting_id`).eq('owner_id', owner).eq('id', id).maybeSingle(),
+        'read meeting note',
+      );
+      return (row as unknown as RereadNote | null) ?? null;
+    },
+    connection: sweep.connection,
+    wispr: sweep.wispr,
+    async refresh(owner, id, text) {
+      check(await db.from('meeting_notes').update(text).eq('owner_id', owner).eq('id', id), 'store the latest meeting text');
+    },
+    async liveTasks(owner, noteId) {
+      const rows = check(
+        await db.from('tasks').select('id,title,source_quote').eq('owner_id', owner).eq('meeting_note_id', noteId).is('deleted_at', null).limit(200),
+        'read tasks from the meeting',
+      ) as { id: string; title: string; source_quote: string | null }[];
+      return rows.map((r): ExistingTask => ({ id: r.id, title: r.title, quote: r.source_quote }));
+    },
+    knownPeople: sweep.knownPeople,
+    timeZone: sweep.timeZone,
+    extract: (input, existing) =>
+      rereadItems({ client: () => (claude ??= createClaude(Deno.env.get('ANTHROPIC_API_KEY'))) }, input, existing),
+  };
+}
+
 async function sweep(db: SupabaseClient): Promise<Response> {
   const { data, error } = await db.auth.admin.listUsers({ perPage: 50 });
   if (error) return json({ error: 'could not list owners' }, 500);
@@ -128,32 +165,23 @@ globalThis.addEventListener('unhandledrejection', (event) => {
 });
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
-  if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
-
   let db: SupabaseClient;
   try {
     db = adminClient();
   } catch {
     return json({ error: 'server not configured' }, 500);
   }
-
-  const body = (await req.json().catch(() => ({}))) as { process?: unknown; sweep?: unknown };
-
-  const cronHeader = req.headers.get('x-kairos-cron');
-  if (cronHeader !== null) {
-    const expected = Deno.env.get('KAIROS_CRON_SECRET');
-    if (!expected || !sameSecret(cronHeader, expected)) return json({ error: 'unauthorised' }, 401);
-    return await sweep(db);
-  }
-
-  const owner = await ownerOf(db, req);
-  if (!owner) return json({ error: 'unauthorised' }, 401);
-
-  if (typeof body.process !== 'string' || !UUID.test(body.process)) return json({ error: 'process: a meeting note id' }, 400);
   const d = deps(db);
-  const connection = await d.connection(owner).catch(() => null);
-  // claim_meeting_notes takes only this owner's notes: another owner's id finds nothing.
-  const result = await processNotes(d, owner, { limit: 1, ids: [body.process], ownerName: connection?.ownerName ?? null, startedAt: Date.now() });
-  return json({ processed: result.notes, tasks: result.tasks, failed: result.failed });
+  return await handle(req, {
+    cronSecret: Deno.env.get('KAIROS_CRON_SECRET'),
+    ownerOf: (r) => ownerOf(db, r),
+    sweep: () => sweep(db),
+    async process(owner, noteId) {
+      const connection = await d.connection(owner).catch(() => null);
+      // claim_meeting_notes takes only this owner's notes: another owner's id finds nothing.
+      const result = await processNotes(d, owner, { limit: 1, ids: [noteId], ownerName: connection?.ownerName ?? null, startedAt: Date.now() });
+      return { processed: result.notes, tasks: result.tasks, failed: result.failed };
+    },
+    reread: (owner, noteId) => reread(rereadDeps(db, d), owner, noteId),
+  });
 });

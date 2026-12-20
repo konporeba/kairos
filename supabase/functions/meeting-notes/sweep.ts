@@ -9,7 +9,7 @@
 // "Settled": Wispr marked the notes finalized; without that flag, 20 minutes after the end; a
 // meeting still not finalized 12 hours after it ended is read as it is.
 import { ProviderError } from '../_shared/jev.ts';
-import { type WisprClient, type WisprMeetingRef, WisprAuthExpired, WisprNotConnected } from '../_shared/wispr.ts';
+import { type WisprClient, type WisprMeeting, type WisprMeetingRef, WisprAuthExpired, WisprNotConnected } from '../_shared/wispr.ts';
 import type { Attendee, ExtractedItem, ExtractInput, ExtractResult } from './extract.ts';
 
 const MINUTE_MS = 60_000;
@@ -126,6 +126,15 @@ export function dayIn(iso: string, timeZone?: string): string {
   }
 }
 
+/** A Wispr meeting's text as stored: the summary, and the owner's notes with their to-dos. */
+export function meetingTexts(meeting: Pick<WisprMeeting, 'summary' | 'notes' | 'todos'>): { summary: string; notes: string } {
+  const todos = meeting.todos.length > 0 ? `\n\n### My to-dos\n${meeting.todos.map((t) => `- ${t}`).join('\n')}` : '';
+  return {
+    summary: fitBytes(meeting.summary, MAX_TEXT_BYTES),
+    notes: fitBytes(`${meeting.notes}${todos}`.trim(), MAX_TEXT_BYTES),
+  };
+}
+
 export type WisprResult =
   | { kind: 'read'; ledgered: number }
   | { kind: 'expired' }
@@ -180,7 +189,6 @@ export async function readWispr(deps: SweepDeps, owner: string, conn: Connection
         if (participants.people.length > 0) attendees = participants.people;
         ownerName ??= participants.selfName;
       }
-      const todos = meeting.todos.length > 0 ? `\n\n### My to-dos\n${meeting.todos.map((t) => `- ${t}`).join('\n')}` : '';
       await deps.ledger(owner, {
         wispr_meeting_id: ref.id,
         shared,
@@ -188,8 +196,7 @@ export async function readWispr(deps: SweepDeps, owner: string, conn: Connection
         started_at: meeting.startedAt ?? ref.startedAt ?? meeting.endedAt ?? now.toISOString(),
         ended_at: meeting.endedAt ?? ref.endedAt,
         attendees,
-        summary: fitBytes(meeting.summary, MAX_TEXT_BYTES),
-        notes: fitBytes(`${meeting.notes}${todos}`.trim(), MAX_TEXT_BYTES),
+        ...meetingTexts(meeting),
         share_link: meeting.shareLink ?? ref.shareLink,
       });
       ledgered++;

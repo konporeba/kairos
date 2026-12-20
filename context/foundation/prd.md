@@ -213,6 +213,6 @@ Non-functional:
 
 1. **Which AI model is "JEV"?** Owner describes it as "an AI model which is very fast and decides basing on confidence level." Identity unconfirmed. Owner: user. By: tech-stack selection.
 2. **Product type nuance:** iPhone app is primary, with a web version — recorded as `mobile`; both surfaces need all five views (FR-020). Owner: user / tech-stack step.
-3. **Meeting-notes access path:** how the app reads meeting notes and action items from the meeting-notes tool reliably (FR-004). Owner: tech-stack / research.
+3. ~~**Meeting-notes access path:** how the app reads meeting notes and action items from the meeting-notes tool reliably (FR-004). Owner: tech-stack / research.~~ Resolved 2026-12-20 (S-12): Wispr Flow's read-only MCP server, polled every 10 minutes by a Supabase Edge Function with tokens from a one-time in-app OAuth sign-in; pasted notes are the fallback.
 4. **Email capture mechanism:** star vs. label vs. forward (FR-003) — which one(s), and what level of mailbox access that requires for a single private user. Owner: user + tech-stack.
 5. **What makes a recommendation "top" (FR-036/037)?** Ranking criteria — rating, distance, price, availability — and whether they differ for services vs. products. Owner: user. By: planning of that slice.

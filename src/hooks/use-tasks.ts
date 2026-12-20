@@ -115,6 +115,8 @@ export function useTasks() {
     /** A task as it is right now (for an Undo that runs after the screen changed or closed). */
     currentTask: (id: string) => engine.getState().tasks.find((t) => t.id === id),
     saveDayPlan: engine.saveDayPlan,
+    pasteNote: engine.pasteNote,
+    addMeetingTasks: engine.addMeetingTasks,
     saveWeekPlan: engine.saveWeekPlan,
     retry: engine.retry,
     discard: engine.discard,

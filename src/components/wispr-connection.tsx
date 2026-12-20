@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Platform, Pressable, StyleSheet } from 'react-native';
 
@@ -90,6 +91,16 @@ export function WisprConnection({ result, onResultShown }: Props) {
           Action items from Notetaker meetings become tasks; others&apos; become waiting-for.
         </ThemedText>
         {message ? <ThemedText type="small">{message}</ThemedText> : null}
+        {loaded && (!connection || expired) ? (
+          <Pressable role="link" onPress={() => router.push('/meeting-notes/new')}>
+            <ThemedText type="small">
+              {expired ? 'Wispr disconnected · ' : 'No Wispr? '}
+              <ThemedText type="small" style={{ color: theme.accent }}>
+                Paste meeting notes instead
+              </ThemedText>
+            </ThemedText>
+          </Pressable>
+        ) : null}
         {loaded && connection !== undefined ? (
           <ThemedView type="backgroundElement" style={styles.actions}>
             {!connection || expired ? (

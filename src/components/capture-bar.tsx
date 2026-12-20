@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -21,7 +22,8 @@ const keepFocusOnSubmit = (Platform.OS === 'web' ? { blurOnSubmit: false } : { s
  * Enter stores the task on the device (in `listId`, or the Inbox, unless `~list` names
  * another), then clears the field and keeps focus. After a short pause, the AI's guess at the
  * list, tags and priority shows below as chips (S-04); removing one keeps the AI off that field.
- * Saving never waits for the AI.
+ * Saving never waits for the AI. While the field is empty, "From meeting notes" offers pasting a
+ * meeting's notes instead (S-12).
  */
 export function CaptureBar({ listId = null, tagIds = [] }: { listId?: string | null; tagIds?: string[] }) {
   const theme = useTheme();
@@ -126,6 +128,17 @@ export function CaptureBar({ listId = null, tagIds = [] }: { listId?: string | n
         autoCorrect
         {...keepFocusOnSubmit}
       />
+      {text === '' ? (
+        <Pressable
+          role="link"
+          accessibilityHint="Paste a meeting's notes and get its action items as tasks"
+          onPress={() => router.push('/meeting-notes/new')}
+          style={styles.alt}>
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            From meeting notes
+          </ThemedText>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -136,6 +149,9 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.two,
     paddingBottom: Spacing.two,
     borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  alt: {
+    alignSelf: 'flex-start',
   },
   chips: {
     flexDirection: 'row',

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '@/components/action-button';
+import { RereadSheet } from '@/components/reread-sheet';
 import { TaskRow } from '@/components/task-row';
 import { TaskScreen } from '@/components/task-screen';
 import { ThemedText } from '@/components/themed-text';
@@ -21,7 +22,7 @@ function goBack() {
 
 /**
  * One meeting (S-12): its summary and notes (as text), who was there, a link to Wispr, and the
- * tasks made from it. Re-read arrives in phase 4.
+ * tasks made from it; Re-read offers items the first read missed.
  */
 export default function MeetingNoteScreen() {
   const theme = useTheme();
@@ -119,12 +120,13 @@ export default function MeetingNoteScreen() {
             </ThemedView>
           ) : null}
 
-          <View style={styles.section}>
-            <ActionButton label="Re-read meeting" variant="secondary" onPress={() => undefined} disabled />
+          {note.pending ? (
             <ThemedText type="small" themeColor="textSecondary">
-              Coming soon: read it again and pick items the first read missed.
+              Saved on this device; it is read once it syncs.
             </ThemedText>
-          </View>
+          ) : (
+            <RereadSheet noteId={note.id} />
+          )}
         </View>
       )}
     </TaskScreen>

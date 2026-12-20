@@ -157,3 +157,48 @@ export function tasksFromNote<T extends Task>(noteId: string, tasks: T[]): T[] {
 export function notesByDate<T extends MeetingNote>(notes: T[]): T[] {
   return [...notes].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt) || a.id.localeCompare(b.id));
 }
+
+/** Text and title together stay under the server's 200 kB limit. */
+export const MAX_NOTE_BYTES = 200 * 1024;
+
+/** UTF-8 size of a pasted note. */
+export function noteBytes(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
+/** When a pasted meeting happened: now for today, otherwise midday of that day (device time). */
+export function pasteStartedAt(day: string, now: Date): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const at = new Date(y, m - 1, d, 12, 0);
+  const sameDay = at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth() && at.getDate() === now.getDate();
+  return (sameDay ? now : at).toISOString();
+}
+
+/** One item from "Re-read meeting" (the meeting-notes function's reply). */
+export type RereadItem = {
+  title: string;
+  quote: string;
+  owner: 'me' | 'other' | 'unclear';
+  people: string[];
+  dueDate: string | null;
+  confidence: number;
+  /** A live task from this meeting that this item already is (display only). */
+  existingTaskId: string | null;
+};
+
+/** A Re-read reply, read leniently: odd items are dropped. */
+export function rereadItemsOf(value: unknown): RereadItem[] {
+  const items = (value as { items?: unknown } | null)?.items;
+  if (!Array.isArray(items)) return [];
+  return items
+    .filter((i): i is Record<string, unknown> => typeof i === 'object' && i !== null && typeof i.title === 'string' && i.title.trim() !== '')
+    .map((i) => ({
+      title: (i.title as string).trim().slice(0, 500),
+      quote: typeof i.quote === 'string' ? i.quote : '',
+      owner: i.owner === 'me' || i.owner === 'other' ? i.owner : 'unclear',
+      people: Array.isArray(i.people) ? i.people.filter((p): p is string => typeof p === 'string' && p.trim() !== '') : [],
+      dueDate: typeof i.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(i.dueDate) ? i.dueDate : null,
+      confidence: typeof i.confidence === 'number' ? i.confidence : 0,
+      existingTaskId: typeof i.existingTaskId === 'string' ? i.existingTaskId : null,
+    }));
+}

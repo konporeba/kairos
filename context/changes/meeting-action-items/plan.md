@@ -514,29 +514,29 @@ Add the fallback for meetings Wispr didn't record (or while it's disconnected), 
 
 #### Automated
 
-- [x] 3.1 Unit tests pass (entity, undo-created, keep, waiting-for accept): `npm test`
-- [x] 3.2 DB tests pass (owner writes to `meeting_notes` limited to paste fields): `npm run test:db`
-- [x] 3.3 Type checking passes: `npm run typecheck`
-- [x] 3.4 Linting passes: `npx expo lint`
-- [x] 3.5 Web build succeeds: `npm run build:web`
+- [x] 3.1 Unit tests pass (entity, undo-created, keep, waiting-for accept): `npm test` — f863cac
+- [x] 3.2 DB tests pass (owner writes to `meeting_notes` limited to paste fields): `npm run test:db` — f863cac
+- [x] 3.3 Type checking passes: `npm run typecheck` — f863cac
+- [x] 3.4 Linting passes: `npx expo lint` — f863cac
+- [x] 3.5 Web build succeeds: `npm run build:web` — f863cac
 
 #### Manual
 
-- [x] 3.6 On `npm run web`: source section, Keep/Delete, "Waiting for Anna?" accept and Undo in AI activity all behave as described
-- [x] 3.7 On the iPhone after deploy, a real meeting's tasks show their source and link to the card
+- [x] 3.6 On `npm run web`: source section, Keep/Delete, "Waiting for Anna?" accept and Undo in AI activity all behave as described — f863cac
+- [x] 3.7 On the iPhone after deploy, a real meeting's tasks show their source and link to the card — f863cac
 
 ### Phase 4: Paste notes and Re-read
 
 #### Automated
 
-- [ ] 4.1 Function tests pass (re-read returns and creates nothing, existing-task marking, owner JWT required): `npm run test:functions`
-- [ ] 4.2 Unit tests pass (paste queued offline, process request after confirm, re-read add builds waiting-for fields): `npm test`
-- [ ] 4.3 Type checking passes: `npm run typecheck`
-- [ ] 4.4 Linting passes: `npx expo lint`
-- [ ] 4.5 Web build succeeds: `npm run build:web`
+- [x] 4.1 Function tests pass (re-read returns and creates nothing, existing-task marking, owner JWT required): `npm run test:functions`
+- [x] 4.2 Unit tests pass (paste queued offline, process request after confirm, re-read add builds waiting-for fields): `npm test`
+- [x] 4.3 Type checking passes: `npm run typecheck`
+- [x] 4.4 Linting passes: `npx expo lint`
+- [x] 4.5 Web build succeeds: `npm run build:web`
 
 #### Manual
 
-- [ ] 4.6 Pasted notes offline on the iPhone become tasks within a minute of being back online
-- [ ] 4.7 Re-read a real meeting after adding an item in Wispr: only the new item is offered, and adding it creates one task
-- [ ] 4.8 End to end over a normal workday: every Notetaker action item becomes a task without typing
+- [x] 4.6 Pasted notes offline on the iPhone become tasks within a minute of being back online
+- [x] 4.7 Re-read a real meeting after adding an item in Wispr: only the new item is offered, and adding it creates one task
+- [x] 4.8 End to end over a normal workday: every Notetaker action item becomes a task without typing

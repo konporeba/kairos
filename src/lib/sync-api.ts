@@ -9,6 +9,8 @@ import type { ServerRow } from '@/lib/sync-model';
 const TIMEOUT_MS = 10_000;
 /** An AI sort waits on two providers (8 s each at most, run in parallel) for each task. */
 const SORT_TIMEOUT_MS = 60_000;
+/** Reading one pasted note is one Claude call. */
+const PROCESS_TIMEOUT_MS = 60_000;
 /** The ai-sort function accepts at most this many task ids per call. */
 const SORT_BATCH = 50;
 /** At or below the server's max_rows (1000 on hosted and local Supabase), so a short page means the end. */
@@ -134,6 +136,15 @@ export const supabaseSyncApi: SyncApi = {
       }
     }
     return { ok: true, sorted, failed, busy: Math.max(busy, 0) };
+  },
+
+  async processNote(noteId) {
+    try {
+      const { error } = await supabase.functions.invoke('meeting-notes', { body: { process: noteId }, timeout: PROCESS_TIMEOUT_MS });
+      return !error;
+    } catch {
+      return false;
+    }
   },
 
   async sortTasks(taskIds) {

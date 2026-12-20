@@ -1,7 +1,7 @@
 import { type AiChange, pendingSuggestions } from '@/lib/ai-changes';
 import type { EntityRows } from '@/lib/entities';
 import { createLocalStore, type KeyValue } from '@/lib/local-store-core';
-import { type ApiResult, createSyncEngine, type Fetched, RETRY_DELAYS_MS, SEND_BATCH, type SyncApi } from '@/lib/sync-engine';
+import { type ApiResult, createSyncEngine, type Fetched, RETRY_DELAYS_MS, rereadTaskFields, SEND_BATCH, type SyncApi } from '@/lib/sync-engine';
 import type { Change } from '@/lib/sync-model';
 import { type Task, todayTasks } from '@/lib/tasks';
 import { isWaiting, knownPeople } from '@/lib/waiting';
@@ -1119,6 +1119,93 @@ describe('Meeting tasks in the AI log (S-12)', () => {
     expect(await none.sync.acceptSuggestion('s1', ' Tom ')).toBe(true);
     expect(none.sync.getState().tasks[0]).toMatchObject({ waitingFor: 'Tom', followUpOn: '2026-12-17' });
     none.sync.stop();
+  });
+});
+
+describe('Pasted meeting notes and Re-read (S-12)', () => {
+  /** A server that confirms every change and holds nothing (meeting notes are not tasks). */
+  function noteApi() {
+    let online = false;
+    const sent: Change[] = [];
+    const processNote = jest.fn(async (_id: string) => true);
+    const api: SyncApi = {
+      hasSession: async () => online,
+      async applyChanges(changes) {
+        sent.push(...changes);
+        return { ok: true, data: {} };
+      },
+      fetchRows: async () => ({ ok: true, data: { rows: [], newest: null } }) as never,
+      processNote,
+    };
+    return { api, sent, processNote, goOnline: () => (online = true) };
+  }
+
+  it('saves a paste on the device while offline, and asks for it to be read once the server has it', async () => {
+    const { api, sent, processNote, goOnline } = noteApi();
+    const store = createLocalStore(memoryKeyValue());
+    const sync = createSyncEngine({ ownerId: OWNER, store, api, now: () => new Date(2026, 11, 20, 15, 30), newId: () => 'note-1' });
+    const id = await sync.pasteNote({ title: '  ', day: '2026-12-20', text: 'Tom will check pricing' });
+    expect(id).toBe('note-1');
+    expect(sync.getState().meetingNotes).toEqual([
+      expect.objectContaining({ id: 'note-1', origin: 'paste', title: 'Meeting notes', status: 'pending', pending: true }),
+    ]);
+    const { outbox } = await store.loadState(OWNER);
+    expect(outbox.map((c) => [c.entity, c.fields])).toEqual([
+      ['meeting_note', { origin: 'paste', started_at: new Date(2026, 11, 20, 15, 30).toISOString(), summary: 'Tom will check pricing' }],
+    ]);
+    await sync.sync();
+    expect(processNote).not.toHaveBeenCalled(); // offline: nothing sent, nothing to read yet
+
+    goOnline();
+    await sync.sync();
+    expect(sent.map((c) => c.row_id)).toEqual(['note-1']);
+    expect(processNote.mock.calls).toEqual([['note-1']]);
+    sync.stop();
+  });
+
+  it('a paste for an earlier day starts at midday, and is read once', async () => {
+    const { api, processNote, goOnline } = noteApi();
+    goOnline();
+    let n = 0;
+    const sync = createSyncEngine({ ownerId: OWNER, store: createLocalStore(memoryKeyValue()), api, now: () => new Date(2026, 11, 20, 15, 30), newId: () => `id-${++n}` });
+    const id = await sync.pasteNote({ title: 'Supplier call', day: '2026-12-18', text: 'notes' });
+    expect(sync.getState().meetingNotes[0]).toMatchObject({ startedAt: new Date(2026, 11, 18, 12, 0).toISOString(), title: 'Supplier call' });
+    await sync.sync();
+    await sync.sync();
+    expect(processNote).toHaveBeenCalledTimes(1);
+    expect(id).toBe('id-1');
+    sync.stop();
+  });
+
+  it('Re-read adds ticked items as the owner\'s tasks, someone else\'s as waiting-for', async () => {
+    const item = { title: 'Check pricing', quote: 'Tom will check pricing by Friday', owner: 'other' as const, people: ['Tom'], dueDate: '2026-12-26', confidence: 0.9, existingTaskId: null };
+    expect(rereadTaskFields(item, 'note-1', '2026-12-20T10:00:00.000Z', '2026-12-20')).toEqual({
+      title: 'Check pricing',
+      raw_input: 'Tom will check pricing by Friday',
+      captured_at: '2026-12-20T10:00:00.000Z',
+      meeting_note_id: 'note-1',
+      source_quote: 'Tom will check pricing by Friday',
+      due_date: '2026-12-26',
+      waiting_for: 'Tom',
+      follow_up_on: '2026-12-23',
+    });
+    // Mine, and unclear ones: the owner's task, no waiting.
+    expect(rereadTaskFields({ ...item, owner: 'unclear', quote: '', dueDate: null }, 'note-1', '2026-12-20T10:00:00.000Z', '2026-12-20')).toEqual({
+      title: 'Check pricing',
+      raw_input: 'Check pricing',
+      captured_at: '2026-12-20T10:00:00.000Z',
+      meeting_note_id: 'note-1',
+    });
+
+    const { sync, store } = setup(() => new Date(2026, 11, 20, 10, 0));
+    const ids = await sync.addMeetingTasks('note-1', [item, { ...item, title: 'Book a room', owner: 'me', people: [] }]);
+    expect(ids).toHaveLength(2);
+    const tasks = sync.getState().tasks;
+    expect(tasks.find((t) => t.title === 'Check pricing')).toMatchObject({ waitingFor: 'Tom', followUpOn: '2026-12-23', meetingNoteId: 'note-1', fieldSource: { waiting_for: 'owner' } });
+    expect(tasks.find((t) => t.title === 'Book a room')).toMatchObject({ waitingFor: null, meetingNoteId: 'note-1' });
+    // Owner changes only: no AI log rows.
+    expect((await store.loadState(OWNER)).outbox.every((c) => c.entity === 'task' && c.source === 'owner')).toBe(true);
+    sync.stop();
   });
 });
 

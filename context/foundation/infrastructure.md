@@ -56,7 +56,7 @@ Best Expo fit and the only path that keeps server output/API routes, but less ce
 
 1. The scaffolded `app.json` sets `web.output: "server"`, which needs a server runtime; static hosting requires switching to single-page output. An agent following a Pages or EAS tutorial will produce a broken or misplaced deployment.
 2. Offline caching plus the single-page fallback can serve a stale `index.html` that requests deleted hashed bundles after a deploy or rollback; the fallback answers those requests with HTML, so the app loads blank until the cache is cleared.
-3. Operations span three systems — Cloudflare (web), Supabase (data, functions, scheduler), Raspberry Pi (agents) — with separate logs and secrets, so incidents need three places checked.
+3. Operations span three systems — Cloudflare (web), Supabase (data, functions, scheduler), Raspberry Pi (agents) — with separate logs and secrets, so incidents need three places checked. Since S-12 a fourth, Wispr Flow, supplies meeting notes: its sign-in can expire, which shows as a failed `meeting-notes` job and "Sign-in expired" on Account.
 4. Expo Router API routes and server rendering are unavailable on static hosting; all server logic must live in Supabase Edge Functions.
 
 ### Pre-Mortem — How This Could Fail

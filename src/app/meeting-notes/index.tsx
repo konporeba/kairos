@@ -32,7 +32,14 @@ export default function MeetingNotesScreen() {
               ‹ Back
             </ThemedText>
           </Pressable>
-          <ThemedText type="subtitle">Meetings</ThemedText>
+          <View style={styles.titleRow}>
+            <ThemedText type="subtitle">Meetings</ThemedText>
+            <Pressable role="link" onPress={() => router.push('/meeting-notes/new')}>
+              <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                + Paste notes
+              </ThemedText>
+            </Pressable>
+          </View>
         </View>
       }>
       {notes.map((note) => {
@@ -75,6 +82,12 @@ export default function MeetingNotesScreen() {
 
 const styles = StyleSheet.create({
   header: {
+    gap: Spacing.two,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: Spacing.two,
   },
   row: {
