@@ -8,6 +8,7 @@ import { AiMark, AiSuggestions } from '@/components/ai-suggestions';
 import { PostponeHistory } from '@/components/postpone-history';
 import { ReminderField } from '@/components/reminder-field';
 import { RepeatField } from '@/components/repeat-field';
+import { type WaitingDraft, WaitingField } from '@/components/waiting-field';
 import { Choice } from '@/components/choice';
 import { TagChip } from '@/components/tag-chip';
 import { TaskChecklist } from '@/components/task-checklist';
@@ -36,7 +37,8 @@ import {
 } from '@/lib/recurrence';
 import { type Reminder, sameReminder } from '@/lib/reminders';
 import { liveTags, matchTag } from '@/lib/tags';
-import { formatDay, formatDuration, liveParent, localDay, type PendingTask, type TaskFields, taskEntity } from '@/lib/tasks';
+import { formatDay, formatDuration, liveParent, localDay, type PendingTask, type TaskFields, taskEntity, waitingName } from '@/lib/tasks';
+import { defaultFollowUp, knownPeople } from '@/lib/waiting';
 
 const DURATIONS = [15, 30, 60, 90];
 
@@ -199,6 +201,7 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
   const [reminders, setReminders] = useState<Reminder[]>(task.reminders ?? []);
   const [repeat, setRepeat] = useState<RepeatDraft | null>(() => draftOf(parseRepeat(task.repeatRule)));
   const [repeatFrom, setRepeatFrom] = useState<RepeatFrom>(task.repeatFrom ?? 'due');
+  const [waiting, setWaiting] = useState<WaitingDraft>({ name: task.waitingFor ?? '', followUp: task.followUpOn ?? null, phrase: '' });
   const [error, setError] = useState<string | null>(null);
   const [sortNote, setSortNote] = useState<string | null>(null);
   const [sorting, setSorting] = useState(false);
@@ -256,6 +259,9 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
   // A task cannot be due before it starts: the due date moves to the start date on save.
   const dueMoves = startResolved.date !== null && dueResolved.date !== null && startResolved.date > dueResolved.date;
   const nextDue = dueMoves ? startResolved.date : dueResolved.date;
+  const today = localDay(now);
+  const followPhrase = waiting.phrase.trim() ? parseCapture(waiting.phrase, now, ['time', 'priority']).dueDate : null;
+  const followPhraseInvalid = waiting.phrase.trim() !== '' && followPhrase === null;
   const durationTrimmed = durationText.trim();
   const duration = durationTrimmed === '' ? null : /^\d{1,4}$/.test(durationTrimmed) ? Number(durationTrimmed) : NaN;
   const durationInvalid = Number.isNaN(duration) || duration === 0;
@@ -279,6 +285,7 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
       if (r.timeInvalid) return { error: `Couldn't understand the ${name} time.` };
     }
     if (durationInvalid) return { error: 'Duration is a number of minutes, e.g. 45.' };
+    if (followPhraseInvalid) return { error: "Couldn't understand the follow-up date." };
 
     const fields: TaskFields = {};
     const was = initial.task;
@@ -311,6 +318,11 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
     }
     const nextFrom: RepeatFrom = repeat && isPlain({ ...repeat, start: '2000-01-01' }) ? repeatFrom : 'due';
     if (nextDue && nextFrom !== (was.repeatFrom ?? 'due')) fields.repeat_from = nextFrom;
+    // Waiting-for (S-11): a waiting task always has a follow-up (picked, or the default).
+    const name = waitingName(waiting.name);
+    if (name !== (was.waitingFor ?? null)) fields.waiting_for = name;
+    const follow = name ? (followPhrase ?? waiting.followUp ?? defaultFollowUp(today, nextDue)) : null;
+    if (name && follow !== (was.followUpOn ?? null)) fields.follow_up_on = follow;
     return { fields };
   }
 
@@ -504,6 +516,18 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
         onChange={setReminders}
       />
       <RepeatField draft={repeat} from={repeatFrom} day={nextDue ?? localDay(now)} now={now} onChange={changeRepeat} />
+      <WaitingField
+        draft={waiting}
+        onChange={setWaiting}
+        people={knownPeople(tasks, waiting.name)}
+        defaultFollowUp={defaultFollowUp(today, nextDue)}
+        phraseDate={followPhrase}
+        phraseInvalid={followPhraseInvalid}
+        count={task.followUpCount ?? 0}
+        lastOn={task.followedUpOn ?? null}
+        today={today}
+        now={now}
+      />
       <DateFields label="Start" draft={start} onChange={setStart} now={now} />
       {dueMoves && startResolved.date ? (
         <ThemedText type="small" themeColor="textSecondary">

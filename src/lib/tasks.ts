@@ -468,13 +468,16 @@ export function startedToday(task: Task, now: Date): boolean {
 /**
  * Today: due today or overdue, started (start date today or earlier), plus undated tasks
  * captured today; open ones and those completed today. Quadrant 1→4, then overdue first,
- * timed before untimed, capture order; completed-today last.
+ * timed before untimed, capture order; completed-today last. Open waiting tasks (S-11) are left
+ * out: they are not the owner's work.
  */
 export function todayTasks<T extends Task>(tasks: T[], now: Date): T[] {
   const today = localDay(now);
   const picked = tasks.filter((t) => {
     if (t.deletedAt) return false;
     if (t.completedAt && dayOf(t.completedAt) !== today) return false;
+    // A waiting task is someone else's work (S-11): Today shows it only as a follow-up.
+    if (!t.completedAt && t.waitingFor !== null) return false;
     if (t.startDate != null && t.startDate <= today) return true;
     if (t.dueDate != null) return t.dueDate <= today;
     return t.startDate == null && dayOf(t.capturedAt) === today;

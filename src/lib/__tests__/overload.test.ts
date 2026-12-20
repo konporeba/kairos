@@ -156,6 +156,17 @@ describe('today', () => {
 });
 
 describe('next 7 days', () => {
+  it('counts no hours for waiting tasks (S-11)', () => {
+    const tasks = [
+      task({ title: 'a', dueDate: WED, durationMinutes: 600, ...Q[2], waitingFor: 'Anna', followUpOn: TUE }),
+      task({ title: 'b', dueDate: WED, durationMinutes: 600, ...Q[2], waitingFor: 'Anna', followUpOn: TUE }),
+      task({ title: 'c', dueDate: WED, durationMinutes: 600, ...Q[4], waitingFor: 'Ben', followUpOn: TUE }),
+      task({ title: 'fixed', startDate: TUE, startTime: '08:00', durationMinutes: 540, waitingFor: 'Ben', followUpOn: TUE }),
+    ];
+    expect(overloadOf(input(tasks)).week).toBeNull();
+    expect(dayCapacity(TUE, input(tasks))).toBe(540);
+  });
+
   it('lets work due later in the week use earlier free days', () => {
     const tasks = [task({ dueDate: TUE, durationMinutes: 450 }), task({ dueDate: TUE, durationMinutes: 450 })];
     // 15 h due by Tuesday; Monday and Tuesday have 18 h.

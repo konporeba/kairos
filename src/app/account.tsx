@@ -4,6 +4,7 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useLockGate } from '@/components/lock-gate';
+import { FollowUpTime } from '@/components/follow-up-time';
 import { ReminderDevices } from '@/components/reminder-devices';
 import { ScheduledJobs } from '@/components/scheduled-jobs';
 import { ThemedText } from '@/components/themed-text';
@@ -111,6 +112,8 @@ export default function AccountScreen() {
         </ThemedView>
 
         <ReminderDevices />
+
+        <FollowUpTime />
 
         <ScheduledJobs />
 

@@ -22,6 +22,7 @@ import { addDays } from '@/lib/postponements';
 import { quadrantOf } from '@/lib/priority';
 import { hhmm, isWorkDay, minutesOf, type Settings } from '@/lib/settings';
 import { localDay, type Task } from '@/lib/tasks';
+import { isWaiting } from '@/lib/waiting';
 
 /** Days the week check covers: today and the next 6. */
 export const WEEK_DAYS = 7;
@@ -65,7 +66,7 @@ export function formatMinutes(minutes: number): string {
 
 /** Whether the owner may be told to defer this task (it is open, movable and not Q1). */
 export function deferrable(task: Task, now: Date, slot?: TaskSlot): boolean {
-  if (task.completedAt || task.deletedAt) return false;
+  if (task.completedAt || task.deletedAt || isWaiting(task)) return false;
   if (slot && (slot.fixed || slot.pinned || slot.fill)) return false;
   const today = localDay(now);
   if (task.dueDate === today && hhmm(task.dueTime)) return false;
@@ -120,7 +121,8 @@ export function dayCapacity<T extends Task>(date: string, input: OverloadInput<T
 
 /** Start minute of an open task fixed at a time on `date`, else null. */
 function fixedAt(task: Task, date: string): number | null {
-  if (task.completedAt || task.deletedAt || task.startDate !== date) return null;
+  // A waiting task (S-11) takes none of the owner's time.
+  if (task.completedAt || task.deletedAt || isWaiting(task) || task.startDate !== date) return null;
   const at = hhmm(task.startTime);
   return at ? minutesOf(at) : null;
 }
@@ -241,7 +243,7 @@ export function overloadOf<T extends Task>(input: OverloadInput<T>, plan?: DayPl
   if (carryTo > 0) load[carryTo] += finalPlan.overflow.reduce((sum, t) => sum + taskMinutes(t), 0);
   const futureTasks: Candidate<T>[] = [];
   for (const t of input.tasks) {
-    if (t.completedAt || t.deletedAt || onToday.has(t.id) || deferredToday.has(t.id) || !t.dueDate) continue;
+    if (t.completedAt || t.deletedAt || isWaiting(t) || onToday.has(t.id) || deferredToday.has(t.id) || !t.dueDate) continue;
     const at = days.indexOf(t.dueDate);
     if (at <= 0) continue;
     if (days.some((d) => fixedAt(t, d) !== null)) continue; // reserves its own time

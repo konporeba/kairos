@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { BuildVersion } from '@/components/build-version';
 import { CalendarImport } from '@/components/calendar-import';
 import { DueNow } from '@/components/due-now';
+import { FollowUps } from '@/components/follow-ups';
 import { JobWarning } from '@/components/job-warning';
 import { MeetingEditor } from '@/components/meeting-editor';
 import { OverloadBanner } from '@/components/overload-banner';
@@ -111,6 +112,7 @@ export default function TodayScreen() {
           <JobWarning />
           <TimeZonePrompt />
           <DueNow now={now} />
+          <FollowUps now={now} />
           <OverloadBanner day={overload.day} week={overload.week} />
           <CalendarImport date={date} />
           {hasTasks ? (

@@ -105,3 +105,14 @@ export function followUpFields(task: Pick<Task, 'followUpCount'>, action: Follow
   const next = 'days' in action ? addDays(today, action.days) : action.on;
   return { follow_up_on: next, follow_up_count: task.followUpCount + 1, followed_up_on: today };
 }
+
+/**
+ * "follow up today", "follow up Tue 23 Dec" (via `day`), or "3 days late"; for the badge and
+ * the Follow up section.
+ */
+export function followUpLabel(task: Pick<Task, 'followUpOn'>, today: string, day: (date: string) => string): string {
+  if (task.followUpOn === null) return '';
+  const late = daysLate(task, today);
+  if (late > 0) return `${late} ${late === 1 ? 'day' : 'days'} late`;
+  return late === 0 ? 'follow up today' : `follow up ${day(task.followUpOn)}`;
+}

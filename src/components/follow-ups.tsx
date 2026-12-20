@@ -1,0 +1,131 @@
+import { router } from 'expo-router';
+import { useMemo } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { showUndo } from '@/components/undo-toast';
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
+import { doneMessage } from '@/hooks/use-complete-task';
+import { useTasks } from '@/hooks/use-tasks';
+import { useTheme } from '@/hooks/use-theme';
+import { formatDay, localDay, type PendingTask } from '@/lib/tasks';
+import { FOLLOW_UP_DAYS, type FollowUpAction, followUpFields, followUpLabel, followUpsDue } from '@/lib/waiting';
+
+/**
+ * Follow-ups due today or late (S-11, FR-027), on Today: the in-app nudge that never moves by
+ * itself. Each offers "Again in 2 / 3 / 7 days" (counts the follow-up), "Got it" (completes the
+ * task) and "Back to me" (no longer waiting: the task joins the owner's plan). Tapping the title
+ * opens the task, where another date can be picked. Every action has Undo.
+ */
+export function FollowUps({ now }: { now: Date }) {
+  const theme = useTheme();
+  const { tasks, update, complete, remove } = useTasks();
+  const today = localDay(now);
+  const due = useMemo(() => followUpsDue(tasks, today), [tasks, today]);
+
+  if (due.length === 0) return null;
+
+  // "Got it": done, with Undo (a repeating task's next copy is removed again).
+  const gotIt = async (task: PendingTask) => {
+    const result = await complete(task.id, true);
+    showUndo(`Got it · ${doneMessage(result)}`, () =>
+      void (async () => {
+        if (result.spawnedId) await remove(result.spawnedId);
+        await update(task.id, { completed_at: null, board_status: task.boardStatus });
+      })(),
+    );
+  };
+
+  const act = (task: PendingTask, action: FollowUpAction) => {
+    const before = {
+      waiting_for: task.waitingFor,
+      follow_up_on: task.followUpOn,
+      follow_up_count: task.followUpCount,
+      followed_up_on: task.followedUpOn,
+    };
+    void update(task.id, followUpFields(task, action, today));
+    const message =
+      action.kind === 'back'
+        ? `Back to you: ${task.title}`
+        : `Followed up · next ${formatDay(followUpFields(task, action, today).follow_up_on as string, null, now)}`;
+    showUndo(message, () => void update(task.id, before));
+  };
+
+  return (
+    <View style={[styles.box, { borderColor: theme.accent }]} accessibilityLabel="Follow-ups due">
+      <ThemedText type="smallBold">Follow up</ThemedText>
+      {due.map(({ task, daysLate }) => (
+        <View key={task.id} style={styles.item}>
+          <Pressable
+            role="link"
+            accessibilityHint="Opens the task, to pick another follow-up date"
+            onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}>
+            <ThemedText type="small">
+              ⏳ {task.waitingFor}: {task.title}
+            </ThemedText>
+            <ThemedText
+              type="small"
+              themeColor={daysLate > 0 ? undefined : 'textSecondary'}
+              style={daysLate > 0 ? { color: theme.accent } : undefined}>
+              {followUpLabel(task, today, (d) => formatDay(d, null, now))}
+              {task.followUpCount > 0 ? ` · followed up ${task.followUpCount}×` : ''}
+            </ThemedText>
+          </Pressable>
+          <View style={styles.actions}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Again in
+            </ThemedText>
+            {FOLLOW_UP_DAYS.map((days) => (
+              <Pressable
+                key={days}
+                role="button"
+                hitSlop={6}
+                accessibilityLabel={`Followed up: again in ${days} days`}
+                onPress={() => act(task, { kind: 'again', days })}>
+                <ThemedText type="small" style={{ color: theme.accent }}>
+                  {days}d
+                </ThemedText>
+              </Pressable>
+            ))}
+            <Pressable
+              role="button"
+              hitSlop={6}
+              accessibilityLabel={`Got it: ${task.title}`}
+              onPress={() => void gotIt(task)}>
+              <ThemedText type="small" style={{ color: theme.accent }}>
+                Got it
+              </ThemedText>
+            </Pressable>
+            <Pressable
+              role="button"
+              hitSlop={6}
+              accessibilityLabel={`Back to me: ${task.title}`}
+              onPress={() => act(task, { kind: 'back' })}>
+              <ThemedText type="small" style={{ color: theme.accent }}>
+                Back to me
+              </ThemedText>
+            </Pressable>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: {
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+  },
+  item: {
+    gap: Spacing.one,
+  },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+});

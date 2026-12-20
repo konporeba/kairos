@@ -27,6 +27,7 @@ import { addDays } from '@/lib/postponements';
 import { type Quadrant, quadrantOf } from '@/lib/priority';
 import { hhmm, isWorkDay, minutesOf, type Settings } from '@/lib/settings';
 import { localDay, type Task, todayTasks } from '@/lib/tasks';
+import { isWaiting } from '@/lib/waiting';
 
 /** Days the week plan covers, from tomorrow. */
 export const WEEK_PLAN_DAYS = 7;
@@ -201,7 +202,8 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
     ...todayTasks(tasks, now).map((t) => t.id),
     ...today.slots.flatMap((s) => (s.kind === 'task' && s.fill ? [s.task.id] : [])),
   ]);
-  const open = tasks.filter((t) => !t.completedAt && !t.deletedAt && !onToday.has(t.id));
+  // Waiting tasks (S-11) are someone else's work: never planned.
+  const open = tasks.filter((t) => !t.completedAt && !t.deletedAt && !onToday.has(t.id) && !isWaiting(t));
 
   // The days, each from its work window minus meetings and fixed tasks.
   type Day = WeekDay<T> & { gaps: DayGaps };

@@ -11,12 +11,14 @@ import { useTheme } from '@/hooks/use-theme';
 import { statsByTask } from '@/lib/postponements';
 import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
 import { tagsOf } from '@/lib/tags';
-import { formatDay, formatDue, liveParent, type PendingTask, startedToday } from '@/lib/tasks';
+import { formatDay, formatDue, liveParent, localDay, type PendingTask, startedToday } from '@/lib/tasks';
+import { daysLate, followUpLabel, isWaiting } from '@/lib/waiting';
 
 /**
  * Checkbox, title, due date/time (overdue in the accent colour), start date when that is why
  * the task is on Today, its parent's title (for a subtask), tags, checklist and subtask progress,
- * quadrant badge (Q1–Q4), the postpone badge (↻3 · 5d), a bell for reminders, 🔁 for a repeat, an "AI suggests" mark and a "not synced" mark. The checkbox
+ * quadrant badge (Q1–Q4), the postpone badge (↻3 · 5d), a bell for reminders, 🔁 for a repeat, ⏳ and the person for a
+ * waiting task (S-11) with its follow-up, an "AI suggests" mark and a "not synced" mark. The checkbox
  * completes / un-completes; tapping the row opens the editor.
  */
 export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; now: Date; hideParent?: boolean }) {
@@ -39,6 +41,9 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
   const suggests = !done && suggestedTaskIds.has(task.id);
   const postponed = statsByTask(postponements).get(task.id);
   const reminderCount = done ? 0 : (task.reminders ?? []).length;
+  const waiting = isWaiting(task);
+  const followLate = waiting && daysLate(task, localDay(now)) >= 0;
+  const followUp = waiting ? followUpLabel(task, localDay(now), (d) => formatDay(d, null, now)) : '';
   const started = !done && startedToday(task, now) && task.startDate ? formatDay(task.startDate, task.startTime, now) : null;
 
   return (
@@ -90,7 +95,7 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
             ))}
           </View>
         ) : null}
-        {due || started || suggests || postponed || reminderCount > 0 || task.pending ? (
+        {due || started || suggests || postponed || reminderCount > 0 || waiting || task.pending ? (
           <View style={styles.meta}>
             {due ? (
               <ThemedText
@@ -111,6 +116,16 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
             {task.repeatRule && task.dueDate ? (
               <ThemedText type="small" themeColor="textSecondary" accessibilityLabel="Repeats">
                 🔁
+              </ThemedText>
+            ) : null}
+            {waiting ? (
+              <ThemedText
+                type="small"
+                themeColor={followLate ? undefined : 'textSecondary'}
+                style={followLate ? { color: theme.accent } : undefined}
+                accessibilityLabel={`Waiting for ${task.waitingFor}, ${followUp}`}>
+                ⏳ {task.waitingFor}
+                {followUp ? ` · ${followUp}` : ''}
               </ThemedText>
             ) : null}
             <PostponeBadge stats={postponed} />

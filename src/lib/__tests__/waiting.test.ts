@@ -1,5 +1,5 @@
 import { taskEntity, type Task } from '@/lib/tasks';
-import { defaultFollowUp, followUpFields, followUpsDue, isWaiting, knownPeople, waitingFields, waitingGroups } from '@/lib/waiting';
+import { defaultFollowUp, followUpFields, followUpLabel, followUpsDue, isWaiting, knownPeople, waitingFields, waitingGroups } from '@/lib/waiting';
 
 const task = (over: Partial<Task> = {}): Task => ({
   id: 't',
@@ -136,5 +136,15 @@ describe('taskEntity (S-11 fields)', () => {
     delete old.followUpCount;
     const t = taskEntity.normalise(old as Task);
     expect([t.waitingFor, t.followUpOn, t.followUpCount, t.followedUpOn]).toEqual([null, null, 0, null]);
+  });
+});
+
+describe('followUpLabel', () => {
+  it('says when to follow up, or how late it is', () => {
+    const day = (d: string) => `on ${d}`;
+    expect(followUpLabel(task({ followUpOn: TODAY }), TODAY, day)).toBe('follow up today');
+    expect(followUpLabel(task({ followUpOn: '2026-12-23' }), TODAY, day)).toBe('follow up on 2026-12-23');
+    expect(followUpLabel(task({ followUpOn: '2026-12-19' }), TODAY, day)).toBe('1 day late');
+    expect(followUpLabel(task({ followUpOn: '2026-12-17' }), TODAY, day)).toBe('3 days late');
   });
 });

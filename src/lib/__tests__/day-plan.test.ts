@@ -91,6 +91,13 @@ beforeEach(() => {
 });
 
 describe('buildDayPlan', () => {
+  it('never plans a waiting task; it is back after Back to me (S-11)', () => {
+    const waiting = q1({ title: 'waiting', durationMinutes: 60, waitingFor: 'Anna', followUpOn: '2026-12-01' });
+    const mine = q1({ title: 'mine', durationMinutes: 60 });
+    expect(when(plan([waiting, mine]))).toEqual(['mine 08:00-09:00']);
+    expect(when(plan([{ ...waiting, waitingFor: null, followUpOn: null }, mine]))).toHaveLength(2);
+  });
+
   it('places tasks in free time around meetings, from the start of the work day', () => {
     const a = q1({ title: 'a', durationMinutes: 60 });
     const b = q1({ title: 'b', durationMinutes: 60 });

@@ -11,6 +11,7 @@ import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { listTree } from '@/lib/lists';
 import { tagCounts } from '@/lib/tags';
+import { isWaiting } from '@/lib/waiting';
 
 function NavRow({ label, count, href, indent = false }: { label: string; count: number; href: string; indent?: boolean }) {
   const theme = useTheme();
@@ -136,6 +137,7 @@ export default function ListsScreen() {
     <TaskScreen header={<ThemedText type="subtitle">Lists</ThemedText>}>
       <NavRow label="All tasks" count={tree.all} href="/lists/all" />
       <NavRow label="Inbox" count={tree.inbox} href="/lists/inbox" />
+      <NavRow label="Waiting" count={tasks.filter(isWaiting).length} href="/waiting" />
 
       {tree.folders.map(({ folder, lists: inFolder }) => {
         const open = !collapsed.has(folder.id);

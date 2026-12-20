@@ -458,33 +458,33 @@ The migrations only add columns with defaults: existing tasks are not waiting. C
 
 #### Automated
 
-- [x] 1.1 Migrations apply from scratch: `npm run db:reset`
-- [x] 1.2 Database tests pass: `npm run test:db`
-- [x] 1.3 Unit tests pass (incl. new `src/lib/__tests__/waiting.test.ts`): `npm test`
-- [x] 1.4 Type checking passes: `npm run typecheck`
-- [x] 1.5 Linting passes: `npx expo lint`
+- [x] 1.1 Migrations apply from scratch: `npm run db:reset` — 8e534a0
+- [x] 1.2 Database tests pass: `npm run test:db` — 8e534a0
+- [x] 1.3 Unit tests pass (incl. new `src/lib/__tests__/waiting.test.ts`): `npm test` — 8e534a0
+- [x] 1.4 Type checking passes: `npm run typecheck` — 8e534a0
+- [x] 1.5 Linting passes: `npx expo lint` — 8e534a0
 
 #### Manual
 
-- [x] 1.6 After the app loads on web, existing tasks still show and sync (one full refetch, no errors)
+- [x] 1.6 After the app loads on web, existing tasks still show and sync (one full refetch, no errors) — 8e534a0
 
 ### Phase 2: Waiting in the app
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass (planner exclusions, waiting helpers, follow-up actions): `npm test`
-- [ ] 2.2 Type checking passes: `npm run typecheck`
-- [ ] 2.3 Linting passes: `npx expo lint`
-- [ ] 2.4 Web build succeeds: `npm run build:web`
+- [x] 2.1 Unit tests pass (planner exclusions, waiting helpers, follow-up actions): `npm test`
+- [x] 2.2 Type checking passes: `npm run typecheck`
+- [x] 2.3 Linting passes: `npx expo lint`
+- [x] 2.4 Web build succeeds: `npm run build:web`
 
 #### Manual
 
-- [ ] 2.5 Marking a task waiting for "Anna" shows the badge and a default follow-up 3 days out (or the due date if sooner)
-- [ ] 2.6 A waiting task due today is not in the day plan and does not count toward overload
-- [ ] 2.7 A follow-up due today appears in Today's Follow up section; each of Again in 3 days, Got it and Back to me does what it says, and Undo reverts it
-- [ ] 2.8 A follow-up dated 3 days ago shows "3 days late"
-- [ ] 2.9 The Waiting list groups tasks by person, late first
-- [ ] 2.10 The follow-up time saves in Settings
+- [x] 2.5 Marking a task waiting for "Anna" shows the badge and a default follow-up 3 days out (or the due date if sooner)
+- [x] 2.6 A waiting task due today is not in the day plan and does not count toward overload
+- [x] 2.7 A follow-up due today appears in Today's Follow up section; each of Again in 3 days, Got it and Back to me does what it says, and Undo reverts it
+- [x] 2.8 A follow-up dated 3 days ago shows "3 days late"
+- [x] 2.9 The Waiting list groups tasks by person, late first
+- [x] 2.10 The follow-up time saves in Settings
 
 ### Phase 3: Follow-up push
 

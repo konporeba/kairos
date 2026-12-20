@@ -115,6 +115,14 @@ beforeEach(() => {
 });
 
 describe('buildWeekPlan', () => {
+  it('never proposes a waiting task (S-11)', () => {
+    const waiting = q1({ title: 'waiting', dueDate: FRI, waitingFor: 'Anna', followUpOn: THU });
+    const mine = q1({ title: 'mine', dueDate: FRI });
+    const r = week([waiting, mine]);
+    expect(slotOf(r, waiting)).toBeUndefined();
+    expect(slotOf(r, mine)).toBeDefined();
+  });
+
   it('covers tomorrow through tomorrow + 6, never today', () => {
     expect(weekPlanDays(NOW)).toEqual([THU, FRI, SAT, '2026-12-27', MON, TUE, WED]);
     const r = week([q1({ title: 'a' })]);

@@ -52,6 +52,13 @@ function task(over: Partial<Task> = {}): Task {
 const ids = (tasks: Task[]) => tasks.map((t) => t.title);
 
 describe('todayTasks', () => {
+  it('leaves out open waiting tasks, keeps them once done (S-11)', () => {
+    const waiting = task({ title: 'waiting', dueDate: '2026-12-14', waitingFor: 'Anna', followUpOn: '2026-12-14', capturedAt: at(1) });
+    const got = task({ title: 'got', dueDate: '2026-12-14', waitingFor: 'Anna', completedAt: NOW.toISOString(), capturedAt: at(1) });
+    const mine = task({ title: 'mine', dueDate: '2026-12-14', capturedAt: at(1) });
+    expect(ids(todayTasks([waiting, got, mine], NOW))).toEqual(['mine', 'got']);
+  });
+
   it('includes an undated task captured today and excludes one captured yesterday', () => {
     const today = task({ title: 'today' });
     const yesterday = task({ title: 'yesterday', capturedAt: at(13, 9) });
