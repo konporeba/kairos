@@ -314,9 +314,9 @@ New table and job only; no existing data changes until the job runs. Tasks alrea
 
 #### Automated
 
-- [x] 4.1 CI passes on main
+- [x] 4.1 CI passes on main — e02d906
 
 #### Manual
 
-- [x] 4.2 First night: overdue tasks rolled over with reason; job OK
-- [x] 4.3 Move to… on the iPhone sets the date and keeps the count at one
+- [x] 4.2 First night: overdue tasks rolled over with reason; job OK — e02d906
+- [x] 4.3 Move to… on the iPhone sets the date and keeps the count at one — e02d906
