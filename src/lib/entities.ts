@@ -8,6 +8,7 @@ import { type Settings, settingEntity } from '@/lib/settings';
 import type { EntityDef, EntityName } from '@/lib/sync-model';
 import { type Tag, tagEntity } from '@/lib/tags';
 import { type Task, taskEntity } from '@/lib/tasks';
+import { type WeekPlan, weekPlanEntity } from '@/lib/week-plans';
 
 /** Rows per entity, as stored on the device. */
 export type EntityRows = {
@@ -20,6 +21,7 @@ export type EntityRows = {
   meeting: Meeting[];
   day_plan: DayPlan[];
   postponement: Postponement[];
+  week_plan: WeekPlan[];
 };
 
 export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } = {
@@ -32,10 +34,11 @@ export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } =
   meeting: meetingEntity,
   day_plan: dayPlanEntity,
   postponement: postponementEntity,
+  week_plan: weekPlanEntity,
 };
 
 export const ENTITY_NAMES = Object.keys(ENTITIES) as EntityName[];
 
 export function emptyRows(): EntityRows {
-  return { folder: [], list: [], tag: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [], postponement: [] };
+  return { folder: [], list: [], tag: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [], postponement: [], week_plan: [] };
 }

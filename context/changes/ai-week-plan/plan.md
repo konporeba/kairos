@@ -339,23 +339,23 @@ Additive: a new table with no backfill. Existing tasks are unaffected until the 
 
 #### Automated
 
-- [x] 1.1 Unit tests pass: `npm test` (including unchanged `day-plan.test.ts` and new `week-plan.test.ts`)
-- [x] 1.2 Type checking passes: `npm run typecheck`
-- [x] 1.3 Linting passes: `npx expo lint`
+- [x] 1.1 Unit tests pass: `npm test` (including unchanged `day-plan.test.ts` and new `week-plan.test.ts`) — c63454b
+- [x] 1.2 Type checking passes: `npm run typecheck` — c63454b
+- [x] 1.3 Linting passes: `npx expo lint` — c63454b
 
 ### Phase 2: Week plan storage
 
 #### Automated
 
-- [ ] 2.1 Migration applies cleanly: `npm run db:reset`
-- [ ] 2.2 Database tests pass: `npm run test:db` (new `week_plans.test.sql`; `rls_guard` still green)
-- [ ] 2.3 Unit tests pass: `npm test`
-- [ ] 2.4 Type checking passes: `npm run typecheck`
-- [ ] 2.5 Linting passes: `npx expo lint`
+- [x] 2.1 Migration applies cleanly: `npm run db:reset`
+- [x] 2.2 Database tests pass: `npm run test:db` (new `week_plans.test.sql`; `rls_guard` still green)
+- [x] 2.3 Unit tests pass: `npm test`
+- [x] 2.4 Type checking passes: `npm run typecheck`
+- [x] 2.5 Linting passes: `npx expo lint`
 
 #### Manual
 
-- [ ] 2.6 With `npm run web` against the local stack, a saved week plan row reaches the server and comes back after clearing local data
+- [x] 2.6 With `npm run web` against the local stack, a saved week plan row reaches the server and comes back after clearing local data
 
 ### Phase 3: Week plan screen
 

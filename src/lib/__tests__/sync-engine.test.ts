@@ -182,7 +182,7 @@ describe('task sync', () => {
     // The failed refetch is retried even though nothing is queued.
     const fetch = jest.spyOn(server.api, 'fetchRows');
     await jest.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
-    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement']); // one retry run
+    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan']); // one retry run
     expect(sync.getState().syncState).toBe('idle');
     sync.stop();
   });
@@ -1158,6 +1158,32 @@ describe('AI sorting after sync (S-04)', () => {
     expect(server.fetches.length).toBe(fetchesBefore);
     expect(sync.getState()).toMatchObject({ pendingCount: 0, syncState: 'idle', lastError: null });
     expect(sync.getState().tasks).toEqual([expect.objectContaining({ title: 'buy milk', pending: false })]);
+    sync.stop();
+  });
+});
+
+describe('Week plan (S-09)', () => {
+  it("queues the approval on the owner's row and shows it at once", async () => {
+    const { server, sync } = setup();
+    server.setSession(false); // keep the changes queued, to inspect them
+    expect(sync.getState().weekPlan).toBeNull();
+    await sync.saveWeekPlan({
+      first_day: '2026-12-15',
+      approved_at: '2026-12-14T18:00:00.000Z',
+      task_ids: [uuidOf(1), uuidOf(2), uuidOf(1)],
+      left_out: [uuidOf(2)],
+    });
+    await sync.saveWeekPlan({ left_out: [] });
+    const state = sync.getState();
+    expect(state.weekPlan).toMatchObject({
+      id: OWNER,
+      firstDay: '2026-12-15',
+      approvedAt: '2026-12-14T18:00:00.000Z',
+      taskIds: [uuidOf(1), uuidOf(2)],
+      leftOut: [],
+      pending: true,
+    });
+    expect(state.pendingCount).toBe(2);
     sync.stop();
   });
 });

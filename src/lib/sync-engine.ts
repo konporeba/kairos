@@ -28,6 +28,7 @@ import {
 } from '@/lib/sync-model';
 import type { Tag, TagFields } from '@/lib/tags';
 import { idSet, type PendingTask, type TaskFields } from '@/lib/tasks';
+import { type WeekPlan, type WeekPlanFields, weekPlanOf } from '@/lib/week-plans';
 import { randomUuid } from '@/lib/uuid';
 
 export type ApiResult<T> =
@@ -99,6 +100,8 @@ export type SyncEngineState = {
   dayPlans: Pending<DayPlan>[];
   /** Due-date slips (S-06), server-written. */
   postponements: Pending<Postponement>[];
+  /** The owner's last week-plan approval (S-09), null before the first. */
+  weekPlan: Pending<WeekPlan> | null;
   pendingCount: number;
   /** Edit time of the oldest unsynced change. */
   oldestPendingAt: string | null;
@@ -186,6 +189,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       meetings: visible.meeting,
       dayPlans: visible.day_plan,
       postponements: visible.postponement,
+      weekPlan: weekPlanOf(visible.week_plan),
       pendingCount: outbox.length,
       oldestPendingAt: outbox[0]?.edited_at ?? null,
       syncState,
@@ -657,6 +661,9 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     /** Stores the owner's choices for a day's plan (one row per day, the same id on every device). */
     saveDayPlan: (planDate: string, fields: DayPlanFields) =>
       enqueue('day_plan', dayPlanId(ownerId, planDate), { plan_date: planDate, ...fields }),
+
+    /** Stores the owner's week-plan approval (S-09; one row per owner, its id is the owner id). */
+    saveWeekPlan: (fields: WeekPlanFields) => enqueue('week_plan', ownerId, fields),
 
     /** Creates a tag; resolves with its id. */
     async createTag(name: string, colour: string | null = null): Promise<string> {
