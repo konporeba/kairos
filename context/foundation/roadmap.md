@@ -3,7 +3,7 @@ project: "Task Manager"
 version: 1
 status: active
 created: 2026-12-13
-updated: 2026-12-19
+updated: 2026-12-20
 prd_version: 1
 main_goal: quality
 top_blocker: none
@@ -48,7 +48,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-03 | import-active-tasks          | import lists, tags and active tasks from the current task app          | S-02, F-03     | FR-019                           | proposed |
 | S-04 | ai-auto-sort                 | have new tasks sorted automatically, confirm unsure ones, undo any AI change | S-02     | FR-007, FR-008                   | done |
 | S-05 | ai-day-plan                  | approve an AI-built, re-flowing day plan around meetings read from a calendar screenshot | S-04, F-03 | US-01, FR-021, FR-035 | done |
-| S-06 | overdue-replan-and-postpones | see overdue tasks re-placed with a reason and each task's postpone count | S-05         | FR-024, FR-028                   | in-progress |
+| S-06 | overdue-replan-and-postpones | see overdue tasks re-placed with a reason and each task's postpone count | S-05         | FR-024, FR-028                   | done |
 | S-07 | overload-warning             | be warned when a day or week is overbooked, with deferral suggestions  | S-05           | FR-023                           | in-progress |
 | S-08 | calendar-board-matrix-views  | view tasks as Calendar blocks, Kanban and Eisenhower matrix            | S-04           | FR-020                           | proposed |
 | S-09 | ai-week-plan                 | approve an AI plan for next week placed as blocks in the calendar view | S-05, S-08     | FR-022                           | proposed |
@@ -213,7 +213,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Auto-moves must count as postponements, or the motivation features downstream measure nothing.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-07: Overload warning
 
@@ -510,7 +510,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 | S-03       | import-active-tasks          | Import active tasks from the current task app             | no                    | Deferred by the owner: import last |
 | S-04       | ai-auto-sort                 | AI auto-sort with confidence, change log and undo         | done                  | Archived 2026-12-19 |
 | S-05       | ai-day-plan                  | AI morning day plan around meetings (north star)          | done                  | Archived 2026-12-19 |
-| S-06       | overdue-replan-and-postpones | Auto re-plan overdue tasks and count postponements        | in progress           | Plan approved 2026-12-19; building |
+| S-06       | overdue-replan-and-postpones | Auto re-plan overdue tasks and count postponements        | done                  | Archived 2026-12-20 |
 | S-07       | overload-warning             | Warn when a day or week is overbooked                     | in progress           | Plan approved 2026-12-19; building |
 | S-08       | calendar-board-matrix-views  | Calendar, Kanban and Eisenhower views                     | yes                   | Run `/10x-plan calendar-board-matrix-views` |
 | S-09       | ai-week-plan                 | AI plan for next week in the calendar view                | no                    | After S-08 |
@@ -568,3 +568,4 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **S-02: user can organise tasks in folders, lists and tags, with subtasks, checklists and all-day or timed dates with a duration, under one Eisenhower-based priority model.** — Archived 2026-12-15 → `context/archive/2026-12-15-organise-tasks/`. Lesson: —.
 - **S-04: user can have every new task assigned a list, tags, keywords and quadrant automatically, confirm unsure ones in one tap, and undo any AI change from its logged before/after.** — Archived 2026-12-19 → `context/archive/2026-12-15-ai-auto-sort/`. Lesson: —.
 - **S-05: user can open Kairos in the morning, see today's plan ordered by priority with time slots around meetings read from a calendar screenshot, approve or adjust it, and have it re-flow as the day changes.** — Archived 2026-12-19 → `context/archive/2026-12-18-ai-day-plan/`. Lesson: —.
+- **S-06: user can see overdue tasks re-placed automatically with a one-line reason, and each task's postpone count, days slipped and chronic marker.** — Archived 2026-12-20 → `context/archive/2026-12-19-overdue-replan-and-postpones/`. Lesson: —.

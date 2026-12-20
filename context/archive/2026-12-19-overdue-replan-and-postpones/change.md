@@ -1,10 +1,10 @@
 ---
 change_id: overdue-replan-and-postpones
 title: Overdue tasks roll over to today with a reason, and postpone counts (S-06)
-status: impl_reviewed
+status: archived
 created: 2026-12-19
 updated: 2026-12-20
-archived_at: null
+archived_at: 2026-12-20T07:21:35Z
 ---
 
 ## Notes
