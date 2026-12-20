@@ -63,7 +63,8 @@ export async function sendToOwner(deps: SendDeps, owner: string, n: Notification
 
 // --- Sweep: deliver what the reminders job claimed --------------------------------------------
 
-export type Claim = { id: number; owner_id: string; task_id: string; fire_at: string };
+/** kind: a task reminder (S-10) or a waiting task's follow-up (S-11). */
+export type Claim = { id: number; owner_id: string; task_id: string; kind: 'reminder' | 'follow_up'; fire_at: string };
 export type ReminderTask = {
   id: string;
   title: string;
@@ -71,6 +72,9 @@ export type ReminderTask = {
   due_time: string | null;
   completed_at: string | null;
   deleted_at: string | null;
+  /** S-11: who the owner waits on, and the follow-up day. */
+  waiting_for?: string | null;
+  follow_up_on?: string | null;
 };
 
 export type SweepDeps = SendDeps & {
@@ -107,6 +111,34 @@ export function reminderNotification(task: ReminderTask, today: string, appUrl: 
   return { title: task.title || 'Kairos reminder', body: when, navigate: `${appUrl}/task/${task.id}`, tag: `reminder-${task.id}` };
 }
 
+/** "Follow up with Anna", the task's title: a waiting task's follow-up day came (S-11). */
+export function followUpNotification(task: ReminderTask, appUrl: string): Notification {
+  return {
+    title: task.waiting_for ? `Follow up with ${task.waiting_for}` : 'Follow up',
+    body: task.title || 'A task you are waiting on',
+    navigate: `${appUrl}/task/${task.id}`,
+    tag: `follow-${task.id}`,
+  };
+}
+
+/** The calendar day of an instant in a time zone (UTC when the zone is unknown). */
+export function dayIn(iso: string, timeZone?: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+  } catch {
+    return new Date(iso).toISOString().slice(0, 10);
+  }
+}
+
+/** Why a claimed moment is no longer due, or null when it is. */
+function stale(claim: Claim, task: ReminderTask | undefined, zone: string | undefined): string | null {
+  if (!task || task.completed_at || task.deleted_at) return 'Skipped: the task was done or deleted';
+  if (claim.kind === 'follow_up' && (!task.waiting_for || task.follow_up_on !== dayIn(claim.fire_at, zone))) {
+    return 'Skipped: no longer due (not waiting, or the follow-up moved)';
+  }
+  return null;
+}
+
 export type SweepReport = { sent: number; skipped: number; retry: number };
 
 /**
@@ -136,17 +168,20 @@ export async function sweepReminders(deps: SweepDeps): Promise<SweepReport> {
     owners.set(claim.owner_id, tally);
     try {
       const task = tasks.get(claim.task_id);
-      if (!task || task.completed_at || task.deleted_at) {
-        await deps.finish(claim.id, 'sent', 'Skipped: the task was done or deleted');
+      const zone = task ? await deps.timeZone(claim.owner_id) : undefined;
+      const skip = stale(claim, task, zone);
+      if (skip || !task) {
+        await deps.finish(claim.id, 'sent', skip ?? 'Skipped: the task was done or deleted');
         report.skipped++;
         continue;
       }
-      const zone = await deps.timeZone(claim.owner_id);
-      const n = reminderNotification(task, deps.today(zone), deps.appUrl);
+      const followUp = claim.kind === 'follow_up';
+      const n = followUp ? followUpNotification(task, deps.appUrl) : reminderNotification(task, deps.today(zone), deps.appUrl);
+      // A separate topic, so a follow-up never replaces a reminder still waiting on the device.
       const results = await sendToOwner(deps, claim.owner_id, n, {
         ttl: 3600,
         urgency: 'high',
-        topic: `r${task.id.replace(/-/g, '')}`.slice(0, 32),
+        topic: `${followUp ? 'f' : 'r'}${task.id.replace(/-/g, '')}`.slice(0, 32),
       });
       const delivered = results.filter((r) => r.ok).length;
       const live = results.filter((r) => !r.gone).length;

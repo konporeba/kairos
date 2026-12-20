@@ -6,6 +6,8 @@ import {
   type Claim,
   declarative,
   type DeviceRow,
+  dayIn,
+  followUpNotification,
   reminderNotification,
   type ReminderTask,
   type SendDeps,
@@ -109,7 +111,7 @@ Deno.test('reminderNotification: when it is due, in words; link and tag per task
 });
 
 async function sweepDeps(claims: Claim[], tasks: ReminderTask[], devices: DeviceRow[], statuses: Record<string, number>) {
-  const { deps } = await fakeDeps(devices, statuses);
+  const { deps, sent } = await fakeDeps(devices, statuses);
   const finished: string[] = [];
   const runs: string[] = [];
   const sweep: SweepDeps = {
@@ -123,10 +125,16 @@ async function sweepDeps(claims: Claim[], tasks: ReminderTask[], devices: Device
     today: () => '2027-01-15',
     appUrl: 'https://app.example',
   };
-  return { sweep, finished, runs };
+  return { sweep, finished, runs, sent };
 }
 
-const claim = (id: number, task: string, owner = 'o1'): Claim => ({ id, owner_id: owner, task_id: task, fire_at: '2027-01-15T12:45:00Z' });
+const claim = (id: number, task: string, owner = 'o1', kind: Claim['kind'] = 'reminder'): Claim => ({
+  id,
+  owner_id: owner,
+  task_id: task,
+  kind,
+  fire_at: '2027-01-15T12:45:00Z',
+});
 
 Deno.test('sweepReminders: sends open tasks, skips done ones, one run row per owner', async () => {
   const phone = await device('p', 'https://web.push.apple.com/p');
@@ -189,4 +197,35 @@ Deno.test('sweepReminders: a crash before sending logs a failed run and rethrows
   later.sweep.tasks = () => Promise.reject(new Error('read failed'));
   await assert.rejects(() => sweepReminders(later.sweep), /read failed/);
   assert.deepEqual(later.runs, ['o2 failed Sweep failed: read failed']);
+});
+
+Deno.test('followUpNotification: who to follow up with, the task, a link and its own tag (S-11)', () => {
+  const n = followUpNotification(TASK('t1', { waiting_for: 'Anna' }), 'https://app.example');
+  assert.deepEqual(n, { title: 'Follow up with Anna', body: 'Task t1', navigate: 'https://app.example/task/t1', tag: 'follow-t1' });
+});
+
+Deno.test('dayIn: the calendar day of an instant in a zone', () => {
+  assert.equal(dayIn('2027-01-14T23:30:00Z', 'Europe/Warsaw'), '2027-01-15');
+  assert.equal(dayIn('2027-01-14T23:30:00Z', 'UTC'), '2027-01-14');
+  assert.equal(dayIn('2027-01-14T23:30:00Z', 'Not/AZone'), '2027-01-14');
+});
+
+Deno.test('sweepReminders: sends a follow-up beside a reminder; skips one no longer due (S-11)', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const waiting = { waiting_for: 'Anna', follow_up_on: '2027-01-15' };
+  const { sweep, finished, runs, sent } = await sweepDeps(
+    [claim(1, 'a', 'o1', 'reminder'), claim(2, 'a', 'o1', 'follow_up'), claim(3, 'b', 'o1', 'follow_up'), claim(4, 'c', 'o1', 'follow_up')],
+    [TASK('a', waiting), TASK('b', { waiting_for: null, follow_up_on: null }), TASK('c', { waiting_for: 'Ben', follow_up_on: '2027-01-18' })],
+    [phone],
+    {},
+  );
+  assert.deepEqual(await sweepReminders(sweep), { sent: 2, skipped: 2, retry: 0 });
+  assert.deepEqual(finished, [
+    '1 sent Delivered to 1 of 1 devices',
+    '2 sent Delivered to 1 of 1 devices',
+    '3 sent Skipped: no longer due (not waiting, or the follow-up moved)',
+    '4 sent Skipped: no longer due (not waiting, or the follow-up moved)',
+  ]);
+  assert.deepEqual(sent.map((r) => r.headers.Topic), ['ra', 'fa']);
+  assert.deepEqual(runs, ['o1 ok Sent 2 reminders']);
 });

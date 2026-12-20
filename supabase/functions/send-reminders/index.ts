@@ -4,7 +4,8 @@
 //     (derived from the VAPID_PRIVATE_JWK secret, so no build-time setting is needed);
 //   - POST { test: true } → sends "Kairos test" to all the owner's devices, { devices: [...] }.
 // * the reminders job (pg_cron, every minute when something is due): POST { sweep: true } with
-//   the x-kairos-cron header. Delivers every claimed reminder (see send.ts sweepReminders).
+//   the x-kairos-cron header. Delivers every claimed reminder and follow-up (S-11) (see send.ts
+//   sweepReminders).
 // verify_jwt is off for this function (supabase/config.jsonc); callers are checked here.
 // Secrets: VAPID_PRIVATE_JWK (P-256 private JWK), VAPID_SUBJECT (mailto:…), KAIROS_APP_URL
 // (optional; production by default), KAIROS_CRON_SECRET.
@@ -68,7 +69,7 @@ function sweepDeps(db: SupabaseClient): SweepDeps {
       return (data ?? []) as Claim[];
     },
     async tasks(ids) {
-      const { data, error } = await db.from('tasks').select('id,title,due_date,due_time,completed_at,deleted_at').in('id', ids);
+      const { data, error } = await db.from('tasks').select('id,title,due_date,due_time,completed_at,deleted_at,waiting_for,follow_up_on').in('id', ids);
       if (error) throw new Error(`read tasks: ${error.message}`);
       return (data ?? []) as ReminderTask[];
     },

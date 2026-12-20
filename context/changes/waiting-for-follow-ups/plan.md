@@ -472,31 +472,31 @@ The migrations only add columns with defaults: existing tasks are not waiting. C
 
 #### Automated
 
-- [x] 2.1 Unit tests pass (planner exclusions, waiting helpers, follow-up actions): `npm test`
-- [x] 2.2 Type checking passes: `npm run typecheck`
-- [x] 2.3 Linting passes: `npx expo lint`
-- [x] 2.4 Web build succeeds: `npm run build:web`
+- [x] 2.1 Unit tests pass (planner exclusions, waiting helpers, follow-up actions): `npm test` — 1926a89
+- [x] 2.2 Type checking passes: `npm run typecheck` — 1926a89
+- [x] 2.3 Linting passes: `npx expo lint` — 1926a89
+- [x] 2.4 Web build succeeds: `npm run build:web` — 1926a89
 
 #### Manual
 
-- [x] 2.5 Marking a task waiting for "Anna" shows the badge and a default follow-up 3 days out (or the due date if sooner)
-- [x] 2.6 A waiting task due today is not in the day plan and does not count toward overload
-- [x] 2.7 A follow-up due today appears in Today's Follow up section; each of Again in 3 days, Got it and Back to me does what it says, and Undo reverts it
-- [x] 2.8 A follow-up dated 3 days ago shows "3 days late"
-- [x] 2.9 The Waiting list groups tasks by person, late first
-- [x] 2.10 The follow-up time saves in Settings
+- [x] 2.5 Marking a task waiting for "Anna" shows the badge and a default follow-up 3 days out (or the due date if sooner) — 1926a89
+- [x] 2.6 A waiting task due today is not in the day plan and does not count toward overload — 1926a89
+- [x] 2.7 A follow-up due today appears in Today's Follow up section; each of Again in 3 days, Got it and Back to me does what it says, and Undo reverts it — 1926a89
+- [x] 2.8 A follow-up dated 3 days ago shows "3 days late" — 1926a89
+- [x] 2.9 The Waiting list groups tasks by person, late first — 1926a89
+- [x] 2.10 The follow-up time saves in Settings — 1926a89
 
 ### Phase 3: Follow-up push
 
 #### Automated
 
-- [ ] 3.1 Database tests pass: `npm run test:db`
-- [ ] 3.2 Function tests pass: `npm run test:functions`
-- [ ] 3.3 Unit tests, typecheck and lint pass: `npm test`, `npm run typecheck`, `npx expo lint`
+- [x] 3.1 Database tests pass: `npm run test:db`
+- [x] 3.2 Function tests pass: `npm run test:functions`
+- [x] 3.3 Unit tests, typecheck and lint pass: `npm test`, `npm run typecheck`, `npx expo lint`
 
 #### Manual
 
-- [ ] 3.4 On the local stack, a waiting task with today's follow-up and a follow-up time a minute ahead is claimed and sent by the cron job (job_runs ok)
+- [x] 3.4 On the local stack, a waiting task with today's follow-up and a follow-up time a minute ahead is claimed and sent by the cron job (job_runs ok)
 
 ### Phase 4: Quick add and repeats
 
