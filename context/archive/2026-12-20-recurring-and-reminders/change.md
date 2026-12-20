@@ -1,9 +1,10 @@
 ---
 change_id: recurring-and-reminders
 title: Recurring tasks and reminders on iPhone and web (S-10)
-status: impl_reviewed
+status: archived
 created: 2026-12-20
 updated: 2026-12-20
+archived_at: 2026-12-20T17:02:47Z
 ---
 
 ## Notes

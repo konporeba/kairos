@@ -52,7 +52,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-07 | overload-warning             | be warned when a day or week is overbooked, with deferral suggestions  | S-05           | FR-023                           | done |
 | S-08 | calendar-board-matrix-views  | view tasks as Calendar blocks, Kanban and Eisenhower matrix            | S-04           | FR-020                           | done |
 | S-09 | ai-week-plan                 | approve an AI plan for next week placed as blocks in the calendar view | S-05, S-08     | FR-022                           | done |
-| S-10 | recurring-and-reminders      | set recurring tasks and get reminders on iPhone and web                | S-02, F-03     | FR-012                           | in-progress |
+| S-10 | recurring-and-reminders      | set recurring tasks and get reminders on iPhone and web                | S-02, F-03     | FR-012                           | done        |
 | S-11 | waiting-for-follow-ups       | track what others owe, get nudged, pick the next follow-up interval    | S-10           | FR-027                           | proposed |
 | S-12 | meeting-action-items         | get meeting action items as tasks automatically, others' as waiting-for | S-04, S-11    | FR-004                           | blocked  |
 | S-13 | email-capture                | turn starred, labelled or forwarded emails into linked tasks           | S-04           | FR-003                           | blocked  |
@@ -263,7 +263,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Unknowns:**
   - ~~Do notifications reach the owner's Home Screen web app on iPhone in the EU?~~ Resolved 2026-12-20: yes (question 6).
 - **Risk:** Reminder reliability is a trust breaker; delivered through monitored jobs (F-03) so a silent failure shows up.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-11: Waiting-for follow-ups
 
@@ -572,3 +572,4 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **S-07: user can be warned when a day or week holds more work than available hours, with concrete suggestions of what to defer.** — Archived 2026-12-20 → `context/archive/2026-12-19-overload-warning/`. Lesson: —.
 - **S-08: user can view tasks as time blocks in the in-app calendar, as a Kanban board, and as an Eisenhower matrix.** — Archived 2026-12-20 → `context/archive/2026-12-20-calendar-board-matrix-views/`. Lesson: —.
 - **S-09: user can get an AI plan for next week placed as blocks in the in-app calendar by priority, and approve it.** — Archived 2026-12-20 → `context/archive/2026-12-20-ai-week-plan/`. Lesson: —.
+- **S-10: user can set recurring tasks and get reminders that notify on iPhone and web.** — Archived 2026-12-20 → `context/archive/2026-12-20-recurring-and-reminders/`. Lesson: —.
