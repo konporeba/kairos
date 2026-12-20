@@ -120,6 +120,7 @@ export function useTasks() {
     discard: engine.discard,
     undoAi: engine.undoAi,
     acceptSuggestion: engine.acceptSuggestion,
+    deleteSuggestedTask: engine.deleteSuggestedTask,
     dismissSuggestion: engine.dismissSuggestion,
     dismissSuggestionsFor: engine.dismissSuggestionsFor,
     sortWithAi: engine.sortWithAi,

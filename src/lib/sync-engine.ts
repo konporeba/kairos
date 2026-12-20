@@ -7,11 +7,12 @@
 // rest of the queue. No network or storage code here: both are injected, so the guarantees
 // are unit-tested.
 import { type DayPlan, type DayPlanFields, dayPlanId } from '@/lib/day-plans';
+import type { MeetingNote } from '@/lib/meeting-notes';
 import type { Meeting, MeetingFields, MeetingSource } from '@/lib/meetings';
 import type { Postponement } from '@/lib/postponements';
 import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
 import type { Declined } from '@/lib/ai-preview';
-import { acceptedValue, type AiChange, canUndo, suggestionFresh } from '@/lib/ai-changes';
+import { acceptedValue, type AiChange, canUndo, isCreated, KEEP_FIELD, suggestionFresh } from '@/lib/ai-changes';
 import { type Ignore, parseCapture } from '@/lib/capture-parser';
 import { emptyRows, ENTITIES, ENTITY_NAMES, type EntityRows } from '@/lib/entities';
 import type { FetchState, LocalStore, QuarantinedChange } from '@/lib/local-store-core';
@@ -28,10 +29,10 @@ import {
 } from '@/lib/sync-model';
 import type { Tag, TagFields } from '@/lib/tags';
 import { keepGap, nextDue, parseRepeat } from '@/lib/recurrence';
-import { idSet, localDay, type PendingTask, type Task, type TaskFields } from '@/lib/tasks';
+import { idSet, localDay, type PendingTask, type Task, type TaskFields, waitingName } from '@/lib/tasks';
 import { type WeekPlan, type WeekPlanFields, weekPlanOf } from '@/lib/week-plans';
 import { randomUuid } from '@/lib/uuid';
-import { defaultFollowUp } from '@/lib/waiting';
+import { defaultFollowUp, waitingFields } from '@/lib/waiting';
 
 /** What completing a task did besides completing it (S-10 repeats). */
 export type CompleteResult = {
@@ -119,6 +120,8 @@ export type SyncEngineState = {
   postponements: Pending<Postponement>[];
   /** The owner's last week-plan approval (S-09), null before the first. */
   weekPlan: Pending<WeekPlan> | null;
+  /** Meetings read from Wispr or pasted (S-12). */
+  meetingNotes: Pending<MeetingNote>[];
   pendingCount: number;
   /** Edit time of the oldest unsynced change. */
   oldestPendingAt: string | null;
@@ -207,6 +210,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       dayPlans: visible.day_plan,
       postponements: visible.postponement,
       weekPlan: weekPlanOf(visible.week_plan),
+      meetingNotes: visible.meeting_note,
       pendingCount: outbox.length,
       oldestPendingAt: outbox[0]?.edited_at ?? null,
       syncState,
@@ -616,6 +620,18 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
 
   const aiChange = (id: string, status: AiChange['status']) => enqueue('ai_change', id, { status });
 
+  /**
+   * Deletes a task and its subtasks (subtasks first, so no device shows an orphan in between).
+   * Resolves with the subtasks' ids, for Undo.
+   */
+  async function removeTask(id: string): Promise<string[]> {
+    await ready;
+    const children = visible.task.filter((t) => t.parentId === id && t.id !== id && !t.deletedAt).map((t) => t.id);
+    for (const child of children) await task(child, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']);
+    await task(id, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']);
+    return children;
+  }
+
   /** Open and recently completed tasks pointing at a list (deleted tasks are left alone). */
   const taskIdsIn = (listId: string) => visible.task.filter((t) => t.listId === listId && !t.deletedAt).map((t) => t.id);
 
@@ -728,13 +744,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
      * Deletes a task and its subtasks (subtasks first, so no device shows an orphan in between).
      * Resolves with the subtasks' ids, for Undo.
      */
-    async remove(id: string): Promise<string[]> {
-      await ready;
-      const children = visible.task.filter((t) => t.parentId === id && t.id !== id && !t.deletedAt).map((t) => t.id);
-      for (const child of children) await task(child, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']);
-      await task(id, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']);
-      return children;
-    },
+    remove: removeTask,
     /** Undoes `remove`: the task first, then the subtasks it deleted. */
     async restore(id: string, subtaskIds: string[] = []): Promise<void> {
       await task(id, { deleted_at: null });
@@ -825,12 +835,15 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
      * Undoes AI changes: each field goes back to its before value as the owner's edit (so the AI
      * leaves it alone from then on), and the log row is marked undone. A field changed since
      * (the task no longer shows the AI's value) is left as it is and reported in `changedSince`.
+     * A task the AI created (S-12, field 'created') is deleted, as the owner's edit; its other
+     * AI fields need no undo then.
      */
     async undoAi(changeIds: string[]): Promise<{ undone: string[]; changedSince: string[] }> {
       await ready;
       const undone: string[] = [];
       const changedSince: string[] = [];
       const byTask = new Map<string, Record<string, unknown>>();
+      const deleted = new Set<string>();
       for (const id of changeIds) {
         const change = visible.ai_change.find((c) => c.id === id);
         if (!change || change.kind !== 'applied' || change.status !== 'active') continue;
@@ -839,15 +852,22 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
           changedSince.push(id);
           continue;
         }
-        byTask.set(change.rowId, { ...byTask.get(change.rowId), [change.field]: change.before });
+        if (isCreated(change)) deleted.add(change.rowId);
+        else byTask.set(change.rowId, { ...byTask.get(change.rowId), [change.field]: change.before });
         undone.push(id);
       }
-      for (const [taskId, fields] of byTask) await task(taskId, fields as TaskFields);
+      for (const [taskId, fields] of byTask) if (!deleted.has(taskId)) await task(taskId, fields as TaskFields);
+      for (const taskId of deleted) await removeTask(taskId);
       for (const id of undone) await aiChange(id, 'undone');
       return { undone, changedSince };
     },
-    /** Accepts a suggestion: its value becomes the owner's own. False when it is no longer open. */
-    async acceptSuggestion(changeId: string): Promise<boolean> {
+    /**
+     * Accepts a suggestion: its value becomes the owner's own. False when it is no longer open.
+     * A meeting's "keep?" (S-12) is only marked accepted: the task stays as it is. A meeting's
+     * "waiting for?" starts waiting for `person` (the owner's choice; default the AI's name)
+     * with the manual follow-up rule; with no name there is nothing to accept.
+     */
+    async acceptSuggestion(changeId: string, person?: string): Promise<boolean> {
       await ready;
       const change = visible.ai_change.find((c) => c.id === changeId);
       if (!change || change.kind !== 'suggested' || change.status !== 'active') return false;
@@ -855,9 +875,31 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       // The field moved on since the AI suggested this: accepting would undo that edit. The
       // server closes it as superseded; the device already hides it.
       if (!suggestionFresh(change, target)) return false;
-      await task(change.rowId, { [change.field]: acceptedValue(change, target!) } as TaskFields);
+      if (change.field === KEEP_FIELD) {
+        // Nothing to write on the task.
+      } else if (change.field === 'waiting_for') {
+        const name = waitingName(person ?? change.after);
+        if (name === null) return false;
+        await task(change.rowId, waitingFields(name, localDay(now()), target!.dueDate));
+      } else {
+        await task(change.rowId, { [change.field]: acceptedValue(change, target!) } as TaskFields);
+      }
       await aiChange(changeId, 'accepted');
       return true;
+    },
+    /**
+     * "Delete" on a meeting's "keep?" (S-12): deletes the task as the owner's edit and closes the
+     * suggestion. Resolves with the deleted subtasks' ids (for Undo), or null when it is no
+     * longer open.
+     */
+    async deleteSuggestedTask(changeId: string): Promise<string[] | null> {
+      await ready;
+      const change = visible.ai_change.find((c) => c.id === changeId);
+      if (!change || change.field !== KEEP_FIELD || change.kind !== 'suggested' || change.status !== 'active') return null;
+      if (!suggestionFresh(change, visible.task.find((t) => t.id === change.rowId))) return null;
+      const subtaskIds = await removeTask(change.rowId);
+      await aiChange(changeId, 'accepted');
+      return subtaskIds;
     },
     dismissSuggestion: (changeId: string) => aiChange(changeId, 'dismissed'),
     /** Dismisses every open suggestion on a task. */

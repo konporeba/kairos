@@ -2,10 +2,21 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { ThemedTextInput } from '@/components/themed-text-input';
+import { showUndo } from '@/components/undo-toast';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
-import { type AiChange, describeValue, fieldLabel, pendingSuggestions } from '@/lib/ai-changes';
+import {
+  type AiChange,
+  describeValue,
+  fieldLabel,
+  isMeetingSuggestion,
+  KEEP_FIELD,
+  meetingSuggestionLabel,
+  pendingSuggestions,
+  waitingCandidate,
+} from '@/lib/ai-changes';
 import type { PendingTask } from '@/lib/tasks';
 
 /** Called after a field took a new value from the AI log (accept or undo), so a form can follow. */
@@ -16,11 +27,13 @@ export type OnAiValue = (field: string, value: unknown) => void;
  * Accept all, and Accept / Dismiss per item. Accepting makes the value the owner's own, so the
  * AI never changes it again.
  */
-export function AiSuggestions({ task, onValue }: { task: PendingTask; onValue?: OnAiValue }) {
+export function AiSuggestions({ task, onValue, onDeleted }: { task: PendingTask; onValue?: OnAiValue; onDeleted?: () => void }) {
   const theme = useTheme();
   const { aiChanges, tasks, lists, tags, acceptSuggestion, dismissSuggestion, dismissSuggestionsFor } = useTasks();
-  const open = pendingSuggestions(aiChanges, tasks).filter((c) => c.rowId === task.id);
-  if (open.length === 0) return null;
+  const all = pendingSuggestions(aiChanges, tasks).filter((c) => c.rowId === task.id);
+  if (all.length === 0) return null;
+  const meeting = all.filter(isMeetingSuggestion);
+  const open = all.filter((c) => !isMeetingSuggestion(c));
 
   const accept = async (changes: AiChange[]) => {
     for (const c of changes) {
@@ -34,6 +47,9 @@ export function AiSuggestions({ task, onValue }: { task: PendingTask; onValue?: 
       role="region"
       accessibilityLabel="AI suggestions">
       <ThemedText type="smallBold">AI suggests</ThemedText>
+      {meeting.map((c) => (
+        <MeetingSuggestion key={c.id} change={c} onValue={onValue} onDeleted={onDeleted} />
+      ))}
       {open.map((c) => (
         <View key={c.id} style={styles.row}>
           <ThemedText type="small" style={styles.grow}>
@@ -68,6 +84,104 @@ export function AiSuggestions({ task, onValue }: { task: PendingTask; onValue?: 
               Dismiss all
             </ThemedText>
           </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * A meeting suggestion (S-12) as its own chip. "From meeting · keep?": Keep leaves the task as
+ * it is, Delete deletes it (with Undo). "Waiting for Anna?" / "Someone else's?": Yes opens the
+ * waiting-for name, prefilled with the AI's guess, and saves it with the usual follow-up (3
+ * days, or the due date when sooner); No dismisses it.
+ */
+export function MeetingSuggestion({
+  change,
+  onValue,
+  onDeleted,
+}: {
+  change: AiChange;
+  onValue?: OnAiValue;
+  /** The task was deleted from here. */
+  onDeleted?: () => void;
+}) {
+  const theme = useTheme();
+  const { acceptSuggestion, dismissSuggestion, deleteSuggestedTask, restore, currentTask } = useTasks();
+  const [name, setName] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const sure = change.confidence !== null ? ` · ${Math.round(change.confidence * 100)}% sure` : '';
+
+  async function keep() {
+    await acceptSuggestion(change.id);
+  }
+
+  async function remove() {
+    const title = currentTask(change.rowId)?.title ?? 'the task';
+    const subtaskIds = await deleteSuggestedTask(change.id);
+    if (subtaskIds === null) return setNote('Changed since');
+    showUndo(`Deleted "${title}"`, () => void restore(change.rowId, subtaskIds));
+    onDeleted?.();
+  }
+
+  async function startWaiting() {
+    if (name === null || !name.trim()) return setNote('Type who it waits on.');
+    if (!(await acceptSuggestion(change.id, name))) return setNote('Changed since');
+    const now = currentTask(change.rowId);
+    onValue?.('waiting_for', now?.waitingFor ?? name.trim());
+    onValue?.('follow_up_on', now?.followUpOn ?? null);
+    setName(null);
+  }
+
+  const button = (label: string, onPress: () => void, strong = false, a11y?: string) => (
+    <Pressable role="button" accessibilityLabel={a11y ?? label} onPress={onPress}>
+      <ThemedText type={strong ? 'smallBold' : 'small'} themeColor={strong ? undefined : 'textSecondary'} style={strong ? { color: theme.accent } : undefined}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+
+  return (
+    <View style={styles.meeting}>
+      <View style={styles.row}>
+        <ThemedText type="small" style={styles.grow}>
+          {meetingSuggestionLabel(change)}
+          <ThemedText type="small" themeColor="textSecondary">
+            {sure}
+          </ThemedText>
+        </ThemedText>
+        {note ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {note}
+          </ThemedText>
+        ) : null}
+        {change.field === KEEP_FIELD ? (
+          <>
+            {button('Keep', () => void keep(), true, 'Keep the task from the meeting')}
+            {button('Delete', () => void remove(), false, 'Delete the task from the meeting')}
+          </>
+        ) : name === null ? (
+          <>
+            {button('Yes', () => setName(waitingCandidate(change) ?? ''), true, 'Yes, someone else owes this')}
+            {button('No', () => void dismissSuggestion(change.id), false, "No, it's mine")}
+          </>
+        ) : null}
+      </View>
+      {name !== null ? (
+        <View style={styles.row}>
+          <ThemedTextInput
+            value={name}
+            onChangeText={setName}
+            onSubmitEditing={() => void startWaiting()}
+            placeholder="Who owes it — e.g. Anna"
+            accessibilityLabel="Waiting for"
+            autoCapitalize="words"
+            autoFocus
+            maxLength={80}
+            style={styles.grow}
+          />
+          {button('Save', () => void startWaiting(), true, 'Save waiting for')}
+          {button('Cancel', () => setName(null))}
         </View>
       ) : null}
     </View>
@@ -123,6 +237,9 @@ const styles = StyleSheet.create({
   },
   grow: {
     flex: 1,
+  },
+  meeting: {
+    gap: Spacing.two,
   },
   mark: {
     flexDirection: 'row',

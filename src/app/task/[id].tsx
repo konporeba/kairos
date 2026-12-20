@@ -12,6 +12,7 @@ import { type WaitingDraft, WaitingField } from '@/components/waiting-field';
 import { Choice } from '@/components/choice';
 import { TagChip } from '@/components/tag-chip';
 import { TaskChecklist } from '@/components/task-checklist';
+import { TaskSource } from '@/components/task-source';
 import { TaskSubtasks } from '@/components/task-subtasks';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
@@ -235,6 +236,13 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
       case 'due_date':
         setDue((was) => ({ ...was, date: typeof value === 'string' ? value : null, phrase: '' }));
         break;
+      // A meeting's "Waiting for Anna?" accepted (S-12).
+      case 'waiting_for':
+        setWaiting((was) => ({ ...was, name: typeof value === 'string' ? value : '', phrase: '' }));
+        break;
+      case 'follow_up_on':
+        setWaiting((was) => ({ ...was, followUp: typeof value === 'string' ? value : null, phrase: '' }));
+        break;
     }
   }
 
@@ -388,7 +396,9 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
         </Pressable>
       ) : null}
 
-      <AiSuggestions task={task} onValue={takeAiValue} />
+      <AiSuggestions task={task} onValue={takeAiValue} onDeleted={goBack} />
+
+      <TaskSource task={task} />
 
       <View style={styles.section}>
         <View style={styles.labelRow}>

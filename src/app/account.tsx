@@ -120,6 +120,16 @@ export default function AccountScreen() {
 
         <WisprConnection result={wispr} onResultShown={clearWisprResult} />
 
+        <Pressable
+          role="link"
+          onPress={() => router.push('/meeting-notes')}
+          style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
+          <ThemedText type="smallBold">Meetings</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Meetings read from Wispr Flow and the tasks made from them
+          </ThemedText>
+        </Pressable>
+
         <ScheduledJobs />
 
         <WorkHours />

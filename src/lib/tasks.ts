@@ -54,6 +54,10 @@ export type Task = {
   followUpCount: number;
   /** YYYY-MM-DD: the day of the last follow-up; kept when waiting ends. */
   followedUpOn: string | null;
+  /** The meeting note this task came from (S-12); null for other captures. */
+  meetingNoteId: string | null;
+  /** The words in the meeting notes it came from, at most 500 characters. Plain text. */
+  sourceQuote: string | null;
   /** Device time of capture (ISO). */
   capturedAt: string;
   /** Per field (server field names), the time of the edit that set it (ISO). */
@@ -94,6 +98,8 @@ export type TaskFields = Partial<{
   follow_up_on: string | null;
   follow_up_count: number;
   followed_up_on: string | null;
+  meeting_note_id: string | null;
+  source_quote: string | null;
 }>;
 
 export type TaskRow = {
@@ -124,6 +130,8 @@ export type TaskRow = {
   follow_up_on?: string | null;
   follow_up_count?: number | null;
   followed_up_on?: string | null;
+  meeting_note_id?: string | null;
+  source_quote?: string | null;
   field_edited_at: Record<string, string> | null;
   field_source?: Record<string, Source> | null;
 };
@@ -157,6 +165,8 @@ export function taskFromRow(row: TaskRow): Task {
     followUpOn: waitingName(row.waiting_for) ? (row.follow_up_on ?? null) : null,
     followUpCount: followUpCount(row.follow_up_count) ?? 0,
     followedUpOn: row.followed_up_on ?? null,
+    meetingNoteId: row.meeting_note_id ?? null,
+    sourceQuote: sourceQuote(row.source_quote),
     fieldEditedAt: row.field_edited_at ?? {},
     fieldSource: row.field_source ?? {},
   };
@@ -231,6 +241,13 @@ export function waitingName(value: unknown): string | null {
   return name === '' ? null : name;
 }
 
+/** Like the server's sync.source_quote: trimmed, cut to 500; blank or not text = none. */
+export function sourceQuote(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const quote = value.trim().slice(0, 500).trim();
+  return quote === '' ? null : quote;
+}
+
 /** Like the server's sync.follow_up_count: a whole number from 0, else none. */
 export function followUpCount(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 999999 ? value : null;
@@ -267,6 +284,8 @@ const FIELD_TO_KEY = {
   follow_up_on: 'followUpOn',
   follow_up_count: 'followUpCount',
   followed_up_on: 'followedUpOn',
+  meeting_note_id: 'meetingNoteId',
+  source_quote: 'sourceQuote',
 } as const satisfies Record<keyof TaskFields, keyof Task>;
 
 const EMPTY_REMINDERS: Reminder[] = [];
@@ -282,7 +301,7 @@ export const taskEntity: EntityDef<Task> = {
   columns:
     'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, keywords, ' +
     'completed_at, deleted_at, captured_at, board_status, reminders, repeat_rule, repeat_from, repeat_of, ' +
-    'waiting_for, follow_up_on, follow_up_count, followed_up_on, field_edited_at, field_source, updated_at',
+    'waiting_for, follow_up_on, follow_up_count, followed_up_on, meeting_note_id, source_quote, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
   create(id, fields) {
@@ -316,6 +335,8 @@ export const taskEntity: EntityDef<Task> = {
       followUpOn: waitingName(f.waiting_for) ? (f.follow_up_on ?? null) : null,
       followUpCount: followUpCount(f.follow_up_count) ?? 0,
       followedUpOn: f.followed_up_on ?? null,
+      meetingNoteId: f.meeting_note_id ?? null,
+      sourceQuote: sourceQuote(f.source_quote),
     };
   },
   // Like the server: the AI may correct a title still exactly as captured (and nothing else the
@@ -379,6 +400,9 @@ export const taskEntity: EntityDef<Task> = {
     const followUpOn = waitingFor === null ? null : (task.followUpOn ?? null);
     const count = followUpCount(task.followUpCount) ?? 0;
     const followedUpOn = task.followedUpOn ?? null;
+    // Rows stored before S-12 have no meeting link.
+    const meetingNoteId = task.meetingNoteId ?? null;
+    const sourceQuote = task.sourceQuote ?? null;
     return dueTime === task.dueTime &&
       startTime === task.startTime &&
       durationMinutes === task.durationMinutes &&
@@ -396,7 +420,9 @@ export const taskEntity: EntityDef<Task> = {
       waitingFor === task.waitingFor &&
       followUpOn === task.followUpOn &&
       count === task.followUpCount &&
-      followedUpOn === task.followedUpOn
+      followedUpOn === task.followedUpOn &&
+      meetingNoteId === task.meetingNoteId &&
+      sourceQuote === task.sourceQuote
       ? task
       : {
           ...task,
@@ -416,6 +442,8 @@ export const taskEntity: EntityDef<Task> = {
           followUpOn,
           followUpCount: count,
           followedUpOn,
+          meetingNoteId,
+          sourceQuote,
         };
   },
   // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them).

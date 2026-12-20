@@ -4,7 +4,7 @@
 // any field. Pure selectors here; the engine turns undo/accept into owner changes.
 import { dayLabel } from '@/lib/calendar-import';
 import type { EntityDef, ServerRow, Source } from '@/lib/sync-model';
-import { type Task, taskEntity } from '@/lib/tasks';
+import { type Task, taskEntity, waitingName } from '@/lib/tasks';
 
 export type AiChangeKind = 'applied' | 'suggested';
 export type AiChangeStatus = 'active' | 'undone' | 'accepted' | 'dismissed' | 'superseded';
@@ -95,6 +95,37 @@ export function isRollover(change: AiChange): boolean {
   return change.model === 'rollover';
 }
 
+/**
+ * Meeting imports (S-12) log three kinds of row besides task fields: 'created' (applied: the
+ * AI made the task; Undo deletes it), 'keep' (suggested: an unsure item, kept or deleted with
+ * one tap) and 'waiting_for' (suggested: someone else's item, maybe; accepting starts waiting
+ * with the manual follow-up rule). Their batch is the meeting note.
+ */
+export const CREATED_FIELD = 'created';
+export const KEEP_FIELD = 'keep';
+
+/** A 'created' row: the AI made this task (from a meeting). */
+export function isCreated(change: Pick<AiChange, 'field'>): boolean {
+  return change.field === CREATED_FIELD;
+}
+
+/** A suggestion with its own chip (not "field: value · Accept"). */
+export function isMeetingSuggestion(change: Pick<AiChange, 'field' | 'kind'>): boolean {
+  return change.kind === 'suggested' && (change.field === KEEP_FIELD || change.field === 'waiting_for');
+}
+
+/** The person a waiting-for suggestion names, or null ("Someone else's?"). */
+export function waitingCandidate(change: Pick<AiChange, 'after'>): string | null {
+  return waitingName(change.after);
+}
+
+/** The chip text of a meeting suggestion. */
+export function meetingSuggestionLabel(change: Pick<AiChange, 'field' | 'after'>): string {
+  if (change.field === KEEP_FIELD) return 'From meeting · keep?';
+  const person = waitingCandidate(change);
+  return person ? `Waiting for ${person}?` : "Someone else's?";
+}
+
 const FIELD_LABELS: Record<string, string> = {
   title: 'Title',
   list_id: 'List',
@@ -103,6 +134,9 @@ const FIELD_LABELS: Record<string, string> = {
   urgent: 'Urgency',
   keywords: 'Keywords',
   due_date: 'Due date',
+  created: 'Created',
+  keep: 'Keep',
+  waiting_for: 'Waiting for',
 };
 
 export function fieldLabel(field: string): string {
@@ -133,6 +167,12 @@ export function describeValue(
       return Array.isArray(value) && value.length > 0 ? value.join(', ') : 'None';
     case 'due_date':
       return typeof value === 'string' ? dayLabel(value) : 'No date';
+    case 'created': {
+      const title = typeof value === 'object' && value !== null ? (value as { title?: unknown }).title : null;
+      return typeof title === 'string' ? `“${title}”` : 'Not there';
+    }
+    case 'waiting_for':
+      return typeof value === 'string' ? value : 'No one';
     default:
       return typeof value === 'string' ? `“${value}”` : value == null ? 'None' : JSON.stringify(value);
   }
@@ -149,8 +189,14 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
-/** Whether an applied change can still be undone: active, and the field still shows the AI's value. */
+/**
+ * Whether an applied change can still be undone: active, and the field still shows the AI's
+ * value. A task the AI created can be undone (deleted) while it is live.
+ */
 export function canUndo(change: AiChange, task: Task | undefined): boolean {
+  if (isCreated(change)) {
+    return change.kind === 'applied' && change.status === 'active' && task !== undefined && !task.deletedAt;
+  }
   return (
     !isRollover(change) &&
     change.kind === 'applied' && change.status === 'active' && task !== undefined && sameValue(taskValue(task, change.field), change.after)
@@ -173,7 +219,10 @@ export function aiFieldsOf(task: Task, changes: AiChange[]): Map<string, AiChang
  * against (review F2). The server closes stale ones too; this covers edits not yet synced.
  */
 export function suggestionFresh(change: AiChange, task: Task | undefined): boolean {
-  return task !== undefined && !task.deletedAt && sameValue(taskValue(task, change.field), change.before);
+  if (task === undefined || task.deletedAt) return false;
+  // "Keep?" is about the task itself: open while it is live.
+  if (change.field === KEEP_FIELD) return true;
+  return sameValue(taskValue(task, change.field), change.before);
 }
 
 /** Open suggestions on live tasks whose field has not moved on since, newest first. */

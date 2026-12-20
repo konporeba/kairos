@@ -497,33 +497,33 @@ Add the fallback for meetings Wispr didn't record (or while it's disconnected), 
 
 #### Automated
 
-- [x] 2.1 Migrations apply cleanly: `npm run db:reset`
-- [x] 2.2 DB tests pass (import idempotency, waiting-for/follow-up, suggestions, fallback at attempt 3, RLS): `npm run test:db`
-- [x] 2.3 Function tests pass (extract, sweep, settle rule, connected-at cut-off, 5-per-run cap, expiry → failed run): `npm run test:functions`
-- [x] 2.4 Unit tests pass (`JOBS` entry): `npm test`
-- [x] 2.5 Type checking passes: `npm run typecheck`
-- [x] 2.6 Linting passes: `npx expo lint`
+- [x] 2.1 Migrations apply cleanly: `npm run db:reset` — 8d94cbe
+- [x] 2.2 DB tests pass (import idempotency, waiting-for/follow-up, suggestions, fallback at attempt 3, RLS): `npm run test:db` — 8d94cbe
+- [x] 2.3 Function tests pass (extract, sweep, settle rule, connected-at cut-off, 5-per-run cap, expiry → failed run): `npm run test:functions` — 8d94cbe
+- [x] 2.4 Unit tests pass (`JOBS` entry): `npm test` — 8d94cbe
+- [x] 2.5 Type checking passes: `npm run typecheck` — 8d94cbe
+- [x] 2.6 Linting passes: `npx expo lint` — 8d94cbe
 
 #### Manual
 
-- [x] 2.7 Golden set: `npm run eval:meetings` gets every owner class right on ≥ 9 of 10 cases
-- [x] 2.8 Production: a real meeting becomes a task and a waiting-for task within ~30 min, with no duplicates after later runs
-- [x] 2.9 The job shows as healthy; a revoked token shows "sign-in expired" and a failed job
+- [x] 2.7 Golden set: `npm run eval:meetings` gets every owner class right on ≥ 9 of 10 cases — 8d94cbe
+- [x] 2.8 Production: a real meeting becomes a task and a waiting-for task within ~30 min, with no duplicates after later runs — 8d94cbe
+- [x] 2.9 The job shows as healthy; a revoked token shows "sign-in expired" and a failed job — 8d94cbe
 
 ### Phase 3: In-app surfaces
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass (entity, undo-created, keep, waiting-for accept): `npm test`
-- [ ] 3.2 DB tests pass (owner writes to `meeting_notes` limited to paste fields): `npm run test:db`
-- [ ] 3.3 Type checking passes: `npm run typecheck`
-- [ ] 3.4 Linting passes: `npx expo lint`
-- [ ] 3.5 Web build succeeds: `npm run build:web`
+- [x] 3.1 Unit tests pass (entity, undo-created, keep, waiting-for accept): `npm test`
+- [x] 3.2 DB tests pass (owner writes to `meeting_notes` limited to paste fields): `npm run test:db`
+- [x] 3.3 Type checking passes: `npm run typecheck`
+- [x] 3.4 Linting passes: `npx expo lint`
+- [x] 3.5 Web build succeeds: `npm run build:web`
 
 #### Manual
 
-- [ ] 3.6 On `npm run web`: source section, Keep/Delete, "Waiting for Anna?" accept and Undo in AI activity all behave as described
-- [ ] 3.7 On the iPhone after deploy, a real meeting's tasks show their source and link to the card
+- [x] 3.6 On `npm run web`: source section, Keep/Delete, "Waiting for Anna?" accept and Undo in AI activity all behave as described
+- [x] 3.7 On the iPhone after deploy, a real meeting's tasks show their source and link to the card
 
 ### Phase 4: Paste notes and Re-read
 

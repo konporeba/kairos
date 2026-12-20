@@ -120,7 +120,7 @@ function NewItem() {
 /** All tasks, the Inbox, folders with their lists, lists outside folders, and tags. */
 export default function ListsScreen() {
   const theme = useTheme();
-  const { tasks, folders, lists, tags } = useTasks();
+  const { tasks, folders, lists, tags, meetingNotes } = useTasks();
   const tree = listTree(folders, lists, tasks);
   const tagEntries = tagCounts(tags, tasks);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -138,6 +138,7 @@ export default function ListsScreen() {
       <NavRow label="All tasks" count={tree.all} href="/lists/all" />
       <NavRow label="Inbox" count={tree.inbox} href="/lists/inbox" />
       <NavRow label="Waiting" count={tasks.filter(isWaiting).length} href="/waiting" />
+      <NavRow label="Meetings" count={meetingNotes.length} href="/meeting-notes" />
 
       {tree.folders.map(({ folder, lists: inFolder }) => {
         const open = !collapsed.has(folder.id);

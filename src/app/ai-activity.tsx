@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { MeetingSuggestion } from '@/components/ai-suggestions';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -13,9 +14,12 @@ import {
   canUndo,
   describeValue,
   fieldLabel,
+  isCreated,
+  isMeetingSuggestion,
   pendingSuggestions,
   recentApplied,
 } from '@/lib/ai-changes';
+import { noteLabel } from '@/lib/meeting-notes';
 import { type AiLearning, fetchAiLearning, groupLabel } from '@/lib/ai-api';
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -35,7 +39,7 @@ const STATUS_LABEL: Partial<Record<AiChange['status'], string>> = { undone: 'Und
 /** Every change the AI made (with Undo) and every suggestion waiting for one tap (FR-007, FR-008). */
 export default function AiActivityScreen() {
   const theme = useTheme();
-  const { tasks, lists, tags, aiChanges, taskById, undoAi, acceptSuggestion, dismissSuggestion } = useTasks();
+  const { tasks, lists, tags, aiChanges, taskById, meetingNotes, undoAi, acceptSuggestion, dismissSuggestion } = useTasks();
   const [note, setNote] = useState<string | null>(null);
   const [learning, setLearning] = useState<AiLearning | null>(null);
 
@@ -55,6 +59,16 @@ export default function AiActivityScreen() {
   const groups = recentApplied(aiChanges);
   const value = (c: AiChange, v: unknown) => describeValue(c.field, v, lists, tags);
   const titleOf = (c: AiChange) => taskById.get(c.rowId)?.title ?? 'A task no longer on this device';
+  /** A group's heading: the task, or for tasks made from a meeting (S-12) "Created from …". */
+  const headingOf = (group: AiChange[]) => {
+    if (!group.some(isCreated)) return titleOf(group[0]);
+    const noteId = group[0].batchId ?? taskById.get(group[0].rowId)?.meetingNoteId;
+    const note = meetingNotes.find((n) => n.id === noteId);
+    return `Created from ${note ? noteLabel(note, new Date()) : 'a meeting'}`;
+  };
+  /** One logged change as a line: a created task by its title, a field as before → after. */
+  const lineOf = (c: AiChange) =>
+    isCreated(c) ? `Task: ${value(c, c.after)}` : `${fieldLabel(c.field)}: ${value(c, c.before)} → ${value(c, c.after)}`;
 
   async function undo(ids: string[]) {
     const { changedSince } = await undoAi(ids);
@@ -98,22 +112,28 @@ export default function AiActivityScreen() {
                 <Pressable role="link" onPress={() => router.push(`/task/${c.rowId}`)}>
                   <ThemedText type="smallBold">{titleOf(c)}</ThemedText>
                 </Pressable>
-                <ThemedText type="small">
-                  {fieldLabel(c.field)}: {value(c, c.before)} → {value(c, c.after)}
-                  {c.confidence !== null ? ` (${Math.round(c.confidence * 100)}% sure)` : ''}
-                </ThemedText>
-                <View style={styles.row}>
-                  <Pressable role="button" onPress={() => void acceptSuggestion(c.id)}>
-                    <ThemedText type="smallBold" style={{ color: theme.accent }}>
-                      Accept
+                {isMeetingSuggestion(c) ? (
+                  <MeetingSuggestion change={c} />
+                ) : (
+                  <>
+                    <ThemedText type="small">
+                      {fieldLabel(c.field)}: {value(c, c.before)} → {value(c, c.after)}
+                      {c.confidence !== null ? ` (${Math.round(c.confidence * 100)}% sure)` : ''}
                     </ThemedText>
-                  </Pressable>
-                  <Pressable role="button" onPress={() => void dismissSuggestion(c.id)}>
-                    <ThemedText type="small" themeColor="textSecondary">
-                      Dismiss
-                    </ThemedText>
-                  </Pressable>
-                </View>
+                    <View style={styles.row}>
+                      <Pressable role="button" onPress={() => void acceptSuggestion(c.id)}>
+                        <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                          Accept
+                        </ThemedText>
+                      </Pressable>
+                      <Pressable role="button" onPress={() => void dismissSuggestion(c.id)}>
+                        <ThemedText type="small" themeColor="textSecondary">
+                          Dismiss
+                        </ThemedText>
+                      </Pressable>
+                    </View>
+                  </>
+                )}
               </View>
             ))
           )}
@@ -132,7 +152,7 @@ export default function AiActivityScreen() {
                 <View key={group[0].batchId ?? group[0].id} style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
                   <View style={styles.row}>
                     <Pressable role="link" style={styles.grow} onPress={() => router.push(`/task/${group[0].rowId}`)}>
-                      <ThemedText type="smallBold">{titleOf(group[0])}</ThemedText>
+                      <ThemedText type="smallBold">{headingOf(group)}</ThemedText>
                     </Pressable>
                     <ThemedText type="small" themeColor="textSecondary">
                       {when(group[0].createdAt)}
@@ -140,11 +160,13 @@ export default function AiActivityScreen() {
                   </View>
                   {group.map((c) => {
                     const target = taskById.get(c.rowId);
-                    const status = canUndo(c, target) ? null : (STATUS_LABEL[c.status] ?? 'Changed since');
+                    const status = canUndo(c, target)
+                      ? null
+                      : (STATUS_LABEL[c.status] ?? (isCreated(c) ? 'Deleted' : 'Changed since'));
                     return (
                       <View key={c.id} style={styles.row}>
                         <ThemedText type="small" style={styles.grow}>
-                          {fieldLabel(c.field)}: {value(c, c.before)} → {value(c, c.after)}
+                          {lineOf(c)}
                         </ThemedText>
                         {status ? (
                           <ThemedText type="small" themeColor="textSecondary">

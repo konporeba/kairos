@@ -93,6 +93,8 @@ function fakeApi() {
           followUpOn: pick('follow_up_on', 'followUpOn', null),
           followUpCount: pick('follow_up_count', 'followUpCount', 0),
           followedUpOn: pick('followed_up_on', 'followedUpOn', null),
+          meetingNoteId: pick('meeting_note_id', 'meetingNoteId', null),
+          sourceQuote: pick('source_quote', 'sourceQuote', null),
           fieldEditedAt: { ...existing?.fieldEditedAt, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.edited_at])) },
           fieldSource: { ...existing?.fieldSource, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.source])) },
         });
@@ -192,7 +194,7 @@ describe('task sync', () => {
     // The failed refetch is retried even though nothing is queued.
     const fetch = jest.spyOn(server.api, 'fetchRows');
     await jest.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
-    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan']); // one retry run
+    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan', 'meeting_note']); // one retry run
     expect(sync.getState().syncState).toBe('idle');
     sync.stop();
   });
@@ -940,7 +942,7 @@ describe('AI change log (S-04)', () => {
     id: T1, title: 'Call Bob about the invoice', rawInput: 'call bob re invoce', dueDate: null, dueTime: null,
     important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null,
     listId: uuidOf(801), tagIds: [], parentId: null, checklist: [], keywords: ['invoice'], completedAt: null,
-    deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, capturedAt: '2026-12-14T09:00:00.000Z',
+    deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, capturedAt: '2026-12-14T09:00:00.000Z',
     fieldEditedAt: { title: '2026-12-14T09:01:00.000Z', list_id: '2026-12-14T09:01:00.000Z', keywords: '2026-12-14T09:01:00.000Z' },
     fieldSource: { title: 'ai', list_id: 'ai', keywords: 'ai' },
   };
@@ -1035,6 +1037,88 @@ describe('AI change log (S-04)', () => {
     expect(await sync.acceptSuggestion('s1')).toBe(true);
     expect([...sync.getState().tasks[0].tagIds].sort()).toEqual([tagA, tagB].sort());
     sync.stop();
+  });
+});
+
+describe('Meeting tasks in the AI log (S-12)', () => {
+  const T1 = uuidOf(951);
+  const NOTE = uuidOf(952);
+  const base: Task = {
+    id: T1, title: 'Check pricing', rawInput: 'Tom will check pricing', dueDate: '2026-12-15', dueTime: null,
+    important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null, listId: uuidOf(801), tagIds: [],
+    parentId: null, checklist: [], keywords: [], completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [],
+    repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null,
+    meetingNoteId: NOTE, sourceQuote: 'Tom will check pricing', capturedAt: '2026-12-14T09:00:00.000Z',
+    fieldEditedAt: { title: '2026-12-14T09:00:00.000Z', list_id: '2026-12-14T09:01:00.000Z' }, fieldSource: { title: 'ai', list_id: 'ai' },
+  };
+  const log = (id: string, field: string, after: unknown, kind: AiChange['kind'] = 'suggested'): AiChange => ({
+    id, rowId: T1, field, before: null, after, confidence: 0.5, model: 'claude-haiku-5-5', kind, status: 'active', batchId: NOTE,
+    createdAt: '2026-12-14T09:00:00.000Z', fieldEditedAt: {}, fieldSource: {},
+  });
+
+  async function withLog(changes: AiChange[], task: Task = base) {
+    const store = createLocalStore(memoryKeyValue());
+    await store.saveRows(OWNER, 'task', [task], '2026-12-14T09:02:00.000Z');
+    await store.saveRows(OWNER, 'ai_change', changes, '2026-12-14T09:02:00.000Z');
+    const server = fakeApi();
+    server.setSession(false);
+    let n = 0;
+    const sync = createSyncEngine({ ownerId: OWNER, store, api: server.api, now: () => new Date(2026, 11, 14, 10, 0), newId: () => `c-${++n}` });
+    await sync.ready;
+    return { sync, store };
+  }
+
+  it('undoing a created task deletes it as the owner, and skips its other AI fields', async () => {
+    const { sync, store } = await withLog([
+      log('a1', 'created', { title: 'Check pricing' }, 'applied'),
+      { ...log('a2', 'list_id', uuidOf(801), 'applied'), batchId: 'sort-1' },
+    ]);
+    expect(await sync.undoAi(['a1', 'a2'])).toEqual({ undone: ['a1', 'a2'], changedSince: [] });
+    expect(sync.getState().tasks[0]).toMatchObject({ listId: uuidOf(801), fieldSource: { deleted_at: 'owner' } });
+    expect(sync.getState().tasks[0].deletedAt).not.toBeNull();
+    const { outbox } = await store.loadState(OWNER);
+    expect(outbox.map((c) => [c.entity, Object.keys(c.fields)])).toEqual([
+      ['task', ['deleted_at']],
+      ['ai_change', ['status']],
+      ['ai_change', ['status']],
+    ]);
+    // Deleted: nothing left to undo.
+    expect(await sync.undoAi(['a1'])).toEqual({ undone: [], changedSince: [] });
+    sync.stop();
+  });
+
+  it('Keep leaves the task as it is; Delete deletes it; both close the suggestion', async () => {
+    const kept = await withLog([log('s1', 'keep', true)]);
+    expect(await kept.sync.acceptSuggestion('s1')).toBe(true);
+    expect(kept.sync.getState().tasks[0]).toMatchObject({ deletedAt: null, title: 'Check pricing' });
+    expect(kept.sync.getState().aiChanges[0].status).toBe('accepted');
+    const { outbox } = await kept.store.loadState(OWNER);
+    expect(outbox.map((c) => c.entity)).toEqual(['ai_change']);
+    kept.sync.stop();
+
+    const gone = await withLog([log('s1', 'keep', true)]);
+    expect(await gone.sync.deleteSuggestedTask('s1')).toEqual([]);
+    expect(gone.sync.getState().tasks[0].deletedAt).not.toBeNull();
+    expect(gone.sync.getState().aiChanges[0].status).toBe('accepted');
+    expect(await gone.sync.deleteSuggestedTask('s1')).toBeNull();
+    gone.sync.stop();
+  });
+
+  it('"Waiting for Anna?" accepted starts waiting with the manual follow-up rule', async () => {
+    const { sync } = await withLog([log('s1', 'waiting_for', 'Anna')]);
+    expect(await sync.acceptSuggestion('s1')).toBe(true);
+    // Due tomorrow (15 Dec): sooner than +3 days (17 Dec).
+    expect(sync.getState().tasks[0]).toMatchObject({ waitingFor: 'Anna', followUpOn: '2026-12-15', fieldSource: { waiting_for: 'owner', follow_up_on: 'owner' } });
+    expect(sync.getState().aiChanges[0].status).toBe('accepted');
+    sync.stop();
+  });
+
+  it('"Someone else\'s?" needs a name; the owner\'s choice wins over the AI\'s', async () => {
+    const none = await withLog([log('s1', 'waiting_for', null)], { ...base, dueDate: null });
+    expect(await none.sync.acceptSuggestion('s1')).toBe(false);
+    expect(await none.sync.acceptSuggestion('s1', ' Tom ')).toBe(true);
+    expect(none.sync.getState().tasks[0]).toMatchObject({ waitingFor: 'Tom', followUpOn: '2026-12-17' });
+    none.sync.stop();
   });
 });
 
@@ -1209,7 +1293,7 @@ describe('Repeating tasks (S-10)', () => {
     important: true, urgent: null, startDate: null, startTime: null, durationMinutes: 60,
     listId: LIST, tagIds: [], parentId: null, checklist: [{ id: 'c1', text: 'towel', done: true }],
     keywords: [], completedAt: null, deletedAt: null, boardStatus: 'doing',
-    reminders: [{ minutes: 15 }], repeatRule: RULE, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null,
+    reminders: [{ minutes: 15 }], repeatRule: RULE, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null,
     capturedAt: '2026-12-01T09:00:00.000Z',
     fieldEditedAt: { list_id: '2026-12-01T09:00:05.000Z', important: '2026-12-01T09:00:00.000Z' },
     fieldSource: { list_id: 'ai', important: 'owner', duration_minutes: 'owner', repeat_rule: 'owner' },

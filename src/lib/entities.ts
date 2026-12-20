@@ -2,6 +2,7 @@
 import { type AiChange, aiChangeEntity } from '@/lib/ai-changes';
 import { type DayPlan, dayPlanEntity } from '@/lib/day-plans';
 import { type Folder, folderEntity, type List, listEntity } from '@/lib/lists';
+import { type MeetingNote, meetingNoteEntity } from '@/lib/meeting-notes';
 import { type Meeting, meetingEntity } from '@/lib/meetings';
 import { type Postponement, postponementEntity } from '@/lib/postponements';
 import { type Settings, settingEntity } from '@/lib/settings';
@@ -22,6 +23,7 @@ export type EntityRows = {
   day_plan: DayPlan[];
   postponement: Postponement[];
   week_plan: WeekPlan[];
+  meeting_note: MeetingNote[];
 };
 
 export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } = {
@@ -35,10 +37,11 @@ export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } =
   day_plan: dayPlanEntity,
   postponement: postponementEntity,
   week_plan: weekPlanEntity,
+  meeting_note: meetingNoteEntity,
 };
 
 export const ENTITY_NAMES = Object.keys(ENTITIES) as EntityName[];
 
 export function emptyRows(): EntityRows {
-  return { folder: [], list: [], tag: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [], postponement: [], week_plan: [] };
+  return { folder: [], list: [], tag: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [], postponement: [], week_plan: [], meeting_note: [] };
 }
