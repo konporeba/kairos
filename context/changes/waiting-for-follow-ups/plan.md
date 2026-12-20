@@ -528,6 +528,6 @@ The migrations only add columns with defaults: existing tasks are not waiting. C
 
 #### Manual
 
-- [ ] 5.3 A follow-up push arrives on the iPhone Home Screen app at the set time
-- [ ] 5.4 Follow up actions work from Today on the iPhone
+- [x] 5.3 A follow-up push arrives on the iPhone Home Screen app at the set time
+- [x] 5.4 Follow up actions work from Today on the iPhone
 - [x] 5.5 Existing reminders still arrive
