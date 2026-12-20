@@ -347,31 +347,31 @@ Additive: a new table with no backfill. Existing tasks are unaffected until the 
 
 #### Automated
 
-- [x] 2.1 Migration applies cleanly: `npm run db:reset`
-- [x] 2.2 Database tests pass: `npm run test:db` (new `week_plans.test.sql`; `rls_guard` still green)
-- [x] 2.3 Unit tests pass: `npm test`
-- [x] 2.4 Type checking passes: `npm run typecheck`
-- [x] 2.5 Linting passes: `npx expo lint`
+- [x] 2.1 Migration applies cleanly: `npm run db:reset` — cfd05aa
+- [x] 2.2 Database tests pass: `npm run test:db` (new `week_plans.test.sql`; `rls_guard` still green) — cfd05aa
+- [x] 2.3 Unit tests pass: `npm test` — cfd05aa
+- [x] 2.4 Type checking passes: `npm run typecheck` — cfd05aa
+- [x] 2.5 Linting passes: `npx expo lint` — cfd05aa
 
 #### Manual
 
-- [x] 2.6 With `npm run web` against the local stack, a saved week plan row reaches the server and comes back after clearing local data
+- [x] 2.6 With `npm run web` against the local stack, a saved week plan row reaches the server and comes back after clearing local data — cfd05aa
 
 ### Phase 3: Week plan screen
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass: `npm test`
-- [ ] 3.2 Type checking passes: `npm run typecheck`
-- [ ] 3.3 Linting passes: `npx expo lint`
-- [ ] 3.4 Web build succeeds: `npm run build:web`
+- [x] 3.1 Unit tests pass: `npm test`
+- [x] 3.2 Type checking passes: `npm run typecheck`
+- [x] 3.3 Linting passes: `npx expo lint`
+- [x] 3.4 Web build succeeds: `npm run build:web`
 
 #### Manual
 
-- [ ] 3.5 Screen lists tomorrow through +6 with reasons; Q2 in best hours on earliest days; too-large due task under "Doesn't fit this week"
-- [ ] 3.6 Move and leave out change the preview; Approve sets start dates; Undo restores everything
-- [ ] 3.7 After approval, a new undated important task shows "1 new"; re-approving places only it
-- [ ] 3.8 Reads cleanly and every control is tappable at phone width
+- [x] 3.5 Screen lists tomorrow through +6 with reasons; Q2 in best hours on earliest days; too-large due task under "Doesn't fit this week"
+- [x] 3.6 Move and leave out change the preview; Approve sets start dates; Undo restores everything
+- [x] 3.7 After approval, a new undated important task shows "1 new"; re-approving places only it
+- [x] 3.8 Reads cleanly and every control is tappable at phone width
 
 ### Phase 4: Calendar shows planned blocks
 

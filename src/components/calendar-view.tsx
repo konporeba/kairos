@@ -146,6 +146,11 @@ export function CalendarView({ now }: { now: Date }) {
           <Choice label="Day" selected={mode === 'day'} onPress={() => choose('day')} />
           <Choice label={wide ? 'Week' : '3 days'} selected={mode === 'multi'} onPress={() => choose('multi')} />
         </View>
+        <Pressable role="link" onPress={() => router.push('/week-plan')}>
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            Plan next 7 days
+          </ThemedText>
+        </Pressable>
       </View>
 
       {editing && editedMeeting ? (

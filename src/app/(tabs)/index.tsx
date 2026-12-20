@@ -17,6 +17,7 @@ import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
+import { useWeekPlan } from '@/hooks/use-week-plan';
 import { buildDayPlan, canMove, dayIsOver, movedOrder, needsApproval, pinFits, plannedOrder } from '@/lib/day-plan';
 import { minutesOf } from '@/lib/settings';
 import { planFor } from '@/lib/day-plans';
@@ -43,7 +44,7 @@ function freeLabel(minutes: number): string {
  */
 export default function TodayScreen() {
   const theme = useTheme();
-  const { tasks, meetings, dayPlans, settings, loaded, saveDayPlan } = useTasks();
+  const { tasks, meetings, dayPlans, settings, weekPlan, loaded, saveDayPlan } = useTasks();
   const now = useNow();
   const date = localDay(now);
   const stored = useMemo(() => planFor(dayPlans, date), [dayPlans, date]);
@@ -55,6 +56,8 @@ export default function TodayScreen() {
     () => overloadOf({ tasks, meetings, settings, plan: stored, now }, plan),
     [tasks, meetings, settings, stored, now, plan],
   );
+  const week = useWeekPlan(now, undefined, plan);
+  const weekNew = weekPlan?.approvedAt ? week.newTaskIds.length : 0;
   const over = dayIsOver(plan, now);
   const unapproved = needsApproval(plan, stored);
   const hasTasks = plan.slots.some((s) => s.kind === 'task') || plan.overflow.length > 0;
@@ -123,6 +126,11 @@ export default function TodayScreen() {
               </ThemedText>
             )
           ) : null}
+          <Link href="/week-plan" accessibilityHint="Review and approve where the coming days' tasks go">
+            <ThemedText type="small" style={{ color: theme.accent }}>
+              Plan next 7 days{weekNew > 0 ? ` · ${weekNew} new` : ''}
+            </ThemedText>
+          </Link>
         </>
       }>
       {editing === 'new' || editedMeeting ? (

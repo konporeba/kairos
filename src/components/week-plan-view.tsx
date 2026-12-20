@@ -1,0 +1,412 @@
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Choice, choiceStyles } from '@/components/choice';
+import { TaskRow } from '@/components/task-row';
+import { ThemedText } from '@/components/themed-text';
+import { showUndo } from '@/components/undo-toast';
+import { Spacing } from '@/constants/theme';
+import { useTasks } from '@/hooks/use-tasks';
+import { useTheme } from '@/hooks/use-theme';
+import { useWeekPlan } from '@/hooks/use-week-plan';
+import { dayLabel } from '@/lib/calendar-import';
+import { formatMinutes } from '@/lib/overload';
+import type { PendingTask } from '@/lib/tasks';
+import { needsWeekApproval, shortDay, type WeekDay, type WeekDraft, type WeekTaskSlot } from '@/lib/week-plan';
+import type { WeekPlanFields } from '@/lib/week-plans';
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The Week plan screen's content (S-09, FR-022): the next 7 days, each with its tasks in preview
+ * time order and a one-line reason; then what doesn't fit and what was left out. The owner moves
+ * a proposed task to another day or leaves it out (a draft, kept until the screen closes), and
+ * Approve writes each proposed task's start date as the owner's change, with Undo. A task that
+ * already has its day changes day at once.
+ */
+export function WeekPlanView({ now }: { now: Date }) {
+  const theme = useTheme();
+  const { weekPlan: stored, update, saveWeekPlan } = useTasks();
+  const [draft, setDraft] = useState<WeekDraft>({});
+  const [showLeftOut, setShowLeftOut] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const plan = useWeekPlan(now, draft);
+  const workDays = plan.days.filter((d) => d.workDay).map((d) => d.date);
+  const otherDays = plan.days.filter((d) => !d.workDay).map((d) => d.date);
+  const dayChoices = [...workDays, ...otherDays];
+  const drafted = Object.keys(draft).length > 0;
+  const canApprove = drafted || needsWeekApproval(plan, stored);
+  const storedOut = new Set(stored?.approvedAt ? stored.leftOut : []);
+
+  const setChoice = (taskId: string, choice: WeekDraft[string] | null) =>
+    setDraft((d) => {
+      const next = { ...d };
+      if (choice === null) delete next[taskId];
+      else next[taskId] = choice;
+      return next;
+    });
+
+  async function approve() {
+    const proposals = plan.proposals;
+    const before: WeekPlanFields = {
+      first_day: stored?.firstDay ?? null,
+      approved_at: stored?.approvedAt ?? null,
+      task_ids: stored?.taskIds ?? [],
+      left_out: stored?.leftOut ?? [],
+    };
+    try {
+      for (const p of proposals) await update(p.taskId, { start_date: p.day });
+      await saveWeekPlan({
+        first_day: plan.days[0].date,
+        approved_at: new Date().toISOString(),
+        task_ids: plan.candidateIds,
+        left_out: plan.leftOut.map((t) => t.id),
+      });
+    } catch {
+      setProblem("Couldn't save on this device. Try again.");
+      return;
+    }
+    setProblem(null);
+    setDraft({});
+    const days = new Set(proposals.map((p) => p.day)).size;
+    const message =
+      proposals.length > 0
+        ? `Planned ${plural(proposals.length, 'task')} over ${plural(days, 'day')}`
+        : 'Week plan approved';
+    showUndo(message, () => {
+      void (async () => {
+        for (const p of proposals) await update(p.taskId, { start_date: null });
+        await saveWeekPlan(before);
+      })();
+    });
+  }
+
+  async function moveKept(task: PendingTask, day: string) {
+    const previous = task.startDate;
+    if (previous === day) return;
+    try {
+      await update(task.id, { start_date: day });
+    } catch {
+      setProblem("Couldn't save on this device. Try again.");
+      return;
+    }
+    showUndo(`Moved to ${shortDay(day)}`, () => void update(task.id, { start_date: previous }));
+  }
+
+  const link = (label: string, onPress: () => void, a11y?: string) => (
+    <Pressable key={label} role="button" accessibilityLabel={a11y ?? label} hitSlop={6} onPress={onPress}>
+      <ThemedText type="small" style={{ color: theme.accent }}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+
+  return (
+    <View style={styles.wrap}>
+      <View style={styles.approveRow}>
+        <Pressable
+          role="button"
+          disabled={!canApprove}
+          aria-disabled={!canApprove}
+          accessibilityHint="Sets each planned task's start day; times re-flow each morning"
+          onPress={() => void approve()}
+          style={[styles.approve, { backgroundColor: canApprove ? theme.accent : theme.backgroundSelected }]}>
+          <ThemedText type="smallBold" style={{ color: canApprove ? theme.onAccent : theme.textSecondary }}>
+            {stored?.approvedAt ? 'Approve again' : 'Approve plan'}
+          </ThemedText>
+        </Pressable>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.grow}>
+          {canApprove
+            ? `${plural(plan.proposals.length, 'task')} to plan${plan.newTaskIds.length > 0 && stored?.approvedAt ? ` · ${plan.newTaskIds.length} new` : ''}`
+            : '✓ Week plan approved'}
+        </ThemedText>
+      </View>
+      {problem ? (
+        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+          {problem}
+        </ThemedText>
+      ) : null}
+
+      {plan.days.map((day) => (
+        <DaySection
+          key={day.date}
+          day={day}
+          now={now}
+          dayChoices={dayChoices}
+          onChoose={(task, choice) => setChoice(task.id, choice)}
+          onMoveKept={(task, d) => void moveKept(task, d)}
+          draft={draft}
+        />
+      ))}
+
+      {plan.doesntFit.length > 0 ? (
+        <View style={styles.section}>
+          <ThemedText type="smallBold">Doesn&apos;t fit this week</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Due in the next 7 days, but no free gap is long enough before the deadline. Open one to shorten, split or move it.
+          </ThemedText>
+          {plan.doesntFit.map((task) => (
+            <TaskRow key={task.id} task={task} now={now} />
+          ))}
+        </View>
+      ) : null}
+
+      {plan.leftOut.length > 0 ? (
+        <View style={styles.section}>
+          <Pressable
+            role="button"
+            accessibilityState={{ expanded: showLeftOut }}
+            onPress={() => setShowLeftOut((v) => !v)}>
+            <ThemedText type="smallBold">
+              {showLeftOut ? '▾' : '▸'} Left out ({plan.leftOut.length})
+            </ThemedText>
+          </Pressable>
+          {showLeftOut
+            ? plan.leftOut.map((task) => (
+                <View key={task.id}>
+                  <TaskRow task={task} now={now} />
+                  <View style={styles.actions}>
+                    {link(
+                      'Add back',
+                      () => setChoice(task.id, storedOut.has(task.id) ? 'in' : null),
+                      `Add back: ${task.title}`,
+                    )}
+                  </View>
+                </View>
+              ))
+            : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function DaySection({
+  day,
+  now,
+  dayChoices,
+  draft,
+  onChoose,
+  onMoveKept,
+}: {
+  day: WeekDay<PendingTask>;
+  now: Date;
+  dayChoices: string[];
+  draft: WeekDraft;
+  onChoose: (task: PendingTask, choice: WeekDraft[string] | null) => void;
+  onMoveKept: (task: PendingTask, day: string) => void;
+}) {
+  const theme = useTheme();
+  const status =
+    day.overMinutes > 0
+      ? `Over by ${formatMinutes(day.overMinutes)}`
+      : day.workDay
+        ? `${formatMinutes(day.freeMinutes)} free`
+        : 'Not a work day';
+  const empty = day.slots.length === 0 && day.unslotted.length === 0;
+
+  return (
+    <View style={styles.section}>
+      <View style={[styles.dayHead, { borderBottomColor: theme.backgroundSelected }]}>
+        <ThemedText type="smallBold">{dayLabel(day.date)}</ThemedText>
+        <ThemedText type="small" style={day.overMinutes > 0 ? { color: theme.accent } : undefined} themeColor="textSecondary">
+          {status}
+        </ThemedText>
+      </View>
+      {empty ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Nothing planned
+        </ThemedText>
+      ) : null}
+      {day.slots.map((slot) =>
+        slot.kind === 'meeting' ? (
+          <View key={slot.meeting.id} style={styles.slot}>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.time}>
+              {slot.start}–{slot.end}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.grow}>
+              {slot.meeting.title || 'Meeting'} · busy
+            </ThemedText>
+          </View>
+        ) : (
+          <TaskSlotView
+            key={slot.task.id}
+            slot={slot}
+            date={day.date}
+            now={now}
+            dayChoices={dayChoices}
+            drafted={slot.task.id in draft}
+            onChoose={onChoose}
+            onMoveKept={onMoveKept}
+          />
+        ),
+      )}
+      {day.unslotted.map((slot) => (
+        <TaskSlotView
+          key={slot.task.id}
+          slot={slot}
+          date={day.date}
+          now={now}
+          dayChoices={dayChoices}
+          drafted={slot.task.id in draft}
+          onChoose={onChoose}
+          onMoveKept={onMoveKept}
+        />
+      ))}
+    </View>
+  );
+}
+
+function TaskSlotView({
+  slot,
+  date,
+  now,
+  dayChoices,
+  drafted,
+  onChoose,
+  onMoveKept,
+}: {
+  slot: WeekTaskSlot<PendingTask>;
+  date: string;
+  now: Date;
+  dayChoices: string[];
+  drafted: boolean;
+  onChoose: (task: PendingTask, choice: WeekDraft[string] | null) => void;
+  onMoveKept: (task: PendingTask, day: string) => void;
+}) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const task = slot.task;
+  const draftable = slot.kind === 'proposed' || slot.kind === 'moved';
+  const movable = draftable || (slot.kind === 'kept' && !slot.fixed);
+  const time = slot.start ? `~${slot.start}–${slot.end}` : 'No gap';
+  const notes = [slot.reason, slot.estimated ? '~30m' : null, slot.isNew ? 'New' : null].filter(Boolean).join(' · ');
+
+  const choose = (day: string) => {
+    setOpen(false);
+    if (draftable) onChoose(task, day);
+    else onMoveKept(task, day);
+  };
+
+  return (
+    <View style={styles.taskBlock}>
+      <TaskRow task={task} now={now} />
+      <View style={styles.meta}>
+        <ThemedText
+          type="small"
+          themeColor="textSecondary"
+          style={!slot.start ? { color: theme.accent } : undefined}
+          accessibilityLabel={slot.start ? `planned ${slot.start} to ${slot.end}, time not fixed` : 'no free gap that day'}>
+          {time}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.grow}>
+          {notes}
+        </ThemedText>
+        {movable ? (
+          <Pressable
+            role="button"
+            accessibilityLabel={`${draftable ? 'Change' : 'Move'} day: ${task.title}`}
+            accessibilityState={{ expanded: open }}
+            hitSlop={8}
+            onPress={() => setOpen((v) => !v)}>
+            <ThemedText type="small" style={{ color: theme.accent }}>
+              {draftable ? 'Change' : 'Move to…'}
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
+      {open ? (
+        <View style={styles.picker}>
+          <View role="radiogroup" aria-label={`Day for ${task.title}`} style={choiceStyles.choices}>
+            {dayChoices.map((d) => (
+              <Choice key={d} label={shortDay(d)} selected={d === date} onPress={() => choose(d)} />
+            ))}
+          </View>
+          {draftable ? (
+            <View style={styles.actions}>
+              <Pressable
+                role="button"
+                accessibilityLabel={`Leave out: ${task.title}`}
+                onPress={() => (setOpen(false), onChoose(task, 'out'))}>
+                <ThemedText type="small" style={{ color: theme.accent }}>
+                  Leave out
+                </ThemedText>
+              </Pressable>
+              {drafted ? (
+                <Pressable
+                  role="button"
+                  accessibilityLabel={`Let the plan choose: ${task.title}`}
+                  onPress={() => (setOpen(false), onChoose(task, null))}>
+                  <ThemedText type="small" style={{ color: theme.accent }}>
+                    Let the plan choose
+                  </ThemedText>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    gap: Spacing.two,
+  },
+  approveRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: Spacing.three,
+  },
+  approve: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: Spacing.two,
+  },
+  section: {
+    gap: Spacing.one,
+    paddingTop: Spacing.three,
+  },
+  dayHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    gap: Spacing.two,
+    paddingBottom: Spacing.one,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  slot: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    paddingVertical: Spacing.one,
+  },
+  time: {
+    minWidth: 96,
+  },
+  taskBlock: {
+    paddingBottom: Spacing.one,
+  },
+  meta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingLeft: Spacing.five,
+  },
+  picker: {
+    gap: Spacing.two,
+    paddingLeft: Spacing.five,
+    paddingTop: Spacing.two,
+  },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.three,
+    paddingLeft: Spacing.five,
+  },
+  grow: {
+    flex: 1,
+  },
+});
