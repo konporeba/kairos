@@ -663,8 +663,8 @@ Ship everything still pending to production and verify the full flow on the owne
 
 #### Automated
 
-- [ ] 5.1 All checks pass locally
-- [ ] 5.2 Production CI green for the merge to main
+- [x] 5.1 All checks pass locally — 9dd7f0a
+- [x] 5.2 Production CI green for the merge to main — 9dd7f0a
 
 #### Manual
 

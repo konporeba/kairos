@@ -49,3 +49,7 @@ Implementation notes (phase 4):
 - Extra phrases beyond the plan: "every other day/week/month/year", "annually", "remind me …". Several reminders can be written (up to 3).
 - "remind 1d" on a task with no time becomes "1 day before at 09:00".
 - The Calendar's day model gained an `occurrence` block (timed) and an `upcoming` list (all day), not a `CalendarItem` type (the code has `Block`). They are added after the preview placement, so they never take a planned task's gap.
+
+Rollout (2026-12-20, owner's go-ahead in chat):
+- Production migrations 20261225090000–20261226090000 applied; `send-reminders` deployed; `VAPID_PRIVATE_JWK` and `VAPID_SUBJECT` set (subject is the app URL, not an email, since it is sent to the push services); Vault `kairos_send_reminders_url` created. Web deployed by CI at 9dd7f0a.
+- First production heartbeat: ok at 14:50 UTC; cron runs every minute without errors.
