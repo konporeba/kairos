@@ -570,7 +570,11 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       return taskId;
     },
     update: (id: string, fields: TaskFields) => task(id, fields),
-    complete: (id: string, done: boolean) => task(id, (editedAt) => ({ completed_at: done ? editedAt : null }), ['completed_at']),
+    // Reopening also puts the task back in To do (S-08), so it never reappears in Doing by surprise.
+    complete: (id: string, done: boolean) =>
+      done
+        ? task(id, (editedAt) => ({ completed_at: editedAt }), ['completed_at'])
+        : task(id, { completed_at: null, board_status: 'todo' }),
     /**
      * Deletes a task and its subtasks (subtasks first, so no device shows an orphan in between).
      * Resolves with the subtasks' ids, for Undo.

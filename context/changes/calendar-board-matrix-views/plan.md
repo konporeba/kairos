@@ -304,34 +304,34 @@ Additive column with a default; existing tasks become `todo`. The redefined `syn
 
 #### Automated
 
-- [x] 1.1 Unit tests pass
-- [x] 1.2 Type checking passes
-- [x] 1.3 Linting passes
-- [x] 1.4 Web build succeeds
+- [x] 1.1 Unit tests pass — 13b5304
+- [x] 1.2 Type checking passes — 13b5304
+- [x] 1.3 Linting passes — 13b5304
+- [x] 1.4 Web build succeeds — 13b5304
 
 #### Manual
 
-- [x] 1.5 Views opens on the matrix with the right quadrants
-- [x] 1.6 A Q2 chip moves a due-tomorrow task and it stays after reload
-- [x] 1.7 The list filter works
-- [x] 1.8 Quadrants stack on a phone and form a grid on a wide window
+- [x] 1.5 Views opens on the matrix with the right quadrants — 13b5304
+- [x] 1.6 A Q2 chip moves a due-tomorrow task and it stays after reload — 13b5304
+- [x] 1.7 The list filter works — 13b5304
+- [x] 1.8 Quadrants stack on a phone and form a grid on a wide window — 13b5304
 
 ### Phase 2: Status and board
 
 #### Automated
 
-- [ ] 2.1 Database tests pass
-- [ ] 2.2 Unit tests pass
-- [ ] 2.3 Type checking passes
-- [ ] 2.4 Linting passes
-- [ ] 2.5 Web build succeeds
+- [x] 2.1 Database tests pass
+- [x] 2.2 Unit tests pass
+- [x] 2.3 Type checking passes
+- [x] 2.4 Linting passes
+- [x] 2.5 Web build succeeds
 
 #### Manual
 
-- [ ] 2.6 Doing survives a reload
-- [ ] 2.7 Done ticks the task off, and ticking off on Today puts it in Done
-- [ ] 2.8 Moving out of Done reopens the task
-- [ ] 2.9 Columns are swipeable pages on a phone
+- [x] 2.6 Doing survives a reload
+- [x] 2.7 Done ticks the task off, and ticking off on Today puts it in Done
+- [x] 2.8 Moving out of Done reopens the task
+- [x] 2.9 Columns are swipeable pages on a phone
 
 ### Phase 3: Calendar
 

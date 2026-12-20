@@ -2,7 +2,7 @@
 // they group, and what a move writes. Pure and device-local, like the other selectors.
 import { liveListId, liveListIds, type List } from '@/lib/lists';
 import { type Quadrant, quadrantOf } from '@/lib/priority';
-import { liveParent, type Task } from '@/lib/tasks';
+import { liveParent, localDay, type Task } from '@/lib/tasks';
 
 /** The shared list filter: every list, the Inbox, or one list's id. */
 export type ListFilter = 'all' | 'inbox' | (string & {});
@@ -13,11 +13,8 @@ export type Card<T extends Task = Task> = {
   subtasks: { done: number; total: number };
 };
 
-/**
- * Open, non-deleted parent tasks (a subtask whose parent is gone shows as a card itself), each
- * with its subtask counts, kept to the filtered list (unknown or deleted lists count as Inbox).
- */
-export function openCards<T extends Task>(tasks: T[], lists: List[], filter: ListFilter): Card<T>[] {
+/** Non-deleted parent tasks the filter keeps (a subtask whose parent is gone counts as a parent), with subtask counts. */
+function parentCards<T extends Task>(tasks: T[], lists: List[], filter: ListFilter, keep: (t: T) => boolean): Card<T>[] {
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const counts = new Map<string, { done: number; total: number }>();
   const parents: T[] = [];
@@ -29,7 +26,7 @@ export function openCards<T extends Task>(tasks: T[], lists: List[], filter: Lis
       c.total += 1;
       if (t.completedAt) c.done += 1;
       counts.set(parent.id, c);
-    } else if (!t.completedAt) {
+    } else if (keep(t)) {
       parents.push(t);
     }
   }
@@ -38,6 +35,14 @@ export function openCards<T extends Task>(tasks: T[], lists: List[], filter: Lis
   return parents
     .filter((t) => live === null || liveListId(t, live) === wanted)
     .map((task) => ({ task, subtasks: counts.get(task.id) ?? { done: 0, total: 0 } }));
+}
+
+/**
+ * Open, non-deleted parent tasks (a subtask whose parent is gone shows as a card itself), each
+ * with its subtask counts, kept to the filtered list (unknown or deleted lists count as Inbox).
+ */
+export function openCards<T extends Task>(tasks: T[], lists: List[], filter: ListFilter): Card<T>[] {
+  return parentCards(tasks, lists, filter, (t) => !t.completedAt);
 }
 
 function cmp(a: string, b: string): number {
@@ -73,4 +78,27 @@ export function byQuadrant<T extends Task>(cards: Card<T>[], now: Date): Record<
  */
 export function quadrantFields(q: Quadrant): { important: boolean; urgent: boolean } {
   return { important: q === 1 || q === 2, urgent: q === 1 || q === 3 };
+}
+
+/** Days the board's Done column reaches back, counting today. */
+export const DONE_DAYS = 7;
+
+export type BoardColumns<T extends Task> = { todo: Card<T>[]; doing: Card<T>[]; done: Card<T>[] };
+
+/**
+ * The board: open cards by their status, each column by quadrant then like the matrix; Done =
+ * parent tasks completed today or in the 6 days before (device days), most recent first.
+ */
+export function boardColumns<T extends Task>(tasks: T[], lists: List[], filter: ListFilter, now: Date): BoardColumns<T> {
+  const since = localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (DONE_DAYS - 1)));
+  const open = byQuadrant(openCards(tasks, lists, filter), now);
+  const ordered = [...open[1], ...open[2], ...open[3], ...open[4]];
+  const done = parentCards(tasks, lists, filter, (t) => t.completedAt !== null && localDay(new Date(t.completedAt)) >= since).sort(
+    (a, b) => Date.parse(b.task.completedAt as string) - Date.parse(a.task.completedAt as string) || cmp(a.task.id, b.task.id),
+  );
+  return {
+    todo: ordered.filter((c) => c.task.boardStatus !== 'doing'),
+    doing: ordered.filter((c) => c.task.boardStatus === 'doing'),
+    done,
+  };
 }

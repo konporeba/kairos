@@ -82,6 +82,7 @@ function fakeApi() {
           completedAt: pick('completed_at', 'completedAt', null),
           deletedAt: pick('deleted_at', 'deletedAt', null),
           capturedAt: pick('captured_at', 'capturedAt', ''),
+          boardStatus: pick('board_status', 'boardStatus', 'todo'),
           fieldEditedAt: { ...existing?.fieldEditedAt, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.edited_at])) },
           fieldSource: { ...existing?.fieldSource, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.source])) },
         });
@@ -422,6 +423,21 @@ describe('task sync', () => {
     expect(times[1]).toBeGreaterThan(times[0]);
     expect(times[2]).toBeGreaterThan(times[1]);
     expect(sync.getState().tasks[0].completedAt).toBeNull();
+    sync.stop();
+  });
+
+  it('reopening a task also puts it back in To do (S-08)', async () => {
+    const { store, server, sync } = setup();
+    server.setSession(false);
+    const id = (await sync.capture('x')) as string;
+    await sync.update(id, { board_status: 'doing' });
+    expect(sync.getState().tasks[0].boardStatus).toBe('doing');
+    await sync.complete(id, true);
+    expect(sync.getState().tasks[0].boardStatus).toBe('doing');
+    await sync.complete(id, false);
+    expect(sync.getState().tasks[0]).toMatchObject({ completedAt: null, boardStatus: 'todo' });
+    const last = (await store.loadState(OWNER)).outbox.at(-1);
+    expect(last?.fields).toEqual({ completed_at: null, board_status: 'todo' });
     sync.stop();
   });
 
@@ -914,7 +930,7 @@ describe('AI change log (S-04)', () => {
     id: T1, title: 'Call Bob about the invoice', rawInput: 'call bob re invoce', dueDate: null, dueTime: null,
     important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null,
     listId: uuidOf(801), tagIds: [], parentId: null, checklist: [], keywords: ['invoice'], completedAt: null,
-    deletedAt: null, capturedAt: '2026-12-14T09:00:00.000Z',
+    deletedAt: null, boardStatus: 'todo', capturedAt: '2026-12-14T09:00:00.000Z',
     fieldEditedAt: { title: '2026-12-14T09:01:00.000Z', list_id: '2026-12-14T09:01:00.000Z', keywords: '2026-12-14T09:01:00.000Z' },
     fieldSource: { title: 'ai', list_id: 'ai', keywords: 'ai' },
   };

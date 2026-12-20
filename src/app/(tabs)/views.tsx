@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { BoardView } from '@/components/board-view';
 import { Choice, choiceStyles } from '@/components/choice';
 import { MatrixView } from '@/components/matrix-view';
 import { TaskScreen } from '@/components/task-screen';
@@ -10,7 +11,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
-import { type ListFilter, openCards } from '@/lib/views';
+import { boardColumns, type ListFilter, openCards } from '@/lib/views';
 
 type ViewKey = 'calendar' | 'board' | 'matrix';
 const VIEWS: { key: ViewKey; label: string }[] = [
@@ -53,7 +54,11 @@ export default function ViewsScreen() {
   const wanted: ListFilter = typeof params.list === 'string' ? params.list : lastList;
   // A list deleted meanwhile falls back to every list.
   const filter: ListFilter = wanted === 'all' || wanted === 'inbox' || liveLists.some((l) => l.id === wanted) ? wanted : 'all';
-  const cards = useMemo(() => openCards(tasks, lists, filter), [tasks, lists, filter]);
+  const cards = useMemo(() => (view === 'matrix' ? openCards(tasks, lists, filter) : []), [view, tasks, lists, filter]);
+  const columns = useMemo(
+    () => (view === 'board' ? boardColumns(tasks, lists, filter, now) : null),
+    [view, tasks, lists, filter, now],
+  );
   const filtered = view !== 'calendar';
 
   return (
@@ -80,11 +85,13 @@ export default function ViewsScreen() {
       }>
       {view === 'matrix' ? (
         <MatrixView cards={cards} now={now} />
+      ) : columns ? (
+        <BoardView columns={columns} now={now} />
       ) : (
         <ThemedView type="backgroundElement" style={styles.soon}>
-          <ThemedText type="smallBold">{view === 'board' ? 'Board' : 'Calendar'} is coming soon</ThemedText>
+          <ThemedText type="smallBold">Calendar is coming soon</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            The matrix is ready now.
+            The board and the matrix are ready now.
           </ThemedText>
         </ThemedView>
       )}

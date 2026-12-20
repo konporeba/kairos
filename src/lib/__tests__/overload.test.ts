@@ -39,6 +39,7 @@ function task(over: Partial<Task> = {}): Task {
     keywords: [],
     completedAt: null,
     deletedAt: null,
+    boardStatus: 'todo',
     capturedAt: new Date(2026, 11, 20, 9, seq).toISOString(),
     fieldEditedAt: {},
     fieldSource: {},

@@ -37,6 +37,7 @@ function task(over: Partial<Task> = {}): Task {
     keywords: [],
     completedAt: null,
     deletedAt: null,
+    boardStatus: 'todo',
     capturedAt: at(14, 9),
     fieldEditedAt: {},
     fieldSource: {},
@@ -316,6 +317,30 @@ describe('phase 2 fields in the overlay', () => {
     const a = task({ startDate: '2026-12-15', startTime: '09:00', durationMinutes: 30 });
     const [result] = applyChanges([a], [change(a.id, at(14, 10), { start_date: null, duration_minutes: 0 })]);
     expect(result).toMatchObject({ startDate: null, startTime: null, durationMinutes: null });
+  });
+});
+
+describe('board status (S-08)', () => {
+  const change = (taskId: string, editedAt: string, fields: Change['fields'], source: Source = 'owner'): Change => ({
+    id: `c-${editedAt}-${source}`, entity: 'task', row_id: taskId, edited_at: editedAt, source, fields,
+  });
+  const row = { id: 'x', title: 'x', raw_input: 'x', due_date: null, due_time: null, completed_at: null, deleted_at: null, captured_at: at(14), field_edited_at: null };
+
+  it('reads todo when the row has none or an unknown value, doing when it says so', () => {
+    expect(taskFromRow(row).boardStatus).toBe('todo');
+    expect(taskFromRow({ ...row, board_status: 'odd' }).boardStatus).toBe('todo');
+    expect(taskFromRow({ ...row, board_status: 'doing' }).boardStatus).toBe('doing');
+  });
+
+  it('a capture is todo unless it says otherwise', () => {
+    const [created] = applyChanges([], [change('n', at(14, 10), { title: 'a', raw_input: 'a', captured_at: at(14, 10) })]);
+    expect(created.boardStatus).toBe('todo');
+  });
+
+  it('an owner change sets it; an AI change never does', () => {
+    const t = task();
+    expect(applyChanges([t], [change(t.id, at(14, 10), { board_status: 'doing' })])[0].boardStatus).toBe('doing');
+    expect(applyChanges([t], [change(t.id, at(14, 10), { board_status: 'doing' }, 'ai')])[0].boardStatus).toBe('todo');
   });
 });
 

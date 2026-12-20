@@ -1,7 +1,7 @@
 import type { List } from '@/lib/lists';
 import { quadrantOf } from '@/lib/priority';
 import type { Task } from '@/lib/tasks';
-import { byQuadrant, openCards, quadrantFields } from '@/lib/views';
+import { boardColumns, byQuadrant, openCards, quadrantFields } from '@/lib/views';
 
 // Monday 21 Dec 2026, 10:00 device time.
 const NOW = new Date(2026, 11, 21, 10, 0);
@@ -12,7 +12,7 @@ const list = (id: string, over: Partial<List> = {}): List => ({
 const task = (id: string, over: Partial<Task> = {}): Task => ({
   id, title: id, rawInput: id, dueDate: null, dueTime: null, important: null, urgent: null, startDate: null,
   startTime: null, durationMinutes: null, listId: null, tagIds: [], parentId: null, checklist: [], keywords: [],
-  completedAt: null, deletedAt: null, capturedAt: '2026-12-20T09:00:00.000Z', fieldEditedAt: {}, fieldSource: {}, ...over,
+  completedAt: null, deletedAt: null, boardStatus: 'todo', capturedAt: '2026-12-20T09:00:00.000Z', fieldEditedAt: {}, fieldSource: {}, ...over,
 });
 
 const HOME = list('l-home');
@@ -110,5 +110,49 @@ describe('quadrantFields', () => {
     for (const q of [1, 2, 3, 4] as const) {
       expect(quadrantOf({ ...due, ...quadrantFields(q) }, NOW).quadrant).toBe(q);
     }
+  });
+});
+
+describe('boardColumns', () => {
+  it('splits open cards by status, each column by quadrant', () => {
+    const tasks = [
+      task('todo-q4'),
+      task('todo-q1', { important: true, urgent: true }),
+      task('doing', { boardStatus: 'doing' }),
+      task('sub', { parentId: 'doing', boardStatus: 'doing' }),
+    ];
+    const cols = boardColumns(tasks, LISTS, 'all', NOW);
+    expect(ids(cols.todo)).toEqual(['todo-q1', 'todo-q4']);
+    expect(ids(cols.doing)).toEqual(['doing']);
+    expect(cols.doing[0].subtasks).toEqual({ done: 0, total: 1 });
+    expect(cols.done).toEqual([]);
+  });
+
+  it('Done holds parent tasks completed in the last 7 device days, newest first, whatever their status', () => {
+    const at = (d: number, h = 12) => new Date(2026, 11, d, h).toISOString();
+    const tasks = [
+      task('today', { completedAt: at(21, 9), boardStatus: 'doing' }),
+      task('six-days-ago', { completedAt: at(15, 0) }),
+      task('seven-days-ago', { completedAt: at(14, 23) }),
+      task('yesterday', { completedAt: at(20) }),
+      task('done-sub', { parentId: 'open', completedAt: at(21) }),
+      task('open'),
+      task('deleted', { completedAt: at(21), deletedAt: at(21) }),
+    ];
+    const cols = boardColumns(tasks, LISTS, 'all', NOW);
+    expect(ids(cols.done)).toEqual(['today', 'yesterday', 'six-days-ago']);
+    expect(ids(cols.todo)).toEqual(['open']);
+    expect(cols.todo[0].subtasks).toEqual({ done: 1, total: 1 });
+  });
+
+  it('uses the shared list filter for every column', () => {
+    const tasks = [
+      task('home-doing', { listId: 'l-home', boardStatus: 'doing' }),
+      task('work-doing', { listId: 'l-work', boardStatus: 'doing' }),
+      task('home-done', { listId: 'l-home', completedAt: new Date(2026, 11, 21, 9).toISOString() }),
+    ];
+    const cols = boardColumns(tasks, LISTS, 'l-home', NOW);
+    expect(ids(cols.doing)).toEqual(['home-doing']);
+    expect(ids(cols.done)).toEqual(['home-done']);
   });
 });

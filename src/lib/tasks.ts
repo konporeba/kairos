@@ -34,6 +34,8 @@ export type Task = {
   keywords: string[];
   completedAt: string | null;
   deletedAt: string | null;
+  /** Kanban column of an open task (S-08), set by the owner only; Done is `completedAt`. */
+  boardStatus: BoardStatus;
   /** Device time of capture (ISO). */
   capturedAt: string;
   /** Per field (server field names), the time of the edit that set it (ISO). */
@@ -43,6 +45,8 @@ export type Task = {
 };
 
 export type PendingTask = Pending<Task>;
+
+export type BoardStatus = 'todo' | 'doing';
 
 /** Task field names as the server's apply_changes accepts them. */
 export type TaskFields = Partial<{
@@ -63,6 +67,7 @@ export type TaskFields = Partial<{
   completed_at: string | null;
   deleted_at: string | null;
   captured_at: string;
+  board_status: BoardStatus;
 }>;
 
 export type TaskRow = {
@@ -84,6 +89,7 @@ export type TaskRow = {
   completed_at: string | null;
   deleted_at: string | null;
   captured_at: string;
+  board_status?: string | null;
   field_edited_at: Record<string, string> | null;
   field_source?: Record<string, Source> | null;
 };
@@ -108,6 +114,7 @@ export function taskFromRow(row: TaskRow): Task {
     completedAt: row.completed_at,
     deletedAt: row.deleted_at,
     capturedAt: row.captured_at,
+    boardStatus: row.board_status === 'doing' ? 'doing' : 'todo',
     fieldEditedAt: row.field_edited_at ?? {},
     fieldSource: row.field_source ?? {},
   };
@@ -197,6 +204,7 @@ const FIELD_TO_KEY = {
   completed_at: 'completedAt',
   deleted_at: 'deletedAt',
   captured_at: 'capturedAt',
+  board_status: 'boardStatus',
 } as const satisfies Record<keyof TaskFields, keyof Task>;
 
 const COMPLETED_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
@@ -207,7 +215,7 @@ export const taskEntity: EntityDef<Task> = {
   table: 'tasks',
   columns:
     'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, keywords, ' +
-    'completed_at, deleted_at, captured_at, field_edited_at, field_source, updated_at',
+    'completed_at, deleted_at, captured_at, board_status, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
   create(id, fields) {
@@ -232,11 +240,14 @@ export const taskEntity: EntityDef<Task> = {
       completedAt: f.completed_at ?? null,
       deletedAt: f.deleted_at ?? null,
       capturedAt: f.captured_at,
+      boardStatus: f.board_status ?? 'todo',
     };
   },
   // Like the server: the AI may correct a title still exactly as captured (and nothing else the
   // owner set); the AI never empties a date whose time the owner set (review finding F5).
   mayApply(task, field, change, fields) {
+    // The board status is the owner's alone (S-08; the server refuses such an AI change).
+    if (field === 'board_status' && change.source === 'ai') return false;
     const stamp = task.fieldEditedAt[field];
     const source = task.fieldSource[field];
     if (field === 'title' && change.source === 'ai' && source === 'owner' && sameInstant(stamp, task.fieldEditedAt.captured_at)) {
