@@ -4,6 +4,7 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useLockGate } from '@/components/lock-gate';
+import { ReminderDevices } from '@/components/reminder-devices';
 import { ScheduledJobs } from '@/components/scheduled-jobs';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -108,6 +109,8 @@ export default function AccountScreen() {
             Signed in as {session?.user.email ?? '…'}
           </ThemedText>
         </ThemedView>
+
+        <ReminderDevices />
 
         <ScheduledJobs />
 

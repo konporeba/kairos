@@ -1,5 +1,5 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -9,6 +9,7 @@ import { ThemedView } from '@/components/themed-view';
 import { UpdateBanner } from '@/components/update-banner';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { usePushRefresh } from '@/hooks/use-push-refresh';
 import { OwnerIdContext, useOwnerSession } from '@/lib/session';
 
 /**
@@ -22,6 +23,12 @@ function useSignalMounted() {
     w.__KAIROS_MOUNTED__ = true;
     globalThis.document?.getElementById('kairos-fallback')?.remove();
   }, []);
+}
+
+/** Runs only inside the signed-in, unlocked app. */
+function SignedIn({ children }: { children: ReactNode }) {
+  usePushRefresh();
+  return children;
 }
 
 export default function RootLayout() {
@@ -52,7 +59,9 @@ export default function RootLayout() {
         ) : session ? (
           <LockGate key={session.user.id} session={session} launchedSignedIn={launchedSignedIn}>
             <OwnerIdContext.Provider value={session.user.id}>
-              <Stack screenOptions={{ headerShown: false }} />
+              <SignedIn>
+                <Stack screenOptions={{ headerShown: false }} />
+              </SignedIn>
             </OwnerIdContext.Provider>
           </LockGate>
         ) : (

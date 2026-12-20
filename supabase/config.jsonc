@@ -452,7 +452,7 @@
     }
   },
 
-  // The ai-sort function checks callers itself (the owner's JWT or the cron secret header).
+  // Every function checks its callers itself (the owner's JWT or the cron secret header).
   "functions": {
     "ai-sort": {
       "verify_jwt": false
@@ -461,6 +461,9 @@
       "verify_jwt": false
     },
     "read-calendar": {
+      "verify_jwt": false
+    },
+    "send-reminders": {
       "verify_jwt": false
     }
   },

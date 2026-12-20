@@ -78,6 +78,54 @@ self.addEventListener('message', (event) => {
   if (type === 'GET_VERSION' && event.ports[0]) event.ports[0].postMessage({ version: VERSION });
 });
 
+// Reminders (S-10). send-reminders sends Declarative Web Push JSON:
+// { web_push: 8030, notification: { title, body, navigate, tag } }. Safari on iOS 18.4+ shows it
+// itself; elsewhere this handler shows it. Every push must end in a visible notification —
+// iOS revokes the permission of apps that receive pushes without showing one.
+self.addEventListener('push', (event) => {
+  let n = null;
+  try {
+    const data = event.data ? event.data.json() : null;
+    n = data && data.notification;
+  } catch {
+    n = null;
+  }
+  const title = (n && n.title) || 'Kairos reminder';
+  const options = {
+    body: (n && n.body) || '',
+    tag: (n && n.tag) || undefined,
+    lang: (n && n.lang) || 'en',
+    icon: '/icon-512.png',
+    data: { navigate: (n && n.navigate) || '/' },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.navigate) || '/', self.location.origin);
+  // Only ever open this app's own pages.
+  const url = target.origin === self.location.origin ? target.href : self.location.origin + '/';
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of windows) {
+        if (new URL(client.url).origin !== self.location.origin) continue;
+        await client.focus();
+        if ('navigate' in client) {
+          try {
+            await client.navigate(url);
+          } catch {
+            // An uncontrolled window cannot be navigated; focusing it is enough.
+          }
+        }
+        return;
+      }
+      await self.clients.openWindow(url);
+    })(),
+  );
+});
+
 async function fromCache(request) {
   const cache = await caches.open(CACHE);
   return cache.match(request);
