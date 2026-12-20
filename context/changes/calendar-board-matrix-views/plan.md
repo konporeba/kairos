@@ -320,34 +320,34 @@ Additive column with a default; existing tasks become `todo`. The redefined `syn
 
 #### Automated
 
-- [x] 2.1 Database tests pass
-- [x] 2.2 Unit tests pass
-- [x] 2.3 Type checking passes
-- [x] 2.4 Linting passes
-- [x] 2.5 Web build succeeds
+- [x] 2.1 Database tests pass — 78b1397
+- [x] 2.2 Unit tests pass — 78b1397
+- [x] 2.3 Type checking passes — 78b1397
+- [x] 2.4 Linting passes — 78b1397
+- [x] 2.5 Web build succeeds — 78b1397
 
 #### Manual
 
-- [x] 2.6 Doing survives a reload
-- [x] 2.7 Done ticks the task off, and ticking off on Today puts it in Done
-- [x] 2.8 Moving out of Done reopens the task
-- [x] 2.9 Columns are swipeable pages on a phone
+- [x] 2.6 Doing survives a reload — 78b1397
+- [x] 2.7 Done ticks the task off, and ticking off on Today puts it in Done — 78b1397
+- [x] 2.8 Moving out of Done reopens the task — 78b1397
+- [x] 2.9 Columns are swipeable pages on a phone — 78b1397
 
 ### Phase 3: Calendar
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass
-- [ ] 3.2 Type checking passes
-- [ ] 3.3 Linting passes
-- [ ] 3.4 Web build succeeds
+- [x] 3.1 Unit tests pass
+- [x] 3.2 Type checking passes
+- [x] 3.3 Linting passes
+- [x] 3.4 Web build succeeds
 
 #### Manual
 
-- [ ] 3.5 Today's column matches Today
-- [ ] 3.6 A future day shows meetings, fixed tasks and the all-day row
-- [ ] 3.7 Toggle and day navigation work; overlaps sit side by side
-- [ ] 3.8 Tapping a block opens the task or meeting
+- [x] 3.5 Today's column matches Today
+- [x] 3.6 A future day shows meetings, fixed tasks and the all-day row
+- [x] 3.7 Toggle and day navigation work; overlaps sit side by side
+- [x] 3.8 Tapping a block opens the task or meeting
 
 ### Phase 4: Drag on wide screens
 

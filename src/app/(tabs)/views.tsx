@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BoardView } from '@/components/board-view';
+import { CalendarView } from '@/components/calendar-view';
 import { Choice, choiceStyles } from '@/components/choice';
 import { MatrixView } from '@/components/matrix-view';
 import { TaskScreen } from '@/components/task-screen';
@@ -88,12 +89,7 @@ export default function ViewsScreen() {
       ) : columns ? (
         <BoardView columns={columns} now={now} />
       ) : (
-        <ThemedView type="backgroundElement" style={styles.soon}>
-          <ThemedText type="smallBold">Calendar is coming soon</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            The board and the matrix are ready now.
-          </ThemedText>
-        </ThemedView>
+        <CalendarView now={now} />
       )}
     </TaskScreen>
   );
@@ -102,10 +98,5 @@ export default function ViewsScreen() {
 const styles = StyleSheet.create({
   header: {
     gap: Spacing.two,
-  },
-  soon: {
-    gap: Spacing.one,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
   },
 });
