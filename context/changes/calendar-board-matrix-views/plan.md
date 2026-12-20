@@ -353,24 +353,24 @@ Additive column with a default; existing tasks become `todo`. The redefined `syn
 
 #### Automated
 
-- [x] 4.1 Unit tests pass
-- [x] 4.2 Type checking passes
-- [x] 4.3 Linting passes
-- [x] 4.4 Web build succeeds
+- [x] 4.1 Unit tests pass — aa10d57
+- [x] 4.2 Type checking passes — aa10d57
+- [x] 4.3 Linting passes — aa10d57
+- [x] 4.4 Web build succeeds — aa10d57
 
 #### Manual
 
-- [x] 4.5 Dragging on a wide window moves a card like its chip
-- [x] 4.6 Columns still scroll vertically
-- [x] 4.7 Drag is off at phone width and chips work
+- [x] 4.5 Dragging on a wide window moves a card like its chip — aa10d57
+- [x] 4.6 Columns still scroll vertically — aa10d57
+- [x] 4.7 Drag is off at phone width and chips work — aa10d57
 
 ### Phase 5: Production and iPhone checks
 
 #### Automated
 
-- [ ] 5.1 CI passes on main
+- [x] 5.1 CI passes on main
 
 #### Manual
 
-- [ ] 5.2 iPhone: the three views open and a chip move syncs to the web
-- [ ] 5.3 iPhone: the calendar's today matches Today
+- [x] 5.2 iPhone: the three views open and a chip move syncs to the web
+- [x] 5.3 iPhone: the calendar's today matches Today
