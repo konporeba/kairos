@@ -516,7 +516,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 | S-09       | ai-week-plan                 | AI plan for next week in the calendar view                | done                  | Archived 2026-12-20 |
 | S-10       | recurring-and-reminders      | Recurring tasks and reminders on iPhone and web           | done                  | Archived 2026-12-20 |
 | S-11       | waiting-for-follow-ups       | Waiting-for tracking with follow-up nudges                | yes                   | Run `/10x-plan waiting-for-follow-ups` (next: unblocks S-12) |
-| S-12       | meeting-action-items         | Meeting action items become tasks automatically           | no                    | Blocked: meeting-notes access path |
+| S-12       | meeting-action-items         | Meeting action items become tasks automatically           | done                  | Archived 2026-12-20 |
 | S-13       | email-capture                | Turn emails into linked tasks                             | no                    | Blocked: email capture mechanism |
 | S-14       | photo-capture                | Photo or screenshot to task                               | yes                   | Run `/10x-plan photo-capture` |
 | S-15       | notes-and-attachments        | Notes and attachments on tasks                            | yes                   | Run `/10x-plan notes-and-attachments` |
