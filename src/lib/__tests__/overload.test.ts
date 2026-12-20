@@ -1,7 +1,7 @@
 import { type TaskSlot } from '@/lib/day-plan';
 import type { Meeting } from '@/lib/meetings';
-import { dayCapacity, deferrable, formatMinutes, type OverloadInput, overloadOf } from '@/lib/overload';
-import type { Task } from '@/lib/tasks';
+import { dayCapacity, deferFields, deferrable, formatMinutes, type OverloadInput, overloadOf } from '@/lib/overload';
+import { type Task, todayTasks } from '@/lib/tasks';
 
 // Monday 21 Dec 2026, 08:00 device time; work day 08:00-17:00 (9 h), Mon-Fri.
 const MON = '2026-12-21';
@@ -120,6 +120,21 @@ describe('today', () => {
     expect(titles(day!.suggestions)).toEqual(['q3']);
   });
 
+  it('suggests only deferrals that help when nothing can make the day fit', () => {
+    // A 2 h Q1 task can never fit in 1 h 30m; the Q4 next to it is placed and deferring it helps nothing.
+    const tasks = [task({ title: 'big', durationMinutes: 120, ...Q[1] }), task({ title: 'q4', durationMinutes: 30, ...Q[4] })];
+    const { day } = overloadOf(input(tasks, { settings: { ...HOURS, workEnd: '09:30', workDays: [1, 2, 3, 4, 5] } }));
+    expect(day).toMatchObject({ overMinutes: 120, suggestions: [] });
+  });
+
+  it('suggests an undated task before a dated one of the same priority', () => {
+    const dated = task({ title: 'dated', durationMinutes: 30, ...Q[4] });
+    const undated = task({ title: 'undated', dueDate: null, durationMinutes: 30, capturedAt: new Date(2026, 11, 21, 7, 0).toISOString(), ...Q[4] });
+    const big = task({ title: 'big', durationMinutes: 60, ...Q[1] });
+    const { day } = overloadOf(input([big, dated, undated], { settings: { ...HOURS, workEnd: '09:30', workDays: [1, 2, 3, 4, 5] } }));
+    expect(titles(day!.suggestions)).toEqual(['undated']);
+  });
+
   it('never tells the owner to defer a pinned task or a best-hours filler', () => {
     const t = task({ ...Q[4] });
     const slot = { kind: 'task', task: t, start: '08:00', end: '08:30', fixed: false, pinned: false, estimated: true, fill: false, isNew: false, conflict: false } as TaskSlot;
@@ -178,6 +193,28 @@ describe('next 7 days', () => {
     expect(week).toMatchObject({ day: TUE, dueMinutes: 180, freeMinutes: 120, suggestions: [] });
   });
 
+  it("counts the time of optional best-hours fillers as free", () => {
+    // 2 h a day; today a 30m task and a 90m undated Q2 filler; 3 h 20m due Tuesday fits in 4 h.
+    const settings = { ...HOURS, workEnd: '10:00', workDays: [1, 2, 3, 4, 5] };
+    const tasks = [
+      task({ durationMinutes: 30, ...Q[1] }),
+      task({ dueDate: null, durationMinutes: 90, ...Q[2] }),
+      task({ dueDate: TUE, durationMinutes: 200, ...Q[1] }),
+    ];
+    expect(overloadOf(input(tasks, { settings })).week).toBeNull();
+  });
+
+  it('when the week cannot fit even so, still suggests what reduces the shortfall', () => {
+    // Q1 work due Tuesday is over on its own; deferring today's Q4 frees an hour, so it is suggested.
+    const settings = { ...HOURS, workEnd: '10:00', workDays: [1, 2, 3, 4, 5] };
+    const q4 = task({ title: 'q4', durationMinutes: 60, ...Q[4] });
+    const tasks = [task({ dueDate: TUE, durationMinutes: 480, ...Q[1] }), q4];
+    const { day, week } = overloadOf(input(tasks, { settings }));
+    expect(day).toBeNull();
+    expect(week).toMatchObject({ day: TUE });
+    expect(week?.suggestions.map((d) => d.task)).toEqual([q4]);
+  });
+
   it('never counts undated tasks', () => {
     const tasks = [task({ dueDate: null, durationMinutes: 10_000, ...Q[4] })];
     expect(overloadOf(input(tasks))).toEqual({ day: null, week: null });
@@ -189,5 +226,32 @@ describe('next 7 days', () => {
     const { day, week } = overloadOf(input([...full, extra]));
     expect(week).toBeNull();
     expect(day?.suggestions).toEqual([{ task: extra, to: '2026-12-28', deleteHint: true }]);
+  });
+});
+
+describe('deferFields', () => {
+  it('moves the due date of a task due by the target day, with a start date that would keep it on Today', () => {
+    expect(deferFields(task({ dueDate: MON }), TUE, MON)).toEqual({ due_date: TUE });
+    expect(deferFields(task({ dueDate: MON, startDate: '2026-12-18' }), TUE, MON)).toEqual({ due_date: TUE, start_date: TUE });
+  });
+
+  it('never brings a later deadline forward or invents one: only the start moves', () => {
+    expect(deferFields(task({ startDate: MON, dueDate: '2026-12-25' }), TUE, MON)).toEqual({ start_date: TUE });
+    expect(deferFields(task({ dueDate: null }), TUE, MON)).toEqual({ start_date: TUE });
+  });
+
+  it('drops an old start time when it moves the start', () => {
+    expect(deferFields(task({ dueDate: MON, startDate: '2026-12-18', startTime: '09:00' }), TUE, MON)).toEqual({
+      due_date: TUE,
+      start_date: TUE,
+      start_time: null,
+    });
+  });
+
+  it('takes an undated task captured today off Today', () => {
+    const t = task({ dueDate: null, capturedAt: new Date(2026, 11, 21, 7, 0).toISOString() });
+    const moved = { ...t, startDate: deferFields(t, TUE, MON).start_date ?? null };
+    expect(overloadOf(input([moved])).day).toBeNull();
+    expect(todayTasks([moved], monday)).toEqual([]);
   });
 });

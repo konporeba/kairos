@@ -73,6 +73,24 @@ export function deferrable(task: Task, now: Date, slot?: TaskSlot): boolean {
   return quadrantOf(task, now).quadrant !== 1;
 }
 
+/**
+ * What Defer writes for a suggestion to `to`: the due date when the task is due by then (and
+ * the start date too when it would keep the task on Today), counted as a postponement by S-06.
+ * A task due later than `to`, or with no due date, only has its start moved: Defer never brings
+ * a deadline forward or invents one.
+ */
+export function deferFields(
+  task: Task,
+  to: string,
+  today: string,
+): { due_date?: string; start_date?: string; start_time?: null } {
+  // Moving the start keeps no old start time: the task would otherwise be fixed at it on `to`.
+  const start = task.startTime ? { start_date: to, start_time: null } : { start_date: to };
+  const startsNow = task.startDate !== null && task.startDate <= today;
+  if (task.dueDate === null || task.dueDate > to) return start;
+  return startsNow ? { due_date: to, ...start } : { due_date: to };
+}
+
 /** Free minutes of a future day: its work window minus meetings and tasks fixed at a time, or 0. */
 export function dayCapacity<T extends Task>(date: string, input: OverloadInput<T>): number {
   if (!isWorkDay(date, input.settings)) return 0;
@@ -111,13 +129,16 @@ type Candidate<T extends Task> = { task: T; at: number; minutes: number; quadran
 
 /** Lowest priority first: Q4, Q3, Q2; then the later deadline, then the newer capture. */
 function byLeastImportant<T extends Task>(a: Candidate<T>, b: Candidate<T>): number {
-  const dueA = a.task.dueDate ?? '';
-  const dueB = b.task.dueDate ?? '';
+  // No due date sorts as the latest deadline: the least time-bound goes first.
+  const dueA = a.task.dueDate ?? '9999-12-31';
+  const dueB = b.task.dueDate ?? '9999-12-31';
+  const capA = a.task.capturedAt;
+  const capB = b.task.capturedAt;
   return (
     b.quadrant - a.quadrant ||
     b.at - a.at ||
     (dueA === dueB ? 0 : dueA < dueB ? 1 : -1) ||
-    Date.parse(b.task.capturedAt) - Date.parse(a.task.capturedAt) ||
+    (capA === capB ? 0 : capA < capB ? 1 : -1) ||
     (a.task.id < b.task.id ? -1 : 1)
   );
 }
@@ -132,6 +153,19 @@ function firstFailure(load: number[], cap: number[]): { i: number; due: number; 
     if (due > free) return { i, due, free };
   }
   return null;
+}
+
+/** Minutes over, summed over the days where work due by then exceeds the free time until then. */
+function shortfall(load: number[], cap: number[]): number {
+  let due = 0;
+  let free = 0;
+  let over = 0;
+  for (let i = 0; i < load.length; i++) {
+    due += load[i];
+    free += cap[i];
+    over += Math.max(0, due - free);
+  }
+  return over;
 }
 
 /** Whether `minutes` more on day `t` keeps every day from `t` on within its free time. */
@@ -174,19 +208,20 @@ export function overloadOf<T extends Task>(input: OverloadInput<T>, plan?: DayPl
       left = new Set([...left, c.task.id]);
       finalPlan = replan(left);
     }
-    let chosen = pool.filter((c) => left.has(c.task.id));
-    if (finalPlan.overflow.length === 0) {
-      for (const c of [...chosen].reverse()) {
-        const without = new Set([...left].filter((id) => id !== c.task.id));
-        const tried = replan(without);
-        if (tried.overflow.length === 0) {
-          left = without;
-          finalPlan = tried;
-        }
+    // Put back every task whose deferral doesn't reduce what is left over (all of them that are
+    // not needed when it fits; the ones that don't help when it can't fit, e.g. a Q1 task longer
+    // than any gap).
+    const overBy = (p: DayPlanResult<T>) => p.overflow.reduce((sum, t) => sum + taskMinutes(t), 0);
+    const chosen = pool.filter((c) => left.has(c.task.id));
+    for (const c of [...chosen].reverse()) {
+      const without = new Set([...left].filter((id) => id !== c.task.id));
+      const tried = replan(without);
+      if (overBy(tried) <= overBy(finalPlan)) {
+        left = without;
+        finalPlan = tried;
       }
-      chosen = chosen.filter((c) => left.has(c.task.id));
     }
-    dayTasks = chosen;
+    dayTasks = chosen.filter((c) => left.has(c.task.id));
   }
 
   // The next 7 days, by deadline, after today's suggested deferrals.
@@ -196,7 +231,11 @@ export function overloadOf<T extends Task>(input: OverloadInput<T>, plan?: DayPl
   const onToday = new Set([...placedToday.map((s) => s.task.id), ...finalPlan.overflow.map((t) => t.id)]);
   const deferredToday = new Set(dayTasks.map((c) => c.task.id));
   const load = days.map(() => 0);
-  const cap = days.map((d, i) => (i === 0 ? finalPlan.freeMinutes + placedMinutes : dayCapacity(d, input)));
+  // Best-hours fillers are optional, so their time counts as free.
+  const fillMinutes = finalPlan.slots.reduce((sum, s) => (s.kind === 'task' && s.fill ? sum + taskMinutes(s.task) : sum), 0);
+  const cap = days.map((d, i) =>
+    i === 0 ? finalPlan.freeMinutes + placedMinutes + fillMinutes : dayCapacity(d, input),
+  );
   load[0] = placedMinutes;
   const carryTo = days.findIndex((d, i) => i > 0 && isWorkDay(d, input.settings));
   if (carryTo > 0) load[carryTo] += finalPlan.overflow.reduce((sum, t) => sum + taskMinutes(t), 0);
@@ -228,12 +267,12 @@ export function overloadOf<T extends Task>(input: OverloadInput<T>, plan?: DayPl
       removed.push(next);
       load[next.at] -= next.minutes;
     }
-    if (!firstFailure(load, cap)) {
-      for (const c of [...removed].reverse()) {
-        load[c.at] += c.minutes;
-        if (firstFailure(load, cap)) load[c.at] -= c.minutes;
-        else removed.splice(removed.indexOf(c), 1);
-      }
+    // As for today: put back every task whose deferral doesn't reduce the shortfall.
+    for (const c of [...removed].reverse()) {
+      const before = shortfall(load, cap);
+      load[c.at] += c.minutes;
+      if (shortfall(load, cap) > before) load[c.at] -= c.minutes;
+      else removed.splice(removed.indexOf(c), 1);
     }
     weekTasks = pool.filter((c) => removed.includes(c));
   }
