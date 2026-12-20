@@ -43,7 +43,7 @@ function task(over: Partial<Task> = {}): Task {
     reminders: [],
     repeatRule: null,
     repeatFrom: 'due',
-    repeatOf: null,
+    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null,
     capturedAt: new Date(2026, 11, 20, 9, seq).toISOString(),
     fieldEditedAt: {},
     fieldSource: {},

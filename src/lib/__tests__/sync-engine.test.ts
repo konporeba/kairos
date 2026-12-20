@@ -87,6 +87,10 @@ function fakeApi() {
           repeatRule: pick('repeat_rule', 'repeatRule', null),
           repeatFrom: pick('repeat_from', 'repeatFrom', 'due'),
           repeatOf: pick('repeat_of', 'repeatOf', null),
+          waitingFor: pick('waiting_for', 'waitingFor', null),
+          followUpOn: pick('follow_up_on', 'followUpOn', null),
+          followUpCount: pick('follow_up_count', 'followUpCount', 0),
+          followedUpOn: pick('followed_up_on', 'followedUpOn', null),
           fieldEditedAt: { ...existing?.fieldEditedAt, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.edited_at])) },
           fieldSource: { ...existing?.fieldSource, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.source])) },
         });
@@ -934,7 +938,7 @@ describe('AI change log (S-04)', () => {
     id: T1, title: 'Call Bob about the invoice', rawInput: 'call bob re invoce', dueDate: null, dueTime: null,
     important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null,
     listId: uuidOf(801), tagIds: [], parentId: null, checklist: [], keywords: ['invoice'], completedAt: null,
-    deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, capturedAt: '2026-12-14T09:00:00.000Z',
+    deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, capturedAt: '2026-12-14T09:00:00.000Z',
     fieldEditedAt: { title: '2026-12-14T09:01:00.000Z', list_id: '2026-12-14T09:01:00.000Z', keywords: '2026-12-14T09:01:00.000Z' },
     fieldSource: { title: 'ai', list_id: 'ai', keywords: 'ai' },
   };
@@ -1203,7 +1207,7 @@ describe('Repeating tasks (S-10)', () => {
     important: true, urgent: null, startDate: null, startTime: null, durationMinutes: 60,
     listId: LIST, tagIds: [], parentId: null, checklist: [{ id: 'c1', text: 'towel', done: true }],
     keywords: [], completedAt: null, deletedAt: null, boardStatus: 'doing',
-    reminders: [{ minutes: 15 }], repeatRule: RULE, repeatFrom: 'due', repeatOf: null,
+    reminders: [{ minutes: 15 }], repeatRule: RULE, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null,
     capturedAt: '2026-12-01T09:00:00.000Z',
     fieldEditedAt: { list_id: '2026-12-01T09:00:05.000Z', important: '2026-12-01T09:00:00.000Z' },
     fieldSource: { list_id: 'ai', important: 'owner', duration_minutes: 'owner', repeat_rule: 'owner' },

@@ -46,6 +46,14 @@ export type Task = {
   repeatFrom: RepeatFrom;
   /** The task this one was created from when that one was completed; set on create only. */
   repeatOf: string | null;
+  /** Who the owner is waiting on (S-11), owner only; null = not waiting (see src/lib/waiting.ts). */
+  waitingFor: string | null;
+  /** YYYY-MM-DD: the next follow-up of a waiting task; null when not waiting. */
+  followUpOn: string | null;
+  /** Follow-ups made so far; kept when waiting ends. */
+  followUpCount: number;
+  /** YYYY-MM-DD: the day of the last follow-up; kept when waiting ends. */
+  followedUpOn: string | null;
   /** Device time of capture (ISO). */
   capturedAt: string;
   /** Per field (server field names), the time of the edit that set it (ISO). */
@@ -82,6 +90,10 @@ export type TaskFields = Partial<{
   repeat_rule: string | null;
   repeat_from: RepeatFrom;
   repeat_of: string | null;
+  waiting_for: string | null;
+  follow_up_on: string | null;
+  follow_up_count: number;
+  followed_up_on: string | null;
 }>;
 
 export type TaskRow = {
@@ -108,6 +120,10 @@ export type TaskRow = {
   repeat_rule?: string | null;
   repeat_from?: string | null;
   repeat_of?: string | null;
+  waiting_for?: string | null;
+  follow_up_on?: string | null;
+  follow_up_count?: number | null;
+  followed_up_on?: string | null;
   field_edited_at: Record<string, string> | null;
   field_source?: Record<string, Source> | null;
 };
@@ -137,6 +153,10 @@ export function taskFromRow(row: TaskRow): Task {
     repeatRule: row.due_date ? (row.repeat_rule ?? null) : null,
     repeatFrom: row.repeat_from === 'completion' ? 'completion' : 'due',
     repeatOf: row.repeat_of ?? null,
+    waitingFor: waitingName(row.waiting_for),
+    followUpOn: waitingName(row.waiting_for) ? (row.follow_up_on ?? null) : null,
+    followUpCount: followUpCount(row.follow_up_count) ?? 0,
+    followedUpOn: row.followed_up_on ?? null,
     fieldEditedAt: row.field_edited_at ?? {},
     fieldSource: row.field_source ?? {},
   };
@@ -204,6 +224,18 @@ function sameInstant(a: string | undefined, b: string | undefined): boolean {
   return a !== undefined && b !== undefined && Date.parse(a) === Date.parse(b);
 }
 
+/** Like the server's sync.waiting_name: trimmed, cut to 80; blank or not text = not waiting. */
+export function waitingName(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const name = value.trim().slice(0, 80).trim();
+  return name === '' ? null : name;
+}
+
+/** Like the server's sync.follow_up_count: a whole number from 0, else none. */
+export function followUpCount(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 999999 ? value : null;
+}
+
 function hhmm(time: string | null): string | null {
   return time ? time.slice(0, 5) : null;
 }
@@ -231,9 +263,15 @@ const FIELD_TO_KEY = {
   repeat_rule: 'repeatRule',
   repeat_from: 'repeatFrom',
   repeat_of: 'repeatOf',
+  waiting_for: 'waitingFor',
+  follow_up_on: 'followUpOn',
+  follow_up_count: 'followUpCount',
+  followed_up_on: 'followedUpOn',
 } as const satisfies Record<keyof TaskFields, keyof Task>;
 
 const EMPTY_REMINDERS: Reminder[] = [];
+
+const WAITING_FIELDS = new Set(['waiting_for', 'follow_up_on', 'follow_up_count', 'followed_up_on']);
 
 const COMPLETED_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -243,7 +281,8 @@ export const taskEntity: EntityDef<Task> = {
   table: 'tasks',
   columns:
     'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, keywords, ' +
-    'completed_at, deleted_at, captured_at, board_status, reminders, repeat_rule, repeat_from, repeat_of, field_edited_at, field_source, updated_at',
+    'completed_at, deleted_at, captured_at, board_status, reminders, repeat_rule, repeat_from, repeat_of, ' +
+    'waiting_for, follow_up_on, follow_up_count, followed_up_on, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
   create(id, fields) {
@@ -273,6 +312,10 @@ export const taskEntity: EntityDef<Task> = {
       repeatRule: f.due_date ? (f.repeat_rule ?? null) : null,
       repeatFrom: f.repeat_from === 'completion' ? 'completion' : 'due',
       repeatOf: f.repeat_of ?? null,
+      waitingFor: waitingName(f.waiting_for),
+      followUpOn: waitingName(f.waiting_for) ? (f.follow_up_on ?? null) : null,
+      followUpCount: followUpCount(f.follow_up_count) ?? 0,
+      followedUpOn: f.followed_up_on ?? null,
     };
   },
   // Like the server: the AI may correct a title still exactly as captured (and nothing else the
@@ -285,6 +328,8 @@ export const taskEntity: EntityDef<Task> = {
     // Repeats too; and the link to the original is set on create only.
     if ((field === 'repeat_rule' || field === 'repeat_from') && change.source === 'ai') return false;
     if (field === 'repeat_of') return false;
+    // Waiting-for too (S-11).
+    if (WAITING_FIELDS.has(field) && change.source === 'ai') return false;
     const stamp = task.fieldEditedAt[field];
     const source = task.fieldSource[field];
     if (field === 'title' && change.source === 'ai' && source === 'owner' && sameInstant(stamp, task.fieldEditedAt.captured_at)) {
@@ -327,6 +372,13 @@ export const taskEntity: EntityDef<Task> = {
     const repeatRule = task.dueDate == null ? null : (task.repeatRule ?? null);
     const repeatFrom: RepeatFrom = task.repeatFrom === 'completion' ? 'completion' : 'due';
     const repeatOf = task.repeatOf ?? null;
+    // Like the server: a clean name; no follow-up when not waiting (rows stored before S-11
+    // are not waiting). The server fills a waiting task's missing follow-up; the device always
+    // sends one, so it is not invented here.
+    const waitingFor = waitingName(task.waitingFor);
+    const followUpOn = waitingFor === null ? null : (task.followUpOn ?? null);
+    const count = followUpCount(task.followUpCount) ?? 0;
+    const followedUpOn = task.followedUpOn ?? null;
     return dueTime === task.dueTime &&
       startTime === task.startTime &&
       durationMinutes === task.durationMinutes &&
@@ -340,7 +392,11 @@ export const taskEntity: EntityDef<Task> = {
       sameReminders &&
       repeatRule === task.repeatRule &&
       repeatFrom === task.repeatFrom &&
-      repeatOf === task.repeatOf
+      repeatOf === task.repeatOf &&
+      waitingFor === task.waitingFor &&
+      followUpOn === task.followUpOn &&
+      count === task.followUpCount &&
+      followedUpOn === task.followedUpOn
       ? task
       : {
           ...task,
@@ -356,6 +412,10 @@ export const taskEntity: EntityDef<Task> = {
           repeatRule,
           repeatFrom,
           repeatOf,
+          waitingFor,
+          followUpOn,
+          followUpCount: count,
+          followedUpOn,
         };
   },
   // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them).

@@ -12,7 +12,7 @@ const list = (id: string, over: Partial<List> = {}): List => ({
 const task = (id: string, over: Partial<Task> = {}): Task => ({
   id, title: id, rawInput: id, dueDate: null, dueTime: null, important: null, urgent: null, startDate: null,
   startTime: null, durationMinutes: null, listId: null, tagIds: [], parentId: null, checklist: [], keywords: [],
-  completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, capturedAt: '2026-12-20T09:00:00.000Z', fieldEditedAt: {}, fieldSource: {}, ...over,
+  completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, capturedAt: '2026-12-20T09:00:00.000Z', fieldEditedAt: {}, fieldSource: {}, ...over,
 });
 
 const HOME = list('l-home');
