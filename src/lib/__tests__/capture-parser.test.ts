@@ -305,6 +305,16 @@ describe('parseCapture — waiting for (S-11)', () => {
     expect(parseCapture('follow up in 2 days on the offer', MONDAY)).toMatchObject({ title: 'follow up on the offer', waitingFor: null, followUpOn: null, dueDate: '2026-12-16' });
   });
 
+  it('does not read a day, an acronym, a mid-line title or a mid-line "owes me" as a person', () => {
+    expect(parseCapture('Read Waiting for Godot', MONDAY)).toMatchObject({ title: 'Read Waiting for Godot', waitingFor: null });
+    expect(parseCapture('waiting for Monday call notes', MONDAY)).toMatchObject({ waitingFor: null });
+    expect(parseCapture('Waiting for IT ticket', MONDAY)).toMatchObject({ title: 'Waiting for IT ticket', waitingFor: null });
+    expect(parseCapture('Remind John owes me 50 zl', MONDAY)).toMatchObject({ title: 'Remind John owes me 50 zl', waitingFor: null });
+    // A capital "Waiting" still starts the line or follows punctuation.
+    expect(parseCapture('Waiting for Anna: budget', MONDAY)).toMatchObject({ waitingFor: 'Anna' });
+    expect(parseCapture('Budget - Waiting on Ben', MONDAY)).toMatchObject({ waitingFor: 'Ben' });
+  });
+
   it('dismissing the chip keeps the words', () => {
     expect(parseCapture('Report waiting for Anna', MONDAY, ['waiting'])).toMatchObject({ title: 'Report waiting for Anna', waitingFor: null });
   });

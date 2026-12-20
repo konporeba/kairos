@@ -3,7 +3,9 @@ import type { EntityRows } from '@/lib/entities';
 import { createLocalStore, type KeyValue } from '@/lib/local-store-core';
 import { type ApiResult, createSyncEngine, type Fetched, RETRY_DELAYS_MS, SEND_BATCH, type SyncApi } from '@/lib/sync-engine';
 import type { Change } from '@/lib/sync-model';
-import type { Task } from '@/lib/tasks';
+import { type Task, todayTasks } from '@/lib/tasks';
+import { isWaiting, knownPeople } from '@/lib/waiting';
+import type { Settings } from '@/lib/settings';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
 
@@ -1343,6 +1345,38 @@ describe('Quick add waiting for (S-11)', () => {
     expect(budget).toMatchObject({ source: 'owner', fields: { title: 'Budget from Anna', waiting_for: 'Anna', follow_up_on: '2026-12-16' } });
     // No follow-up written: the default, three days on.
     expect(report).toMatchObject({ fields: { title: 'Report', waiting_for: 'Ben Nowak', follow_up_on: '2026-12-17' } });
+    sync.stop();
+  });
+});
+
+describe('rows stored before a release', () => {
+  it('reads a task and settings saved before S-11 as not waiting, with the default follow-up time', async () => {
+    const store = createLocalStore(memoryKeyValue());
+    // As a device stored them before S-11: no waiting fields, no follow-up time.
+    const old = {
+      id: 't-old', title: 'pay invoice', rawInput: 'pay invoice', dueDate: '2026-12-14', dueTime: null, startDate: null, startTime: null,
+      important: false, urgent: false, durationMinutes: null, listId: null, tagIds: [], parentId: null, checklist: [], keywords: [],
+      completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null,
+      capturedAt: '2026-12-14T09:00:00.000Z', fieldEditedAt: {}, fieldSource: {},
+    } as unknown as Task;
+    const oldSettings = {
+      id: OWNER, workStart: '09:00', workEnd: '17:00', bestStart: '09:00', bestEnd: '12:00', workDays: [1, 2, 3, 4, 5],
+      timeZone: 'Europe/Warsaw', fieldEditedAt: {}, fieldSource: {},
+    } as unknown as Settings;
+    await store.saveRows(OWNER, 'task', [old], '2026-12-14T09:02:00.000Z');
+    await store.saveRows(OWNER, 'setting', [oldSettings], '2026-12-14T09:02:00.000Z');
+    const server = fakeApi();
+    server.setSession(false);
+    const now = new Date(2026, 11, 14, 10, 0);
+    const sync = createSyncEngine({ ownerId: OWNER, store, api: server.api, now: () => now, newId: () => 'n-1' });
+    await sync.ready;
+
+    const { tasks, settings } = sync.getState();
+    expect(tasks[0]).toMatchObject({ waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null });
+    expect(isWaiting(tasks[0])).toBe(false);
+    expect(todayTasks(tasks, now).map((t) => t.id)).toEqual(['t-old']);
+    expect(knownPeople(tasks)).toEqual([]);
+    expect(settings.followUpTime).toBe('09:00');
     sync.stop();
   });
 });

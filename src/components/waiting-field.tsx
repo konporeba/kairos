@@ -57,6 +57,7 @@ export function WaitingField({
         placeholder="Someone who owes you this — e.g. Anna"
         accessibilityLabel="Waiting for"
         autoCapitalize="words"
+        maxLength={80}
       />
       {suggestions.length > 0 ? (
         <View style={styles.choices} accessibilityLabel="People you waited on before">

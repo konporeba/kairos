@@ -121,12 +121,16 @@ export function followUpNotification(task: ReminderTask, appUrl: string): Notifi
   };
 }
 
-/** The calendar day of an instant in a time zone (UTC when the zone is unknown). */
+/**
+ * The calendar day of an instant in a time zone. Warsaw when the zone is unknown or invalid,
+ * like `sync.owner_time_zone`, so a follow-up the job claimed is never judged moved (review F5).
+ */
 export function dayIn(iso: string, timeZone?: string): string {
+  const format = (zone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
   try {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+    return format(timeZone || 'Europe/Warsaw');
   } catch {
-    return new Date(iso).toISOString().slice(0, 10);
+    return format('Europe/Warsaw');
   }
 }
 

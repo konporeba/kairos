@@ -207,7 +207,9 @@ Deno.test('followUpNotification: who to follow up with, the task, a link and its
 Deno.test('dayIn: the calendar day of an instant in a zone', () => {
   assert.equal(dayIn('2027-01-14T23:30:00Z', 'Europe/Warsaw'), '2027-01-15');
   assert.equal(dayIn('2027-01-14T23:30:00Z', 'UTC'), '2027-01-14');
-  assert.equal(dayIn('2027-01-14T23:30:00Z', 'Not/AZone'), '2027-01-14');
+  // Unknown or invalid: Warsaw, like sync.owner_time_zone (review F5).
+  assert.equal(dayIn('2027-01-14T23:30:00Z', 'Not/AZone'), '2027-01-15');
+  assert.equal(dayIn('2027-01-14T23:30:00Z'), '2027-01-15');
 });
 
 Deno.test('sweepReminders: sends a follow-up beside a reminder; skips one no longer due (S-11)', async () => {

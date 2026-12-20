@@ -97,11 +97,15 @@ export function waitingFields(person: string, today: string, dueDate: string | n
   return { waiting_for: person, follow_up_on: followUpOn ?? defaultFollowUp(today, dueDate) };
 }
 
-/** What a follow-up action writes. "Got it" completes the task (the engine's complete path). */
+/**
+ * What a follow-up action writes. "Got it" completes the task (the engine's complete path).
+ * "Back to me" also moves a past due date to today: the roll-over skipped the task while it
+ * waited, and the waiting time is not the owner's postponement (the server agrees).
+ */
 export type FollowUpAction = { kind: 'again'; days: number } | { kind: 'again'; on: string } | { kind: 'back' };
 
-export function followUpFields(task: Pick<Task, 'followUpCount'>, action: FollowUpAction, today: string): TaskFields {
-  if (action.kind === 'back') return { waiting_for: null };
+export function followUpFields(task: Pick<Task, 'followUpCount' | 'dueDate'>, action: FollowUpAction, today: string): TaskFields {
+  if (action.kind === 'back') return task.dueDate != null && task.dueDate < today ? { waiting_for: null, due_date: today } : { waiting_for: null };
   const next = 'days' in action ? addDays(today, action.days) : action.on;
   return { follow_up_on: next, follow_up_count: task.followUpCount + 1, followed_up_on: today };
 }

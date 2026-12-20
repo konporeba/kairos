@@ -216,6 +216,13 @@ describe('buildDayPlan', () => {
     expect(canMove(taskSlots(r)[1])).toBe(false);
   });
 
+  it('never fills best hours with a waiting task (S-11)', () => {
+    const today = q1({ title: 'today' });
+    const waiting = q2({ title: 'owed', dueDate: null, waitingFor: 'Anna', followUpOn: '2026-12-20', capturedAt: new Date(2026, 11, 1).toISOString() });
+    const mine = q2({ title: 'mine', dueDate: null, capturedAt: new Date(2026, 11, 2).toISOString() });
+    expect(when(plan([today, waiting, mine]))).toEqual(['today 08:00-08:30', 'mine 08:30-09:00']);
+  });
+
   it('does not fill best hours while any Today task does not fit', () => {
     const big = q1({ title: 'big', durationMinutes: 600 });
     const filler = q2({ title: 'filler', dueDate: null, capturedAt: new Date(2026, 11, 1).toISOString() });

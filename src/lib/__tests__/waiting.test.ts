@@ -110,6 +110,9 @@ describe('follow-up fields', () => {
     expect(followUpFields(t, { kind: 'again', days: 3 }, TODAY)).toEqual({ follow_up_on: '2026-12-23', follow_up_count: 2, followed_up_on: TODAY });
     expect(followUpFields(t, { kind: 'again', on: '2027-01-02' }, TODAY)).toEqual({ follow_up_on: '2027-01-02', follow_up_count: 2, followed_up_on: TODAY });
     expect(followUpFields(t, { kind: 'back' }, TODAY)).toEqual({ waiting_for: null });
+    // Back to me moves a past due date to today, so the roll-over never counts the waiting time.
+    expect(followUpFields({ ...t, dueDate: '2026-12-15' }, { kind: 'back' }, TODAY)).toEqual({ waiting_for: null, due_date: TODAY });
+    expect(followUpFields({ ...t, dueDate: TODAY }, { kind: 'back' }, TODAY)).toEqual({ waiting_for: null });
   });
 });
 

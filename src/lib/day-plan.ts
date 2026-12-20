@@ -20,6 +20,7 @@ import { type Meeting, meetingsOn } from '@/lib/meetings';
 import { type Quadrant, quadrantOf } from '@/lib/priority';
 import { DEFAULT_HOURS, hhmm, minutesOf, type Settings } from '@/lib/settings';
 import { localDay, type Task, todayTasks } from '@/lib/tasks';
+import { isWaiting } from '@/lib/waiting';
 
 /** Minutes a task without a duration is planned for. */
 export const DEFAULT_TASK_MINUTES = 30;
@@ -249,6 +250,7 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
               t.parentId == null &&
               t.dueDate == null &&
               t.startDate == null &&
+              !isWaiting(t) &&
               quadrantOf(t, now).quadrant === 2,
           )
           .sort((a, b) => Date.parse(a.capturedAt) - Date.parse(b.capturedAt) || (a.id < b.id ? -1 : 1));

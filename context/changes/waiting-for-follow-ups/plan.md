@@ -257,6 +257,14 @@ The owner can mark and see waiting tasks, act on due follow-ups from Today, brow
 
 **Implementation Note**: After completing this phase and all automated verification passes, pause here for manual confirmation from the human that the manual testing was successful before proceeding to the next phase.
 
+### Deviations (recorded at implementation review, 2026-12-20)
+
+- **Waiting list:** its own route `src/app/waiting.tsx` at `/waiting`, not a `'waiting'` branch in `src/app/lists/[id].tsx`.
+- **Follow-up actions:** no `followUp(taskId, action)` engine helper. `follow-ups.tsx` writes `followUpFields(...)` through `update`, which is still one owner change.
+- **Pick date:** no button on Today. Tapping the row opens the task editor, where the date is set.
+- **Editor:** a name input with suggestions and a "Not waiting" chip, instead of a "Waiting for someone" toggle in the unset state.
+- **Settings:** the time input is its own component, `src/components/follow-up-time.tsx`. `src/hooks/use-tasks.ts` needed no change, because `setHours` is generic.
+
 ---
 
 ## Phase 3: Follow-up push
@@ -520,6 +528,6 @@ The migrations only add columns with defaults: existing tasks are not waiting. C
 
 #### Manual
 
-- [x] 5.3 A follow-up push arrives on the iPhone Home Screen app at the set time
-- [x] 5.4 Follow up actions work from Today on the iPhone
+- [ ] 5.3 A follow-up push arrives on the iPhone Home Screen app at the set time
+- [ ] 5.4 Follow up actions work from Today on the iPhone
 - [x] 5.5 Existing reminders still arrive

@@ -190,13 +190,17 @@ const RULES: Rule[] = [
   }),
 ];
 
-// S-11. Case-sensitive on purpose: a name starts with a capital ("waiting for Anna"), so
-// "waiting for approval" stays a title. A second capitalised word is a surname unless it is a
-// day or month ("waiting for Anna Friday" is Anna, due Friday). "Anna's" is not a name here.
-const NAME = '\\p{Lu}[\\p{Ll}\\p{Lu}-]*';
+// S-11. Case-sensitive on purpose: a name starts with a capital and goes on in lowercase
+// ("waiting for Anna"), so "waiting for approval" and "waiting for IT ticket" stay titles. A day
+// or month is never a name ("waiting for Monday notes"); a second capitalised word is a surname
+// unless it is one ("waiting for Anna Friday" is Anna, due Friday). "Anna's" is not a name here.
+// "Waiting" with a capital only starts a phrase at the start of the line or after punctuation
+// ("Read Waiting for Godot" is a title), and "<Name> owes me" only at the start of the line
+// ("Remind John owes me 50 zl" is a title).
+const NAME = '\\p{Lu}\\p{Ll}[\\p{Ll}\\p{Lu}-]*';
 const NAME_END = "(?![\\p{L}\\p{N}_'’])";
 const WAITING_RE = new RegExp(`(^|[^\\p{L}\\p{N}_])((?:[Ww]aiting|WAITING)\\s+(?:for|on|FOR|ON)\\s+(${NAME}(?:\\s+${NAME})?)${NAME_END})`, 'gu');
-const OWES_RE = new RegExp(`(^|[^\\p{L}\\p{N}_])((${NAME})\\s+owes\\s+me)(?![\\p{L}\\p{N}_])`, 'gu');
+const OWES_RE = new RegExp(`(^\\s*)((${NAME})\\s+owes\\s+me)(?![\\p{L}\\p{N}_])`, 'gu');
 const DATE_WORDS = new Set([...Object.keys(WEEKDAYS), ...Object.keys(MONTHS), 'today', 'tomorrow']);
 const FOLLOW_RE = new RegExp(
   `(^|[^\\p{L}\\p{N}_])(follow[\\s-]?up\\s+(in\\s+\\d{1,3}\\s+(?:days?|weeks?)|today|tomorrow|tmrw|next\\s+week|next\\s+(?:${WEEKDAY_RE})|(?:${WEEKDAY_RE})|${DAY_RE}\\s+(?:${MONTH_RE})|(?:${MONTH_RE})\\s+${DAY_RE}))(?![\\p{L}\\p{N}_])`,
@@ -266,11 +270,14 @@ export function parseCapture(
     for (const m of text.matchAll(WAITING_RE)) {
       const name = personOf(m[3]);
       const start = (m.index ?? 0) + m[1].length;
+      if (DATE_WORDS.has(name.split(/\s+/u)[0].toLowerCase())) continue;
+      if (m[2][0] === 'W' && !/(^|[.,;:!?()\u2013\u2014-])\s*$/u.test(text.slice(0, start))) continue;
       // Only as far as the name: a day after it stays a date.
       const end = start + m[2].indexOf(m[3]) + name.length;
       candidates.push({ start, end, value: { kind: 'waiting', name } });
     }
     for (const m of text.matchAll(OWES_RE)) {
+      if (DATE_WORDS.has(m[3].toLowerCase())) continue;
       const start = (m.index ?? 0) + m[1].length;
       candidates.push({ start, end: start + m[2].length, value: { kind: 'waiting', name: m[3] } });
     }

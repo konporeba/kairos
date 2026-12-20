@@ -75,7 +75,7 @@ export function wins(editedAt: string, source: Source, stamp: string | undefined
  * creates it when it carries what an insert needs. Every row with a queued change is pending.
  */
 export function overlay<T extends SyncRow>(def: EntityDef<T>, rows: T[], outbox: Change[]): Pending<T>[] {
-  const byId = new Map<string, Pending<T>>(rows.map((r) => [r.id, { ...r, pending: false }]));
+  const byId = new Map<string, Pending<T>>(rows.map((r) => [r.id, { ...def.normalise(r), pending: false }]));
 
   for (const change of outbox) {
     if (change.entity !== def.name) continue;

@@ -8,7 +8,7 @@ import { Spacing } from '@/constants/theme';
 import { doneMessage } from '@/hooks/use-complete-task';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDay, localDay, type PendingTask } from '@/lib/tasks';
+import { formatDay, localDay, type PendingTask, type TaskFields } from '@/lib/tasks';
 import { FOLLOW_UP_DAYS, type FollowUpAction, followUpFields, followUpLabel, followUpsDue } from '@/lib/waiting';
 
 /**
@@ -37,17 +37,20 @@ export function FollowUps({ now }: { now: Date }) {
   };
 
   const act = (task: PendingTask, action: FollowUpAction) => {
-    const before = {
+    const fields = followUpFields(task, action, today);
+    const before: TaskFields = {
       waiting_for: task.waitingFor,
       follow_up_on: task.followUpOn,
       follow_up_count: task.followUpCount,
       followed_up_on: task.followedUpOn,
     };
-    void update(task.id, followUpFields(task, action, today));
+    // "Back to me" may move a past due date to today; Undo puts it back.
+    if ('due_date' in fields) before.due_date = task.dueDate;
+    void update(task.id, fields);
     const message =
       action.kind === 'back'
         ? `Back to you: ${task.title}`
-        : `Followed up · next ${formatDay(followUpFields(task, action, today).follow_up_on as string, null, now)}`;
+        : `Followed up · next ${formatDay(fields.follow_up_on as string, null, now)}`;
     showUndo(message, () => void update(task.id, before));
   };
 
