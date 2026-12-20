@@ -502,21 +502,21 @@ The migrations only add columns with defaults: existing tasks are not waiting. C
 
 #### Automated
 
-- [x] 4.1 Unit tests pass (parser, repeat copy): `npm test`
-- [x] 4.2 Database tests pass: `npm run test:db`
-- [x] 4.3 Typecheck and lint pass: `npm run typecheck`, `npx expo lint`
+- [x] 4.1 Unit tests pass (parser, repeat copy): `npm test` — 7b9f548
+- [x] 4.2 Database tests pass: `npm run test:db` — 7b9f548
+- [x] 4.3 Typecheck and lint pass: `npm run typecheck`, `npx expo lint` — 7b9f548
 
 #### Manual
 
-- [x] 4.4 Quick add "Budget from Anna waiting for Anna follow up in 2 days" shows chips and saves a waiting task with the right follow-up
-- [x] 4.5 Completing a monthly waiting task creates a next copy still waiting for the same person
+- [x] 4.4 Quick add "Budget from Anna waiting for Anna follow up in 2 days" shows chips and saves a waiting task with the right follow-up — 7b9f548
+- [x] 4.5 Completing a monthly waiting task creates a next copy still waiting for the same person — 7b9f548
 
 ### Phase 5: Production and iPhone checks
 
 #### Automated
 
-- [ ] 5.1 CI passes on `main`: `gh run watch`
-- [ ] 5.2 Production migrations listed as applied: `npx supabase migration list --remote`
+- [x] 5.1 CI passes on `main`: `gh run watch` — 7b9f548
+- [x] 5.2 Production migrations listed as applied: `npx supabase migration list --remote`
 
 #### Manual
 
