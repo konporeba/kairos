@@ -524,10 +524,10 @@ The migrations only add columns with defaults: existing tasks are not waiting. C
 #### Automated
 
 - [x] 5.1 CI passes on `main`: `gh run watch` — 7b9f548
-- [x] 5.2 Production migrations listed as applied: `npx supabase migration list --remote`
+- [x] 5.2 Production migrations listed as applied: `npx supabase migration list --remote` — 33d8f7c
 
 #### Manual
 
-- [x] 5.3 A follow-up push arrives on the iPhone Home Screen app at the set time
-- [x] 5.4 Follow up actions work from Today on the iPhone
-- [x] 5.5 Existing reminders still arrive
+- [x] 5.3 A follow-up push arrives on the iPhone Home Screen app at the set time — 33d8f7c
+- [x] 5.4 Follow up actions work from Today on the iPhone — 33d8f7c
+- [x] 5.5 Existing reminders still arrive — 33d8f7c
