@@ -43,3 +43,9 @@ Implementation notes (phase 3):
 - A copy is stored as already sorted (`ai_sorted_at` set on insert), and the device does not call AI sorting for it.
 - Order: the copy's changes first, then the completion, stored together before one sync. If the app stops in between, completing again finds the copy and adds none.
 - "Today" for the next due date is the device's day (like capture), not `owner_settings.time_zone`.
+
+Implementation notes (phase 4):
+- A bare adverb ("daily", "weekly", "monthly", "yearly", "annually") counts as a repeat only at the end of the line (only understood words after it): "Pay rent monthly" repeats, "write monthly report" stays a title. "every …" phrases repeat anywhere.
+- Extra phrases beyond the plan: "every other day/week/month/year", "annually", "remind me …". Several reminders can be written (up to 3).
+- "remind 1d" on a task with no time becomes "1 day before at 09:00".
+- The Calendar's day model gained an `occurrence` block (timed) and an `upcoming` list (all day), not a `CalendarItem` type (the code has `Block`). They are added after the preview placement, so they never take a planned task's gap.

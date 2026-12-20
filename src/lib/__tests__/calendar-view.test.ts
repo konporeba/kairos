@@ -109,7 +109,7 @@ describe('addDays', () => {
 
 describe('calendarDay: planned blocks on future days (S-09)', () => {
   const blocksOf = (day: ReturnType<typeof calendarDay>) =>
-    day.blocks.map((b) => `${b.start}-${b.end} ${b.kind === 'meeting' ? 'meeting' : `${b.task.title}${b.planned ? ' ~' : ''}`}`);
+    day.blocks.map((b) => `${b.start}-${b.end} ${b.kind === 'meeting' ? 'meeting' : `${b.task.title}${b.kind === 'task' && b.planned ? ' ~' : ''}`}`);
 
   it('places tasks that start that day into its free time, around meetings and fixed tasks, Q1 before Q2 (best hours)', () => {
     const tasks = [
@@ -194,6 +194,45 @@ describe('calendarDay: planned blocks on future days (S-09)', () => {
     expect(past.blocks).toEqual([]);
     const plan = buildDayPlan({ tasks, meetings: [], settings: SETTINGS, plan: null, now: NOW });
     const today = calendarDay(MON, { tasks, meetings: [], plan, now: NOW, settings: SETTINGS });
-    expect(today.blocks.every((b) => b.kind === 'meeting' || !b.planned)).toBe(true);
+    expect(today.blocks.every((b) => b.kind !== 'task' || !b.planned)).toBe(true);
+  });
+});
+
+describe('calendarDay: upcoming occurrences of repeating tasks (S-10)', () => {
+  // Live copy due Mon 21 Dec; repeats Mon and Thu.
+  const RULE = 'DTSTART:20261221\nRRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH';
+  const THU = '2026-12-24';
+
+  it('draws occurrences after the live due date, at the due time or all day', () => {
+    const timed = task({ title: 'gym', dueDate: MON, dueTime: '18:00', durationMinutes: 60, repeatRule: RULE });
+    const allDay = task({ title: 'bins', dueDate: MON, repeatRule: RULE });
+    const day = calendarDay(THU, { tasks: [timed, allDay], meetings: [], plan: null, now: NOW, settings: SETTINGS });
+    expect(day.blocks).toEqual([{ kind: 'occurrence', task: timed, start: '18:00', end: '19:00' }]);
+    expect(day.upcoming).toEqual([allDay]);
+    expect(day.allDay).toEqual([]);
+    // Not on a day the rule skips, nor on the live due date itself.
+    expect(calendarDay(TUE, { tasks: [timed], meetings: [], plan: null, now: NOW, settings: SETTINGS }).blocks).toEqual([]);
+  });
+
+  it('draws none for completion mode, past UNTIL, beyond 60 days, or for a completed task', () => {
+    const tasks = [
+      task({ dueDate: MON, repeatRule: 'DTSTART:20261221\nRRULE:FREQ=DAILY;INTERVAL=3', repeatFrom: 'completion' }),
+      task({ dueDate: MON, repeatRule: 'DTSTART:20261221\nRRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH;UNTIL=20261222' }),
+      task({ dueDate: MON, repeatRule: RULE, completedAt: '2026-12-21T07:00:00.000Z' }),
+    ];
+    expect(calendarDay(THU, { tasks, meetings: [], plan: null, now: NOW, settings: SETTINGS }).upcoming).toEqual([]);
+    const daily = task({ dueDate: MON, repeatRule: 'DTSTART:20261221\nRRULE:FREQ=DAILY;INTERVAL=1' });
+    expect(calendarDay(addDays(MON, 60), { tasks: [daily], meetings: [], plan: null, now: NOW }).upcoming).toEqual([daily]);
+    expect(calendarDay(addDays(MON, 61), { tasks: [daily], meetings: [], plan: null, now: NOW }).upcoming).toEqual([]);
+  });
+
+  it('occurrences stay out of the week plan', () => {
+    const gym = task({ title: 'gym', dueDate: MON, dueTime: '18:00', repeatRule: RULE });
+    const settings = { ...SETTINGS, workDays: [1, 2, 3, 4, 5] };
+    const today = buildDayPlan({ tasks: [gym], meetings: [], settings, plan: null, now: NOW });
+    const week = buildWeekPlan({ tasks: [gym], meetings: [], settings, today, stored: null, draft: {}, now: NOW });
+    const placed = week.days.flatMap((d) => d.slots).filter((s) => 'task' in s && s.task.id === gym.id);
+    expect(placed.length).toBeLessThanOrEqual(1);
+    expect(week.days.find((d) => d.date === THU)?.slots ?? []).toEqual([]);
   });
 });

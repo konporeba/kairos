@@ -676,6 +676,9 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
         if (parsed.dueTime !== null) fields.due_time = parsed.dueTime;
         if (parsed.important !== null) fields.important = parsed.important;
         if (parsed.urgent !== null) fields.urgent = parsed.urgent;
+        // Repeats and reminders written in the text are the owner's (S-10).
+        if (parsed.repeatRule !== null) fields.repeat_rule = parsed.repeatRule;
+        if (parsed.reminders.length > 0) fields.reminders = parsed.reminders;
         const target = parsed.listId ?? listId;
         if (target !== null) fields.list_id = target;
         if (allTags.length > 0) fields.tag_ids = allTags;

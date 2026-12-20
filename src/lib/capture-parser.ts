@@ -3,8 +3,12 @@
 // case, spaces and hyphens, written in plain English, removes those words from the title, and reports them as tokens so the UI
 // can show them as chips and let the owner dismiss a kind (keeping those words as typed).
 // Pure and synchronous: capture never waits on the network. All dates are device-local.
+// S-10: also repeats ("every monday", "monthly") and reminders ("remind 15m", "remind 9am"), as
+// the owner's own values; the AI never sets them.
+import { describeRepeat, firstOnOrAfter, formatRepeat, type RepeatDraft, WEEKDAYS as WORK_DAYS } from '@/lib/recurrence';
+import { DEFAULT_REMINDER_TIME, type Reminder, reminderLabel, reminderSet } from '@/lib/reminders';
 
-export type TokenKind = 'date' | 'time' | 'priority' | 'list' | 'tag';
+export type TokenKind = 'date' | 'time' | 'priority' | 'list' | 'tag' | 'repeat' | 'reminder';
 /** What to keep as typed: a whole kind, or one `#word` (`tag:<word>`, compared like tag names). */
 export type Ignore = TokenKind | `tag:${string}`;
 
@@ -35,6 +39,10 @@ export type ParsedCapture = {
   listId: string | null;
   /** Tags written as `#word`, once each, in order: an existing tag's id, or null for a new tag. */
   tags: { id: string | null; name: string }[];
+  /** A repeat written in the text, in the stored form anchored on the due date; null when none. */
+  repeatRule: string | null;
+  /** Reminders written in the text (none without a due date: their words stay in the title). */
+  reminders: Reminder[];
   tokens: CaptureToken[];
 };
 
@@ -44,7 +52,11 @@ type Value =
   | { kind: 'time'; h: number; min: number }
   | { kind: 'priority'; priority: Priority }
   | { kind: 'list'; listId: string; name: string }
-  | { kind: 'tag'; tagId: string | null; name: string };
+  | { kind: 'tag'; tagId: string | null; name: string }
+  /** `bare`: written as one adverb ("monthly"), which repeats only at the end of the line. */
+  | { kind: 'repeat'; draft: RepeatDraft; bare?: boolean }
+  /** `minutes` before the due time, or `at` a time on the day. */
+  | { kind: 'reminder'; minutes?: number; at?: string };
 type Candidate = { start: number; end: number; value: Value };
 
 const WEEKDAYS: Record<string, number> = {
@@ -80,7 +92,60 @@ function rule(body: string, build: Rule['build'], post = POST): Rule {
   return { re: new RegExp(`${PRE}(${body})${post}`, 'giu'), build };
 }
 
+/** ISO weekday (1 = Monday) of a written weekday name. */
+function isoOf(name: string): number {
+  return WEEKDAYS[name.toLowerCase()] || 7;
+}
+
+const UNIT_FREQ: Record<string, RepeatDraft['freq']> = { day: 'daily', week: 'weekly', month: 'monthly', year: 'yearly' };
+
+function unitFreq(word: string): RepeatDraft['freq'] {
+  return UNIT_FREQ[word.toLowerCase().replace(/s$/, '')];
+}
+
+function repeatValue(draft: RepeatDraft, bare = false): Value {
+  return bare ? { kind: 'repeat', draft, bare } : { kind: 'repeat', draft };
+}
+
+/** "daily", "weekly"… alone: "pay rent monthly" repeats, "monthly report" is a title. */
+function bareRepeat(m: RegExpMatchArray, draft: RepeatDraft): Value {
+  return repeatValue(draft, !/^every\s/iu.test(m[2]));
+}
+
+const REMIND = 'remind(?:\\s+me)?\\s+';
+
 const RULES: Rule[] = [
+  // Repeats (before dates: "every monday" is a repeat, not just next Monday)
+  rule('every\\s+day|daily', (m) => bareRepeat(m, { freq: 'daily', interval: 1 })),
+  rule('every\\s+weekday', () => repeatValue({ freq: 'weekly', interval: 1, byDay: [...WORK_DAYS] })),
+  rule(`every\\s+(?:${WEEKDAY_RE})(?:\\s*(?:,|and|&)\\s*(?:${WEEKDAY_RE}))*`, (m) => {
+    const names = m[2].slice('every'.length).split(/\s*(?:,|and|&)\s*|\s+/u).filter(Boolean);
+    const byDay = [...new Set(names.map(isoOf))].sort((a, b) => a - b);
+    return repeatValue({ freq: 'weekly', interval: 1, byDay });
+  }),
+  rule('weekly|every\\s+week', (m) => bareRepeat(m, { freq: 'weekly', interval: 1 })),
+  rule('monthly|every\\s+month', (m) => bareRepeat(m, { freq: 'monthly', interval: 1 })),
+  rule('yearly|annually|every\\s+year', (m) => bareRepeat(m, { freq: 'yearly', interval: 1 })),
+  rule('every\\s+other\\s+(day|week|month|year)', (m) => repeatValue({ freq: unitFreq(m[3]), interval: 2 })),
+  rule('every\\s+(\\d{1,3})\\s+(days?|weeks?|months?|years?)', (m) => {
+    const n = Number(m[3]);
+    return n >= 1 && n <= 365 ? repeatValue({ freq: unitFreq(m[4]), interval: n }) : null;
+  }),
+  // Reminders: before the due time, or at a time on the day
+  rule(`${REMIND}(5|15|30)\\s?m(?:in(?:utes?)?)?(?:\\s+before)?`, (m) => ({ kind: 'reminder', minutes: Number(m[3]) })),
+  rule(`${REMIND}1\\s?h(?:our)?(?:\\s+before)?`, () => ({ kind: 'reminder', minutes: 60 })),
+  rule(`${REMIND}1\\s?d(?:ay)?(?:\\s+before)?`, () => ({ kind: 'reminder', minutes: 1440 })),
+  rule(`${REMIND}(?:at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)`, (m) => {
+    const h = Number(m[3]);
+    const min = m[4] ? Number(m[4]) : 0;
+    if (h < 1 || h > 12 || min > 59) return null;
+    return { kind: 'reminder', at: `${pad((h % 12) + (m[5].toLowerCase() === 'pm' ? 12 : 0))}:${pad(min)}` };
+  }),
+  rule(`${REMIND}(?:at\\s+)?(\\d{1,2}):(\\d{2})`, (m) => {
+    const h = Number(m[3]);
+    const min = Number(m[4]);
+    return h <= 23 && min <= 59 ? { kind: 'reminder', at: `${pad(h)}:${pad(min)}` } : null;
+  }),
   // Dates
   rule('today|tod', (_m, t) => dateValue(t)),
   rule('tomorrow|tmrw|tmr', (_m, t) => dateValue(addDays(t, 1))),
@@ -174,23 +239,40 @@ export function parseCapture(
 
   const accepted: Candidate[] = [];
   for (const c of candidates) {
-    // One of each kind, except tags: a capture can carry several.
-    if (c.value.kind !== 'tag' && accepted.some((a) => a.value.kind === c.value.kind)) continue;
+    // One of each kind, except tags and reminders: a capture can carry several.
+    const many = c.value.kind === 'tag' || c.value.kind === 'reminder';
+    if (!many && accepted.some((a) => a.value.kind === c.value.kind)) continue;
     if (accepted.some((a) => c.start < a.end && a.start < c.end)) continue;
     accepted.push(c);
   }
   accepted.sort((a, b) => a.start - b.start);
+  // A bare repeat adverb counts only when nothing but understood words follows it.
+  const bare = accepted.find((c) => c.value.kind === 'repeat' && c.value.bare);
+  if (bare) {
+    let rest = '';
+    let cursor = bare.end;
+    for (const c of accepted) {
+      if (c.start < bare.end) continue;
+      rest += text.slice(cursor, c.start);
+      cursor = c.end;
+    }
+    rest += text.slice(cursor);
+    if (rest.trim() !== '') accepted.splice(accepted.indexOf(bare), 1);
+  }
 
   let date: LocalDate | null = null;
   let time: { h: number; min: number } | null = null;
   let priority: Priority = 0;
   let listId: string | null = null;
+  let repeat: RepeatDraft | null = null;
   const parsedTags: { id: string | null; name: string }[] = [];
   const seenTags = new Set<string>();
   for (const { value } of accepted) {
     if (value.kind === 'date') date = value.date;
     else if (value.kind === 'time') time = value;
     else if (value.kind === 'list') listId = value.listId;
+    else if (value.kind === 'repeat') repeat = value.draft;
+    else if (value.kind === 'reminder') continue;
     else if (value.kind === 'tag') {
       const key = value.tagId ?? `new:${listKey(value.name)}`;
       if (seenTags.has(key)) continue;
@@ -198,10 +280,36 @@ export function parseCapture(
       parsedTags.push({ id: value.tagId, name: value.name });
     } else priority = value.priority;
   }
+  const written = date !== null;
   if (time && !date) {
     const at = new Date(today.y, today.m, today.d, time.h, time.min);
     date = at.getTime() > now.getTime() ? today : addDays(today, 1);
   }
+  // A repeat with no date written: due on its first occurrence (from today, or from tomorrow
+  // when the time written has passed today).
+  let repeatRule: string | null = null;
+  if (repeat) {
+    const from = isoDate(date ?? today);
+    const due = written ? from : (firstOnOrAfter({ ...repeat, start: from }, from) ?? from);
+    if (!written) date = parseIso(due);
+    repeatRule = formatRepeat({ ...repeat, start: due });
+  }
+  // Reminders need a due date: without one, their words stay in the title.
+  const reminderValues = accepted.filter((c) => c.value.kind === 'reminder');
+  if (reminderValues.length > 0 && !date) {
+    for (const c of reminderValues) accepted.splice(accepted.indexOf(c), 1);
+  }
+  const reminders = date
+    ? reminderSet(
+        reminderValues.map(({ value }) => {
+          const v = value as Extract<Value, { kind: 'reminder' }>;
+          if (v.at) return { days: 0, at: v.at };
+          // "1 day before" on a task with no time: the day before, at the usual reminder time.
+          if (v.minutes === 1440 && !time) return { days: 1, at: DEFAULT_REMINDER_TIME };
+          return { minutes: v.minutes as number };
+        }),
+      )
+    : [];
 
   let stripped = '';
   let cursor = 0;
@@ -221,12 +329,14 @@ export function parseCapture(
     urgent: priority === 3 ? true : null,
     listId,
     tags: parsedTags,
+    repeatRule,
+    reminders,
     tokens: accepted.map(({ start, end, value }) => ({
       kind: value.kind,
       start,
       end,
       text: text.slice(start, end),
-      label: tokenLabel(value, today),
+      label: tokenLabel(value, today, { day: date ? isoDate(date) : isoDate(today), hasTime: time !== null }),
     })),
   };
 }
@@ -295,7 +405,18 @@ function collapse(s: string): string {
   return s.replace(/\s+/g, ' ').trim();
 }
 
-function tokenLabel(value: Value, today: LocalDate): string {
+function parseIso(day: string): LocalDate {
+  const [y, m, d] = day.split('-').map(Number);
+  return { y, m: m - 1, d };
+}
+
+function tokenLabel(value: Value, today: LocalDate, context: { day: string; hasTime: boolean }): string {
+  if (value.kind === 'repeat') return describeRepeat({ ...value.draft, start: context.day });
+  if (value.kind === 'reminder') {
+    if (value.at) return `Remind on the day at ${value.at}`;
+    if (value.minutes === 1440 && !context.hasTime) return `Remind 1 day before at ${DEFAULT_REMINDER_TIME}`;
+    return `Remind ${reminderLabel({ minutes: value.minutes as number }, context.hasTime).replace(/^On the day/, 'on the day')}`;
+  }
   if (value.kind === 'time') return `${pad(value.h)}:${pad(value.min)}`;
   if (value.kind === 'priority') return PRIORITY_LABEL[value.priority];
   if (value.kind === 'list') return `List: ${value.name}`;

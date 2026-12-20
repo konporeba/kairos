@@ -67,6 +67,19 @@ function BlockView({ block, column, columns, onMeeting }: { block: Block<Pending
     );
   }
   const t = block.task;
+  if (block.kind === 'occurrence') {
+    return (
+      <Pressable
+        role="link"
+        accessibilityLabel={`${t.title} repeats, ${block.start} to ${block.end}. Opens the task`}
+        onPress={() => openTask(t.id)}
+        style={[styles.block, position, styles.occurrence, { borderColor: theme.textSecondary }]}>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={height > 30 ? 2 : 1}>
+          ↻ {block.start} {t.title}
+        </ThemedText>
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       role="link"
@@ -173,6 +186,18 @@ export function CalendarView({ now }: { now: Date }) {
                 {shortLabel(day.date)}
               </ThemedText>
             ) : null}
+            {day.upcoming.map((t) => (
+              <Pressable
+                key={`occ-${t.id}`}
+                role="link"
+                accessibilityLabel={`${t.title} repeats. Opens the task`}
+                onPress={() => openTask(t.id)}
+                style={[styles.allDay, styles.occurrence, { borderColor: theme.textSecondary }]}>
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                  ↻ {t.title}
+                </ThemedText>
+              </Pressable>
+            ))}
             {day.allDay.map((t) => (
               <Pressable
                 key={t.id}
@@ -226,7 +251,7 @@ export function CalendarView({ now }: { now: Date }) {
               ))}
               {layoutColumns(day.blocks).map(({ block, column, columns }) => (
                 <BlockView
-                  key={block.kind === 'meeting' ? block.meeting.id : block.task.id}
+                  key={block.kind === 'meeting' ? block.meeting.id : block.kind === 'occurrence' ? `occ-${block.task.id}` : block.task.id}
                   block={block}
                   column={column}
                   columns={columns}
@@ -311,6 +336,11 @@ const styles = StyleSheet.create({
   planned: {
     borderStyle: 'dashed',
     opacity: 0.85,
+  },
+  occurrence: {
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    opacity: 0.55,
   },
   nowLine: {
     position: 'absolute',

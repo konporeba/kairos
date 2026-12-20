@@ -635,10 +635,10 @@ Ship everything still pending to production and verify the full flow on the owne
 
 #### Automated
 
-- [x] 3.1 npm test passes with recurrence tests
-- [x] 3.2 npm test passes with sync-engine spawn and undo tests
-- [x] 3.3 test:db passes with repeating_tasks tests
-- [x] 3.4 typecheck, lint and build:web pass
+- [x] 3.1 npm test passes with recurrence tests — 9b112f8
+- [x] 3.2 npm test passes with sync-engine spawn and undo tests — 9b112f8
+- [x] 3.3 test:db passes with repeating_tasks tests — 9b112f8
+- [x] 3.4 typecheck, lint and build:web pass — 9b112f8
 
 #### Manual
 
@@ -651,8 +651,8 @@ Ship everything still pending to production and verify the full flow on the owne
 
 #### Automated
 
-- [ ] 4.1 npm test passes with parser and calendar occurrence tests
-- [ ] 4.2 typecheck, lint and build:web pass
+- [x] 4.1 npm test passes with parser and calendar occurrence tests
+- [x] 4.2 typecheck, lint and build:web pass
 
 #### Manual
 

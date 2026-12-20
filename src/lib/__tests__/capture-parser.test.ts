@@ -199,3 +199,79 @@ describe('parseCapture — priority marks', () => {
     expect(p).toMatchObject({ title: 'report', tags: [{ id: null, name: 'work' }], dueDate: '2026-12-18' });
   });
 });
+
+describe('parseCapture — repeats (S-10)', () => {
+  it('reads each repeat phrase and anchors it on the due date', () => {
+    const cases: [string, string][] = [
+      ['pay rent monthly', 'FREQ=MONTHLY;INTERVAL=1'],
+      ['stretch every day', 'FREQ=DAILY;INTERVAL=1'],
+      ['stretch daily', 'FREQ=DAILY;INTERVAL=1'],
+      ['standup every weekday', 'FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TU,WE,TH,FR'],
+      ['gym every mon, wed and fri', 'FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,WE,FR'],
+      ['review weekly', 'FREQ=WEEKLY;INTERVAL=1'],
+      ['water plants every 3 days', 'FREQ=DAILY;INTERVAL=3'],
+      ['report every 2 weeks', 'FREQ=WEEKLY;INTERVAL=2'],
+      ['backup every other month', 'FREQ=MONTHLY;INTERVAL=2'],
+      ['renew insurance yearly', 'FREQ=YEARLY;INTERVAL=1'],
+      ['birthday every year', 'FREQ=YEARLY;INTERVAL=1'],
+    ];
+    for (const [text, rule] of cases) {
+      const p = parseCapture(text, MONDAY);
+      expect(p.repeatRule).toBe(`DTSTART:${p.dueDate?.replace(/-/g, '')}\nRRULE:${rule}`);
+      expect(p.tokens.map((t) => t.kind)).toContain('repeat');
+    }
+  });
+
+  it('"every monday" is a repeat, not just next Monday', () => {
+    const p = parseCapture('gym every thursday', MONDAY);
+    expect(p).toMatchObject({ title: 'gym', dueDate: '2026-12-17', repeatRule: 'DTSTART:20261217\nRRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=TH' });
+    expect(p.tokens).toEqual([expect.objectContaining({ kind: 'repeat', label: 'Every week on Thu' })]);
+  });
+
+  it('a written date wins as the first due date; a passed time starts from tomorrow', () => {
+    expect(parseCapture('pay rent monthly 1 jan', MONDAY)).toMatchObject({ dueDate: '2027-01-01', repeatRule: 'DTSTART:20270101\nRRULE:FREQ=MONTHLY;INTERVAL=1' });
+    // MONDAY is 10:00: 9:30 has passed, so the first weekday from tomorrow.
+    expect(parseCapture('standup every weekday at 9:30', MONDAY)).toMatchObject({ dueDate: '2026-12-15', dueTime: '09:30' });
+  });
+
+  it('a bare "monthly" repeats only at the end of the line', () => {
+    expect(parseCapture('write monthly report', MONDAY)).toMatchObject({ title: 'write monthly report', repeatRule: null, dueDate: null });
+    expect(parseCapture('pay rent monthly !! #home', MONDAY).repeatRule).not.toBeNull();
+    expect(parseCapture('every month pay rent', MONDAY).repeatRule).not.toBeNull();
+  });
+
+  it('dismissing the repeat chip keeps its words', () => {
+    expect(parseCapture('pay rent monthly', MONDAY, ['repeat'])).toMatchObject({ title: 'pay rent monthly', repeatRule: null, dueDate: null });
+  });
+});
+
+describe('parseCapture — reminders (S-10)', () => {
+  it('reads reminders before the due time and at a time on the day', () => {
+    expect(parseCapture('dentist fri 3pm remind 15m remind 1h', MONDAY)).toMatchObject({
+      title: 'dentist',
+      reminders: [{ minutes: 15 }, { minutes: 60 }],
+    });
+    expect(parseCapture('call mum tomorrow remind me at 18:00', MONDAY)).toMatchObject({ title: 'call mum', reminders: [{ days: 0, at: '18:00' }] });
+    expect(parseCapture('call mum tomorrow remind 9am', MONDAY).reminders).toEqual([{ days: 0, at: '09:00' }]);
+  });
+
+  it('"remind 1d" on a task with no time is the day before at 09:00', () => {
+    expect(parseCapture('bins every tue remind 1d', MONDAY)).toMatchObject({ reminders: [{ days: 1, at: '09:00' }], dueDate: '2026-12-15' });
+    expect(parseCapture('dentist fri 3pm remind 1d', MONDAY).reminders).toEqual([{ minutes: 1440 }]);
+  });
+
+  it('a reminder with no date is ignored and its words stay in the title', () => {
+    const p = parseCapture('call mum remind 9am', MONDAY);
+    expect(p).toMatchObject({ title: 'call mum remind 9am', reminders: [], dueDate: null });
+    expect(p.tokens).toEqual([]);
+  });
+
+  it('the full example line', () => {
+    expect(parseCapture('Standup every weekday at 9:30 remind 5m', MONDAY)).toMatchObject({
+      title: 'Standup',
+      dueTime: '09:30',
+      reminders: [{ minutes: 5 }],
+      repeatRule: 'DTSTART:20261215\nRRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TU,WE,TH,FR',
+    });
+  });
+});

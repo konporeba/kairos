@@ -4,10 +4,14 @@
 // of tasks due that day. A day after today also shows the tasks planned for it (S-09: start
 // date that day, no time) as planned blocks in its free time, placed by `placeGiven`, the same
 // function the week plan uses, in the day plan's order; their times are a preview. A task
-// already on Today (e.g. overdue) is in today's plan, so a future day leaves it out. Pure.
+// already on Today (e.g. overdue) is in today's plan, so a future day leaves it out.
+// S-10: a future day also shows the upcoming occurrences of repeating tasks (rules that repeat
+// from the due date, up to 60 days ahead), read-only; they never feed a plan or the overload
+// check. Pure.
 import { dayGaps } from '@/lib/day-gaps';
 import { type DayPlanResult, taskMinutes, usableHours } from '@/lib/day-plan';
 import { type Meeting, meetingsOn } from '@/lib/meetings';
+import { occurrences, parseRepeat } from '@/lib/recurrence';
 import { hhmm, minutesOf, type Settings } from '@/lib/settings';
 import { localDay, type Task, todayTasks } from '@/lib/tasks';
 import { placeGiven } from '@/lib/week-plan';
@@ -29,7 +33,12 @@ export type Block<T extends Task = Task> =
       conflict: boolean;
       /** Planned for this future day (S-09): the time is a preview, not fixed. */
       planned: boolean;
-    };
+    }
+  /** A coming occurrence of a repeating task (S-10), at its due time: read-only, opens the live task. */
+  | { kind: 'occurrence'; task: T; start: string; end: string };
+
+/** How far ahead the Calendar draws occurrences of repeating tasks. */
+export const OCCURRENCE_DAYS = 60;
 
 export type CalendarDay<T extends Task = Task> = {
   date: string;
@@ -37,7 +46,17 @@ export type CalendarDay<T extends Task = Task> = {
   allDay: T[];
   /** By start time. */
   blocks: Block<T>[];
+  /** Coming occurrences of repeating tasks with no due time that day (S-10). */
+  upcoming: T[];
 };
+
+/** Whether `date` is a coming occurrence of a live repeating task (after its due date, from today up to 60 days). */
+export function occursOn(task: Task, date: string, today: string): boolean {
+  if (!task.repeatRule || task.repeatFrom === 'completion' || !task.dueDate || task.completedAt || task.deletedAt) return false;
+  if (date <= task.dueDate || date <= today || date > addDays(today, OCCURRENCE_DAYS)) return false;
+  const rule = parseRepeat(task.repeatRule);
+  return rule !== null && occurrences(rule, date, date, 1).length === 1;
+}
 
 function hhmmOf(minutes: number): string {
   if (minutes >= DAY_END) return '24:00';
@@ -93,7 +112,7 @@ export function calendarDay<T extends Task>(
             planned: false,
           },
     );
-    return { date, allDay: plan.overflow, blocks };
+    return { date, allDay: plan.overflow, blocks, upcoming: [] };
   }
 
   const blocks: Block<T>[] = [];
@@ -152,13 +171,28 @@ export function calendarDay<T extends Task>(
     }
   }
 
+  // Occurrences come last, so they never take a planned task's gap.
+  const upcoming: T[] = [];
+  if (date > localDay(now)) {
+    const today = localDay(now);
+    for (const t of tasks) {
+      if (!occursOn(t, date, today)) continue;
+      const at = hhmm(t.dueTime);
+      if (at) {
+        blocks.push({ kind: 'occurrence', task: t, start: at, end: hhmmOf(minutesOf(at) + taskMinutes(t)) });
+      } else {
+        upcoming.push(t);
+      }
+    }
+  }
+
   allDay.sort(
     (a, b) =>
       (a.dueTime ?? '99:99').localeCompare(b.dueTime ?? '99:99') ||
       Date.parse(a.capturedAt) - Date.parse(b.capturedAt) ||
       (a.id < b.id ? -1 : 1),
   );
-  return { date, allDay, blocks: blocks.sort(byStart) };
+  return { date, allDay, blocks: blocks.sort(byStart), upcoming };
 }
 
 export type Placed<B> = { block: B; column: number; columns: number };

@@ -1292,3 +1292,23 @@ describe('Repeating tasks (S-10)', () => {
     sync.stop();
   });
 });
+
+describe('Quick add repeats and reminders (S-10)', () => {
+  it('sends a written repeat and reminder as owner fields', async () => {
+    const { store, server, sync } = setup();
+    server.setSession(false);
+    await sync.capture('Standup every weekday at 9:30 remind 5m');
+    const [change] = (await store.loadState(OWNER)).outbox;
+    expect(change).toMatchObject({
+      source: 'owner',
+      fields: {
+        title: 'Standup',
+        due_date: '2026-12-15',
+        due_time: '09:30',
+        repeat_rule: 'DTSTART:20261215\nRRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TU,WE,TH,FR',
+        reminders: [{ minutes: 5 }],
+      },
+    });
+    sync.stop();
+  });
+});
