@@ -1,10 +1,10 @@
 ---
 change_id: meeting-action-items
 title: Meeting action items
-status: impl_reviewed
+status: archived
 created: 2026-12-20
 updated: 2026-12-20
-archived_at: null
+archived_at: 2026-12-20T22:54:39Z
 ---
 
 ## Notes
