@@ -368,9 +368,9 @@ Additive column with a default; existing tasks become `todo`. The redefined `syn
 
 #### Automated
 
-- [x] 5.1 CI passes on main
+- [x] 5.1 CI passes on main — b0d3871
 
 #### Manual
 
-- [x] 5.2 iPhone: the three views open and a chip move syncs to the web
-- [x] 5.3 iPhone: the calendar's today matches Today
+- [x] 5.2 iPhone: the three views open and a chip move syncs to the web — b0d3871
+- [x] 5.3 iPhone: the calendar's today matches Today — b0d3871

@@ -1,7 +1,7 @@
 ---
 change_id: calendar-board-matrix-views
 title: Calendar, board and matrix views (S-08)
-status: implementing
+status: implemented
 created: 2026-12-20
 updated: 2026-12-20
 archived_at: null
