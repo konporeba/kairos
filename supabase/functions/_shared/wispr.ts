@@ -472,7 +472,11 @@ export function participantsOf(raw: unknown): WisprParticipant[] {
 export type WisprStore = {
   get(owner: string): Promise<{ client: WisprClientRecord | null; tokens: { access_token: string; refresh_token: string | null; expires_at: string | null } | null }>;
   saveTokens(owner: string, tokens: Tokens, connect: boolean): Promise<void>;
-  markExpired(owner: string, error: string): Promise<void>;
+  /**
+   * Marks the connection expired; with `refused` (the refresh token Wispr refused), only while
+   * that token is still the stored one, so a concurrent run's fresh tokens win.
+   */
+  markExpired(owner: string, error: string, refused?: string | null): Promise<void>;
 };
 
 type RpcDb = { rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string } | null }> };
@@ -492,8 +496,8 @@ export function rpcStore(db: RpcDb): WisprStore {
     async saveTokens(owner, t, connect) {
       await call('wispr_save_tokens', { p_owner: owner, p_access: t.accessToken, p_refresh: t.refreshToken, p_expires_at: t.expiresAt, p_connect: connect });
     },
-    async markExpired(owner, error) {
-      await call('wispr_mark_expired', { p_owner: owner, p_error: error });
+    async markExpired(owner, error, refused) {
+      await call('wispr_mark_expired', { p_owner: owner, p_error: error, p_refused: refused ?? null });
     },
   };
 }
@@ -529,7 +533,7 @@ export async function connectWispr(deps: ConnectDeps, owner: string): Promise<Wi
         tokens = { accessToken: latest.access_token, refreshToken: latest.refresh_token, expiresAt: latest.expires_at };
         return;
       }
-      await deps.store.markExpired(owner, error.message);
+      await deps.store.markExpired(owner, error.message, tokens.refreshToken);
       throw error;
     }
   }

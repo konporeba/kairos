@@ -81,10 +81,11 @@ function tokenRoute(reply: (params: URLSearchParams) => Response): Route {
 
 type Stored = { access_token: string; refresh_token: string | null; expires_at: string | null };
 
-function memoryStore(tokens: Stored | null, log: string[] = []): WisprStore & { tokens: Stored | null; expired: string | null } {
+function memoryStore(tokens: Stored | null, log: string[] = []): WisprStore & { tokens: Stored | null; expired: string | null; refused?: string | null } {
   const store = {
     tokens,
     expired: null as string | null,
+    refused: null as string | null | undefined,
     async get() {
       return { client: CLIENT, tokens: store.tokens };
     },
@@ -92,9 +93,10 @@ function memoryStore(tokens: Stored | null, log: string[] = []): WisprStore & { 
       log.push(`save ${t.accessToken}/${t.refreshToken}`);
       store.tokens = { access_token: t.accessToken, refresh_token: t.refreshToken, expires_at: t.expiresAt };
     },
-    async markExpired(_owner: string, error: string) {
+    async markExpired(_owner: string, error: string, refused?: string | null) {
       log.push(`expired ${error}`);
       store.expired = error;
+      store.refused = refused;
     },
   };
   return store;
@@ -197,6 +199,7 @@ Deno.test('a refused refresh marks the connection expired', async () => {
   const { fetch } = fakeFetch([tokenRoute(() => json({ error: 'invalid_grant' }, 400))]);
   await assert.rejects(connectWispr({ fetch, store, mcpUrl: MCP, now: () => NOW }, 'owner'), WisprAuthExpired);
   assert.equal(store.expired, 'invalid_grant');
+  assert.equal(store.refused, 'r-old', 'only while the refused token is still the stored one (review F5)');
 });
 
 Deno.test('a refused refresh uses tokens another run already rotated', async () => {

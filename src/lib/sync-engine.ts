@@ -888,10 +888,11 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
      * Undoes AI changes: each field goes back to its before value as the owner's edit (so the AI
      * leaves it alone from then on), and the log row is marked undone. A field changed since
      * (the task no longer shows the AI's value) is left as it is and reported in `changedSince`.
-     * A task the AI created (S-12, field 'created') is deleted, as the owner's edit; its other
-     * AI fields need no undo then.
+     * A task the AI created (S-12, field 'created') is deleted, as the owner's edit, unless the
+     * owner has worked on it since (then it is "changed since"); its other AI fields need no undo
+     * then. `deletedTaskIds`: the tasks deleted, for a restore.
      */
-    async undoAi(changeIds: string[]): Promise<{ undone: string[]; changedSince: string[] }> {
+    async undoAi(changeIds: string[]): Promise<{ undone: string[]; changedSince: string[]; deletedTaskIds: string[] }> {
       await ready;
       const undone: string[] = [];
       const changedSince: string[] = [];
@@ -901,7 +902,8 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
         const change = visible.ai_change.find((c) => c.id === id);
         if (!change || change.kind !== 'applied' || change.status !== 'active') continue;
         const target = visible.task.find((t) => t.id === change.rowId);
-        if (!canUndo(change, target)) {
+        const hasSubtasks = visible.task.some((t) => t.parentId === change.rowId && t.id !== change.rowId && !t.deletedAt);
+        if (!canUndo(change, target, hasSubtasks)) {
           changedSince.push(id);
           continue;
         }
@@ -911,8 +913,9 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       }
       for (const [taskId, fields] of byTask) if (!deleted.has(taskId)) await task(taskId, fields as TaskFields);
       for (const taskId of deleted) await removeTask(taskId);
+      const deletedTaskIds = [...deleted];
       for (const id of undone) await aiChange(id, 'undone');
-      return { undone, changedSince };
+      return { undone, changedSince, deletedTaskIds };
     },
     /**
      * Accepts a suggestion: its value becomes the owner's own. False when it is no longer open.

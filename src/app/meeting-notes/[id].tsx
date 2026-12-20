@@ -62,7 +62,7 @@ export default function MeetingNoteScreen() {
       {!note ? (
         loaded ? (
           <ThemedText type="small" themeColor="textSecondary">
-            It may not have synced to this device yet.
+            It may not have synced to this device yet. This device keeps the last 90 days of meetings.
           </ThemedText>
         ) : null
       ) : (
@@ -123,6 +123,12 @@ export default function MeetingNoteScreen() {
           {note.pending ? (
             <ThemedText type="small" themeColor="textSecondary">
               Saved on this device; it is read once it syncs.
+            </ThemedText>
+          ) : note.status === 'pending' ? (
+            // Until the first read lands, Re-read's items would not count as existing and the
+            // import would create them again.
+            <ThemedText type="small" themeColor="textSecondary">
+              Its action items are being read.
             </ThemedText>
           ) : (
             <RereadSheet noteId={note.id} />

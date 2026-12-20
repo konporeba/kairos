@@ -2,8 +2,8 @@
 // saved before the AI reads their action items. The server writes Wispr notes and every status
 // column; the owner may write only a paste's title, start time and text (the server's
 // sync.apply_meeting_note_change has the same rule). Not to be confused with `meeting` (busy
-// time from calendar screenshots, src/lib/meetings.ts). A few hundred a year, fetched
-// incrementally, so the device keeps them all.
+// time from calendar screenshots, src/lib/meetings.ts). The device keeps the last 90 days, plus
+// any note not read yet, so the daily full fetch (and Free-plan egress) stays flat over time.
 import type { Task } from '@/lib/tasks';
 import type { EntityDef, ServerRow, Source } from '@/lib/sync-model';
 
@@ -121,9 +121,17 @@ export const meetingNoteEntity: EntityDef<MeetingNote> = {
     const title = titleOf(note.title);
     return title === note.title ? note : { ...note, title };
   },
-  keep: () => true,
-  fullFetchFilters: () => [],
+  keep: (note, now) => note.status !== 'done' || note.startedAt.slice(0, 10) >= firstKeptNoteDay(now),
+  fullFetchFilters: (now) => [`started_at.gte.${firstKeptNoteDay(now)},status.neq.done`],
 };
+
+/** Days back the device keeps meeting notes (review F7). */
+export const KEPT_NOTE_DAYS = 90;
+
+/** The first day (UTC, as the server compares) whose notes are kept. */
+export function firstKeptNoteDay(now: Date): string {
+  return new Date(now.getTime() - KEPT_NOTE_DAYS * 86_400_000).toISOString().slice(0, 10);
+}
 
 /** "Weekly sync · 20 Dec" (the year when not this one). */
 export function noteLabel(note: Pick<MeetingNote, 'title' | 'startedAt'>, now: Date): string {

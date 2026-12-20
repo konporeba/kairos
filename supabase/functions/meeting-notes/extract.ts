@@ -75,23 +75,28 @@ export function asData(text: string): string {
   return text.replace(/<\/?\s*(meeting|existing)/gi, (m) => m.replace('<', '‹'));
 }
 const data = asData;
+/** A name from Wispr (invitees choose their own): one line, as data. */
+const name = (text: string) => asData(text.replace(/\s+/g, ' ').trim());
 
 export function prompt(input: ExtractInput): string {
   const weekday = new Date(`${input.meetingDate}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
   const lines: string[] = [];
+  const owner = input.ownerName ? name(input.ownerName) : null;
   if (input.shared) {
     lines.push(
-      `This meeting was recorded by someone else and shared with the owner, ${input.ownerName}. In it, "I", "me" and "we" are NOT the owner: owner is "me" only when ${input.ownerName} is named as the person who will do it.`,
+      `This meeting was recorded by someone else and shared with the owner, ${owner}. In it, "I", "me" and "we" are NOT the owner: owner is "me" only when ${owner} is named as the person who will do it.`,
     );
-  } else if (input.ownerName) {
-    lines.push(`The owner is ${input.ownerName}, who recorded the meeting: "I" and "me" in the notes are the owner.`);
+  } else if (owner) {
+    lines.push(`The owner is ${owner}, who recorded the meeting: "I" and "me" in the notes are the owner.`);
   } else {
     lines.push('The owner recorded the meeting: "I" and "me" in the notes are the owner.');
   }
   lines.push(`Meeting date: ${weekday} ${input.meetingDate}.`);
   const others = input.attendees.filter((a) => a.relationship !== 'self');
-  if (others.length > 0) lines.push(`Attendees: ${others.map((a) => `${a.name} (${a.relationship})`).join(', ')}.`);
-  lines.push('', '<meeting>', `Title: ${data(input.title)}`, '', 'Summary:', data(input.summary.trim() || '(none)'));
+  lines.push('', '<meeting>', `Title: ${data(input.title)}`);
+  // Names and relationships come from Wispr, so they stay inside the data wrapper.
+  if (others.length > 0) lines.push(`Attendees: ${others.map((a) => `${name(a.name)} (${name(a.relationship ?? 'unknown')})`).join(', ')}.`);
+  lines.push('', 'Summary:', data(input.summary.trim() || '(none)'));
   if (input.notes.trim()) lines.push('', "Owner's notes and to-dos:", data(input.notes.trim()));
   lines.push('</meeting>');
   return lines.join('\n');

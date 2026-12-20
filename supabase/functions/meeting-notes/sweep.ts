@@ -3,11 +3,15 @@
 //      (minus 4 hours, so meetings that started before it and ended after are seen), and
 //      ledger each settled one that ended after the owner connected and is not saved yet:
 //      a meeting_notes row is the saved capture, written before any AI step.
+//      A meeting Wispr fails to return is held and retried; one still failing an hour after it
+//      ended, in a run where other meetings came back, is saved without text (review F4).
 //   2. Claim pending notes (Wispr or pasted, at most 5 a run), extract their action items and
 //      import them as tasks; a failure is retried, and the third one adds a "go through" task.
+//      A note with no text at all counts as a failure, so it too ends in that task (review F8).
 //   3. Report the run for job_runs.
 // "Settled": Wispr marked the notes finalized; without that flag, 20 minutes after the end; a
-// meeting still not finalized 12 hours after it ended is read as it is.
+// meeting still not finalized 12 hours after it ended (or, with no end time, 12 hours after it
+// started) is read as it is.
 import { ProviderError } from '../_shared/jev.ts';
 import { type WisprClient, type WisprMeeting, type WisprMeetingRef, WisprAuthExpired, WisprNotConnected } from '../_shared/wispr.ts';
 import type { Attendee, ExtractedItem, ExtractInput, ExtractResult } from './extract.ts';
@@ -27,6 +31,8 @@ export const LEDGER_LIMIT = 10;
 const MAX_PAGES = 10;
 /** No new Wispr or Claude work starts after this long into a run. */
 export const BUDGET_MS = 110_000;
+/** A meeting Wispr fails to return is retried until this long after it ended. */
+export const FETCH_GRACE_MS = HOUR_MS;
 /** Summary and notes are each cut to fit the table's 200 kB limit together. */
 const MAX_TEXT_BYTES = 100_000;
 
@@ -98,7 +104,8 @@ const ms = (iso: string | null | undefined) => (iso ? Date.parse(iso) : NaN);
 export function isSettled(ref: WisprMeetingRef, now: Date): boolean {
   if (ref.finalized === true) return true;
   const end = ms(ref.endedAt);
-  if (Number.isNaN(end)) return false;
+  // No end time: give up waiting 12 h after the start, so it cannot hold the search forever.
+  if (Number.isNaN(end)) return now.getTime() - ms(ref.startedAt) >= GIVE_UP_WAITING_MS;
   return now.getTime() - end >= (ref.finalized === false ? GIVE_UP_WAITING_MS : SETTLE_MS);
 }
 
@@ -141,6 +148,20 @@ export type WisprResult =
   | { kind: 'not-connected' }
   | { kind: 'error'; error: string; failures: number };
 
+/** A meeting as saved; with no `meeting` (Wispr would not return it), only what the search gave. */
+function noteOf(ref: WisprMeetingRef, meeting: WisprMeeting | null, shared: boolean, attendees: Attendee[], now: Date): NewNote {
+  return {
+    wispr_meeting_id: ref.id,
+    shared,
+    title: (meeting?.title || ref.title || 'Meeting').trim().slice(0, 300) || 'Meeting',
+    started_at: meeting?.startedAt ?? ref.startedAt ?? meeting?.endedAt ?? now.toISOString(),
+    ended_at: meeting?.endedAt ?? ref.endedAt,
+    attendees,
+    ...(meeting ? meetingTexts(meeting) : { summary: '', notes: '' }),
+    share_link: meeting?.shareLink ?? ref.shareLink,
+  };
+}
+
 /** Step 1: find settled meetings and save each one once. */
 export async function readWispr(deps: SweepDeps, owner: string, conn: Connection, startedAt: number): Promise<WisprResult> {
   const now = deps.now();
@@ -162,9 +183,11 @@ export async function readWispr(deps: SweepDeps, owner: string, conn: Connection
     const holds: number[] = [];
     const ready: WisprMeetingRef[] = [];
     for (const ref of refs) {
-      const end = ms(ref.endedAt ?? (ref.finalized === true ? ref.startedAt : null));
+      const settled = isSettled(ref, now);
+      // A meeting given up on without an end time counts from its start.
+      const end = ms(ref.endedAt ?? (ref.finalized === true || settled ? ref.startedAt : null));
       if (!Number.isNaN(end) && end < connectedAt) continue; // ended before connecting: never read
-      if (!isSettled(ref, now) || Number.isNaN(end)) {
+      if (!settled || Number.isNaN(end)) {
         holds.push(ms(ref.startedAt));
         continue;
       }
@@ -175,30 +198,46 @@ export async function readWispr(deps: SweepDeps, owner: string, conn: Connection
     const fresh = ready.filter((r) => !saved.has(r.id));
     let ownerName: string | null = null;
     let ledgered = 0;
+    let fetchedAny = false;
+    const failed: { ref: WisprMeetingRef; error: unknown }[] = [];
     for (const ref of fresh) {
       if (ledgered >= LEDGER_LIMIT || deps.now().getTime() - startedAt > BUDGET_MS) {
         holds.push(ms(ref.startedAt));
         continue;
       }
-      const meeting = await wispr.getMeeting(ref.id);
-      const shared = meeting.shared || ref.shared;
-      let attendees: Attendee[] = meeting.attendees.map((name) => ({ name, relationship: 'unknown' }));
-      if (!shared) {
-        // Wispr lists participants for the owner's own meetings only.
-        const participants = await wispr.participants(ref.id);
-        if (participants.people.length > 0) attendees = participants.people;
-        ownerName ??= participants.selfName;
+      let meeting: WisprMeeting;
+      let attendees: Attendee[];
+      let shared: boolean;
+      try {
+        meeting = await wispr.getMeeting(ref.id);
+        shared = meeting.shared || ref.shared;
+        attendees = meeting.attendees.map((name) => ({ name, relationship: 'unknown' }));
+        if (!shared) {
+          // Wispr lists participants for the owner's own meetings only.
+          const participants = await wispr.participants(ref.id);
+          if (participants.people.length > 0) attendees = participants.people;
+          ownerName ??= participants.selfName;
+        }
+      } catch (error) {
+        if (error instanceof WisprAuthExpired || error instanceof WisprNotConnected) throw error;
+        // One meeting failing must not stop the rest (decided after the loop).
+        failed.push({ ref, error });
+        continue;
       }
-      await deps.ledger(owner, {
-        wispr_meeting_id: ref.id,
-        shared,
-        title: (meeting.title || ref.title || 'Meeting').trim().slice(0, 300) || 'Meeting',
-        started_at: meeting.startedAt ?? ref.startedAt ?? meeting.endedAt ?? now.toISOString(),
-        ended_at: meeting.endedAt ?? ref.endedAt,
-        attendees,
-        ...meetingTexts(meeting),
-        share_link: meeting.shareLink ?? ref.shareLink,
-      });
+      fetchedAny = true;
+      await deps.ledger(owner, noteOf(ref, meeting, shared, attendees, now));
+      ledgered++;
+    }
+
+    if (failed.length > 0 && !fetchedAny) throw failed[0].error; // Wispr itself is failing
+    for (const { ref } of failed) {
+      const end = ms(ref.endedAt ?? ref.startedAt);
+      if (Number.isNaN(end) || now.getTime() - end < FETCH_GRACE_MS) {
+        holds.push(ms(ref.startedAt));
+        continue;
+      }
+      // Given up: saved without text, so its read fails and the "go through" task comes up.
+      await deps.ledger(owner, noteOf(ref, null, ref.shared, [], now));
       ledgered++;
     }
 
@@ -231,6 +270,7 @@ export async function processNotes(
     if (deps.now().getTime() - opts.startedAt > BUDGET_MS) break;
     const attendees = (note.attendees ?? []).filter((a) => a && typeof a.name === 'string');
     try {
+      if (!note.summary.trim() && !note.notes.trim()) throw new Error('No meeting text from Wispr');
       const { model, items } = await deps.extract({
         title: note.title,
         meetingDate: dayIn(note.started_at, timeZone),

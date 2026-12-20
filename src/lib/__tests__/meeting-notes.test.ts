@@ -1,5 +1,5 @@
 import { type AiChange, canUndo, meetingSuggestionLabel, pendingSuggestions, suggestionFresh } from '@/lib/ai-changes';
-import { meetingNoteEntity, noteLabel, safeLink, tasksFromNote } from '@/lib/meeting-notes';
+import { firstKeptNoteDay, meetingNoteEntity, noteLabel, safeLink, tasksFromNote } from '@/lib/meeting-notes';
 import { type Change, overlay } from '@/lib/sync-model';
 import { type Task, taskEntity } from '@/lib/tasks';
 
@@ -36,6 +36,16 @@ const log = (over: Partial<AiChange>): AiChange => ({
 });
 
 describe('meeting note entity (S-12)', () => {
+  it('keeps the last 90 days, and any note not read yet (review F7)', () => {
+    const now = new Date('2026-12-20T12:00:00Z');
+    expect(firstKeptNoteDay(now)).toBe('2026-09-21');
+    expect(meetingNoteEntity.fullFetchFilters(now)).toEqual(['started_at.gte.2026-09-21,status.neq.done']);
+    const note = meetingNoteEntity.fromRow(serverNote);
+    expect(meetingNoteEntity.keep({ ...note, startedAt: '2026-09-21T08:00:00Z' }, now)).toBe(true);
+    expect(meetingNoteEntity.keep({ ...note, startedAt: '2026-09-20T23:00:00Z' }, now)).toBe(false);
+    expect(meetingNoteEntity.keep({ ...note, startedAt: '2026-01-05T08:00:00Z', status: 'failed' }, now)).toBe(true);
+  });
+
   it('reads a server row leniently: names only, a safe link', () => {
     expect(meetingNoteEntity.fromRow(serverNote)).toEqual({
       id: NOTE,

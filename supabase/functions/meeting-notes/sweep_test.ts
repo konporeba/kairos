@@ -79,6 +79,8 @@ type Behaviour = {
   search?: (w: World, q: { since: string; cursor?: string }) => Promise<{ meetings: WisprMeetingRef[]; nextCursor?: string }>;
   extract?: (input: ExtractInput) => Promise<{ model: string; items: { title: string; quote: string; owner: 'me' | 'other' | 'unclear'; people: string[]; dueDate: string | null; confidence: number }[] }>;
   clock?: () => Date;
+  /** Wispr refuses these meetings (getMeeting throws). */
+  unfetchable?: string[];
 };
 
 function deps(w: World, b: Behaviour = {}): SweepDeps {
@@ -94,6 +96,7 @@ function deps(w: World, b: Behaviour = {}): SweepDeps {
     },
     async getMeeting(id) {
       w.gets.push(id);
+      if (b.unfetchable?.includes(id)) throw new ProviderError('wispr', `MCP error: meeting ${id} not found`);
       const r = [...w.refs, ...(w.pages ?? []).flat()].find((m) => m.id === id)!;
       const meeting: WisprMeeting = { ...r, summary: `### Next Steps\n- item of ${id}`, notes: '', todos: id === 'todo' ? ['Book room'] : [], attendees: ['Tom Nowak'] };
       return meeting;
@@ -334,4 +337,41 @@ Deno.test('text is cut to whole characters within the byte limit', () => {
   assert.equal(fitBytes('abc', 10), 'abc');
   assert.equal(fitBytes('ąąą', 4), 'ąą');
   assert.equal(new TextEncoder().encode(fitBytes('ż'.repeat(80_000), 100_000)).length, 100_000);
+});
+
+Deno.test('a meeting Wispr fails to return is held for an hour after it ended; the others are still saved (review F4)', async () => {
+  const w = world({ refs: [ref('bad', { endedMinutesAgo: 30 }), ref('a')] });
+  const run = await sweepOwner(deps(w, { unfetchable: ['bad'] }), OWNER);
+  assert.deepEqual([...w.saved.keys()], ['a']);
+  assert.equal(run.status, 'ok');
+  assert.equal(w.checkedCalls.at(-1)?.through, ref('bad', { endedMinutesAgo: 30 }).startedAt, 'the next search still reaches it');
+});
+
+Deno.test('given up an hour after it ended, the meeting is saved without text and its read fails (review F4, F8)', async () => {
+  const w = world({ refs: [ref('bad', { endedMinutesAgo: 61 }), ref('a')] });
+  await sweepOwner(deps(w, { unfetchable: ['bad'] }), OWNER);
+  const note = w.saved.get('bad')!;
+  assert.deepEqual([note.title, note.summary, note.notes], ['Meeting bad', '', '']);
+  assert.deepEqual(w.extracted.map((e) => e.title), ['Meeting a'], 'no AI call for a note without text');
+  assert.deepEqual(w.failed, [{ noteId: 'note-bad', error: 'No meeting text from Wispr' }]);
+});
+
+Deno.test('when no meeting comes back at all, it is a Wispr error, and nothing is given up (review F4)', async () => {
+  const w = world({ refs: [ref('bad', { endedMinutesAgo: 600 })] });
+  const run = await sweepOwner(deps(w, { unfetchable: ['bad'] }), OWNER);
+  assert.equal(w.saved.size, 0);
+  assert.equal(w.failures, 1);
+  assert.match(run.detail, /Wispr check failed once/);
+});
+
+Deno.test('a meeting with no end time and no flag is read 12 h after it started, not held forever (review F6)', async () => {
+  const w = world({
+    refs: [
+      ref('open', { endedAt: null, finalized: null, startedAt: minutesAgo(11 * 60) }),
+      ref('stale', { endedAt: null, finalized: null, startedAt: minutesAgo(12 * 60 + 1) }),
+    ],
+  });
+  await sweepOwner(deps(w), OWNER);
+  assert.deepEqual([...w.saved.keys()], ['stale']);
+  assert.equal(w.checkedCalls.at(-1)?.through, minutesAgo(11 * 60));
 });

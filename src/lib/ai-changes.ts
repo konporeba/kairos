@@ -190,12 +190,21 @@ export function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /**
- * Whether an applied change can still be undone: active, and the field still shows the AI's
- * value. A task the AI created can be undone (deleted) while it is live.
+ * Whether a task the AI created is still only the AI's: live, open, no field set by the owner
+ * and no live subtasks. Once the owner has worked on it, undoing it would delete their work.
  */
-export function canUndo(change: AiChange, task: Task | undefined): boolean {
+export function untouchedByOwner(task: Task, hasLiveSubtasks: boolean): boolean {
+  return !task.deletedAt && !task.completedAt && !hasLiveSubtasks && !Object.values(task.fieldSource).includes('owner');
+}
+
+/**
+ * Whether an applied change can still be undone: active, and the field still shows the AI's
+ * value. A task the AI created can be undone (deleted) while the owner has not worked on it
+ * (`hasLiveSubtasks`: whether it has subtasks, which only the owner adds).
+ */
+export function canUndo(change: AiChange, task: Task | undefined, hasLiveSubtasks = false): boolean {
   if (isCreated(change)) {
-    return change.kind === 'applied' && change.status === 'active' && task !== undefined && !task.deletedAt;
+    return change.kind === 'applied' && change.status === 'active' && task !== undefined && untouchedByOwner(task, hasLiveSubtasks);
   }
   return (
     !isRollover(change) &&

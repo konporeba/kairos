@@ -967,7 +967,7 @@ describe('AI change log (S-04)', () => {
   it('undoes AI changes as owner edits and marks them undone', async () => {
     const { sync, store } = await withLog(base, [log('a1', 'title', 'call bob re invoce', base.title), log('a2', 'list_id', null, base.listId)]);
     const result = await sync.undoAi(['a1', 'a2']);
-    expect(result).toEqual({ undone: ['a1', 'a2'], changedSince: [] });
+    expect(result).toEqual({ undone: ['a1', 'a2'], changedSince: [], deletedTaskIds: [] });
     const [task] = sync.getState().tasks;
     expect(task).toMatchObject({ title: 'call bob re invoce', listId: null, fieldSource: { title: 'owner', list_id: 'owner' } });
     expect(sync.getState().aiChanges.map((c) => [c.id, c.status])).toEqual([['a1', 'undone'], ['a2', 'undone']]);
@@ -984,7 +984,7 @@ describe('AI change log (S-04)', () => {
   it('leaves a field the owner changed since, and reports it', async () => {
     const edited = { ...base, title: 'Call Bob today', fieldSource: { ...base.fieldSource, title: 'owner' as const } };
     const { sync } = await withLog(edited, [log('a1', 'title', 'call bob re invoce', base.title)]);
-    expect(await sync.undoAi(['a1'])).toEqual({ undone: [], changedSince: ['a1'] });
+    expect(await sync.undoAi(['a1'])).toEqual({ undone: [], changedSince: ['a1'], deletedTaskIds: [] });
     expect(sync.getState().tasks[0].title).toBe('Call Bob today');
     expect(sync.getState().aiChanges[0].status).toBe('active');
     expect(sync.getState().pendingCount).toBe(0);
@@ -1073,7 +1073,7 @@ describe('Meeting tasks in the AI log (S-12)', () => {
       log('a1', 'created', { title: 'Check pricing' }, 'applied'),
       { ...log('a2', 'list_id', uuidOf(801), 'applied'), batchId: 'sort-1' },
     ]);
-    expect(await sync.undoAi(['a1', 'a2'])).toEqual({ undone: ['a1', 'a2'], changedSince: [] });
+    expect(await sync.undoAi(['a1', 'a2'])).toEqual({ undone: ['a1', 'a2'], changedSince: [], deletedTaskIds: [T1] });
     expect(sync.getState().tasks[0]).toMatchObject({ listId: uuidOf(801), fieldSource: { deleted_at: 'owner' } });
     expect(sync.getState().tasks[0].deletedAt).not.toBeNull();
     const { outbox } = await store.loadState(OWNER);
@@ -1083,8 +1083,27 @@ describe('Meeting tasks in the AI log (S-12)', () => {
       ['ai_change', ['status']],
     ]);
     // Deleted: nothing left to undo.
-    expect(await sync.undoAi(['a1'])).toEqual({ undone: [], changedSince: [] });
+    expect(await sync.undoAi(['a1'])).toEqual({ undone: [], changedSince: [], deletedTaskIds: [] });
     sync.stop();
+  });
+
+  it('a created task the owner worked on is "changed since", not deleted', async () => {
+    const created = () => [log('a1', 'created', { title: 'Check pricing' }, 'applied')];
+    const edited = { ...base, title: 'Check pricing with Tom', fieldSource: { ...base.fieldSource, title: 'owner' as const } };
+    const done = { ...base, completedAt: '2026-12-14T09:30:00.000Z' };
+    for (const task of [edited, done]) {
+      const { sync } = await withLog(created(), task);
+      expect(await sync.undoAi(['a1'])).toEqual({ undone: [], changedSince: ['a1'], deletedTaskIds: [] });
+      expect(sync.getState().tasks[0].deletedAt).toBeNull();
+      sync.stop();
+    }
+    const { sync, store } = await withLog(created());
+    await store.saveRows(OWNER, 'task', [base, { ...base, id: uuidOf(953), parentId: T1, meetingNoteId: null, sourceQuote: null }], '2026-12-14T09:03:00.000Z');
+    sync.stop();
+    const again = createSyncEngine({ ownerId: OWNER, store, api: fakeApi().api, now: () => new Date(2026, 11, 14, 10, 0), newId: () => 'c-x' });
+    await again.ready;
+    expect(await again.undoAi(['a1'])).toEqual({ undone: [], changedSince: ['a1'], deletedTaskIds: [] });
+    again.stop();
   });
 
   it('Keep leaves the task as it is; Delete deletes it; both close the suggestion', async () => {

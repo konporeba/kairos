@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MeetingSuggestion } from '@/components/ai-suggestions';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { showUndo, UndoToast } from '@/components/undo-toast';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -39,7 +40,8 @@ const STATUS_LABEL: Partial<Record<AiChange['status'], string>> = { undone: 'Und
 /** Every change the AI made (with Undo) and every suggestion waiting for one tap (FR-007, FR-008). */
 export default function AiActivityScreen() {
   const theme = useTheme();
-  const { tasks, lists, tags, aiChanges, taskById, meetingNotes, undoAi, acceptSuggestion, dismissSuggestion } = useTasks();
+  const { tasks, lists, tags, aiChanges, taskById, subtasks, meetingNotes, undoAi, restore, acceptSuggestion, dismissSuggestion } = useTasks();
+  const undoable = (c: AiChange) => canUndo(c, taskById.get(c.rowId), subtasks(c.rowId).length > 0);
   const [note, setNote] = useState<string | null>(null);
   const [learning, setLearning] = useState<AiLearning | null>(null);
 
@@ -71,7 +73,14 @@ export default function AiActivityScreen() {
     isCreated(c) ? `Task: ${value(c, c.after)}` : `${fieldLabel(c.field)}: ${value(c, c.before)} → ${value(c, c.after)}`;
 
   async function undo(ids: string[]) {
-    const { changedSince } = await undoAi(ids);
+    const { changedSince, deletedTaskIds } = await undoAi(ids);
+    // A deleted task (one the AI made from a meeting) can be put back.
+    if (deletedTaskIds.length > 0) {
+      const n = deletedTaskIds.length;
+      showUndo(n === 1 ? `Deleted "${taskById.get(deletedTaskIds[0])?.title ?? 'the task'}"` : `Deleted ${n} tasks`, () => {
+        for (const id of deletedTaskIds) void restore(id);
+      });
+    }
     setNote(
       changedSince.length > 0
         ? `${changedSince.length === 1 ? 'One field was' : `${changedSince.length} fields were`} changed since, so ${changedSince.length === 1 ? 'it was' : 'they were'} left as ${changedSince.length === 1 ? 'it is' : 'they are'}.`
@@ -147,7 +156,7 @@ export default function AiActivityScreen() {
             </ThemedText>
           ) : (
             groups.map((group) => {
-              const undoable = group.filter((c) => canUndo(c, taskById.get(c.rowId)));
+              const open = group.filter(undoable);
               return (
                 <View key={group[0].batchId ?? group[0].id} style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
                   <View style={styles.row}>
@@ -160,9 +169,9 @@ export default function AiActivityScreen() {
                   </View>
                   {group.map((c) => {
                     const target = taskById.get(c.rowId);
-                    const status = canUndo(c, target)
+                    const status = undoable(c)
                       ? null
-                      : (STATUS_LABEL[c.status] ?? (isCreated(c) ? 'Deleted' : 'Changed since'));
+                      : (STATUS_LABEL[c.status] ?? (isCreated(c) && (!target || target.deletedAt) ? 'Deleted' : 'Changed since'));
                     return (
                       <View key={c.id} style={styles.row}>
                         <ThemedText type="small" style={styles.grow}>
@@ -182,10 +191,10 @@ export default function AiActivityScreen() {
                       </View>
                     );
                   })}
-                  {undoable.length > 1 ? (
-                    <Pressable role="button" onPress={() => void undo(undoable.map((c) => c.id))}>
+                  {open.length > 1 ? (
+                    <Pressable role="button" onPress={() => void undo(open.map((c) => c.id))}>
                       <ThemedText type="smallBold" style={{ color: theme.accent }}>
-                        Undo all {undoable.length}
+                        Undo all {open.length}
                       </ThemedText>
                     </Pressable>
                   ) : null}
@@ -222,6 +231,7 @@ export default function AiActivityScreen() {
             </>
           ) : null}
         </ScrollView>
+        <UndoToast />
       </SafeAreaView>
     </ThemedView>
   );
