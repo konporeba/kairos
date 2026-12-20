@@ -16,7 +16,7 @@ import { formatDay, formatDue, liveParent, type PendingTask, startedToday } from
 /**
  * Checkbox, title, due date/time (overdue in the accent colour), start date when that is why
  * the task is on Today, its parent's title (for a subtask), tags, checklist and subtask progress,
- * quadrant badge (Q1–Q4), the postpone badge (↻3 · 5d), an "AI suggests" mark and a "not synced" mark. The checkbox
+ * quadrant badge (Q1–Q4), the postpone badge (↻3 · 5d), a bell for reminders, an "AI suggests" mark and a "not synced" mark. The checkbox
  * completes / un-completes; tapping the row opens the editor.
  */
 export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; now: Date; hideParent?: boolean }) {
@@ -38,6 +38,7 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
   const { quadrant } = quadrantOf(task, now);
   const suggests = !done && suggestedTaskIds.has(task.id);
   const postponed = statsByTask(postponements).get(task.id);
+  const reminderCount = done ? 0 : (task.reminders ?? []).length;
   const started = !done && startedToday(task, now) && task.startDate ? formatDay(task.startDate, task.startTime, now) : null;
 
   return (
@@ -89,7 +90,7 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
             ))}
           </View>
         ) : null}
-        {due || started || suggests || postponed || task.pending ? (
+        {due || started || suggests || postponed || reminderCount > 0 || task.pending ? (
           <View style={styles.meta}>
             {due ? (
               <ThemedText
@@ -97,6 +98,14 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
                 themeColor={due.overdue ? undefined : 'textSecondary'}
                 style={due.overdue ? { color: theme.accent } : undefined}>
                 {due.overdue ? `Overdue · ${due.label}` : due.label}
+              </ThemedText>
+            ) : null}
+            {reminderCount > 0 ? (
+              <ThemedText
+                type="small"
+                themeColor="textSecondary"
+                accessibilityLabel={`${reminderCount} ${reminderCount === 1 ? 'reminder' : 'reminders'}`}>
+                🔔{reminderCount > 1 ? ` ${reminderCount}` : ''}
               </ThemedText>
             ) : null}
             <PostponeBadge stats={postponed} />

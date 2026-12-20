@@ -60,3 +60,108 @@ export async function sendToOwner(deps: SendDeps, owner: string, n: Notification
   }
   return results;
 }
+
+// --- Sweep: deliver what the reminders job claimed --------------------------------------------
+
+export type Claim = { id: number; owner_id: string; task_id: string; fire_at: string };
+export type ReminderTask = {
+  id: string;
+  title: string;
+  due_date: string | null;
+  due_time: string | null;
+  completed_at: string | null;
+  deleted_at: string | null;
+};
+
+export type SweepDeps = SendDeps & {
+  claimed(): Promise<Claim[]>;
+  tasks(ids: string[]): Promise<ReminderTask[]>;
+  timeZone(owner: string): Promise<string | undefined>;
+  /** 'claimed' leaves it for the job to retry (it gives up after 3 attempts). */
+  finish(id: number, status: 'sent' | 'claimed', detail: string): Promise<void>;
+  logRun(owner: string, status: 'ok' | 'failed', detail: string): Promise<void>;
+  today(timeZone?: string): string;
+  appUrl: string;
+};
+
+function addDay(day: string, n: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** The notification for a task's reminder: its title, and when it is due in words. */
+export function reminderNotification(task: ReminderTask, today: string, appUrl: string): Notification {
+  const time = task.due_time ? task.due_time.slice(0, 5) : null;
+  let when: string;
+  if (!task.due_date) when = 'Reminder';
+  else if (task.due_date === today) when = time ? `Due ${time}` : 'Due today';
+  else if (task.due_date === addDay(today, 1)) when = time ? `Due tomorrow ${time}` : 'Due tomorrow';
+  else if (task.due_date < today) when = 'Overdue';
+  else {
+    const [y, m, d] = task.due_date.split('-').map(Number);
+    const day = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+    when = `Due ${day}${time ? ` ${time}` : ''}`;
+  }
+  return { title: task.title || 'Kairos reminder', body: when, navigate: `${appUrl}/task/${task.id}`, tag: `reminder-${task.id}` };
+}
+
+export type SweepReport = { sent: number; skipped: number; retry: number };
+
+/**
+ * Delivers every claimed reminder to all of its owner's devices. A task done or deleted since
+ * is skipped; with no device, the reminder only shows in "Due now". When every device failed
+ * (and was not gone), the claim stays for the job to retry. One job_runs row per owner.
+ */
+export async function sweepReminders(deps: SweepDeps): Promise<SweepReport> {
+  const claims = await deps.claimed();
+  const report: SweepReport = { sent: 0, skipped: 0, retry: 0 };
+  if (claims.length === 0) return report;
+  const tasks = new Map((await deps.tasks([...new Set(claims.map((c) => c.task_id))])).map((t) => [t.id, t]));
+  const owners = new Map<string, { sent: number; retry: number; error?: string }>();
+
+  for (const claim of claims) {
+    const tally = owners.get(claim.owner_id) ?? { sent: 0, retry: 0 };
+    owners.set(claim.owner_id, tally);
+    try {
+      const task = tasks.get(claim.task_id);
+      if (!task || task.completed_at || task.deleted_at) {
+        await deps.finish(claim.id, 'sent', 'Skipped: the task was done or deleted');
+        report.skipped++;
+        continue;
+      }
+      const zone = await deps.timeZone(claim.owner_id);
+      const n = reminderNotification(task, deps.today(zone), deps.appUrl);
+      const results = await sendToOwner(deps, claim.owner_id, n, {
+        ttl: 3600,
+        urgency: 'high',
+        topic: `r${task.id.replace(/-/g, '')}`.slice(0, 32),
+      });
+      const delivered = results.filter((r) => r.ok).length;
+      const live = results.filter((r) => !r.gone).length;
+      if (delivered > 0 || live === 0) {
+        await deps.finish(claim.id, 'sent', delivered > 0 ? `Delivered to ${delivered} of ${results.length} devices` : 'No devices: shown in Due now only');
+        report.sent++;
+        tally.sent++;
+      } else {
+        const statuses = results.map((r) => r.status || 'no reply').join(', ');
+        await deps.finish(claim.id, 'claimed', `Not delivered (${statuses}); will retry`);
+        report.retry++;
+        tally.retry++;
+      }
+    } catch (error) {
+      tally.retry++;
+      report.retry++;
+      tally.error = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  for (const [owner, tally] of owners) {
+    if (tally.retry > 0) {
+      const why = tally.error ? `: ${tally.error}` : '';
+      await deps.logRun(owner, 'failed', `${tally.retry} reminder${tally.retry === 1 ? '' : 's'} not delivered yet${why}`.slice(0, 500));
+    } else if (tally.sent > 0) {
+      await deps.logRun(owner, 'ok', `Sent ${tally.sent} reminder${tally.sent === 1 ? '' : 's'}`);
+    }
+  }
+  return report;
+}

@@ -602,10 +602,10 @@ Ship everything still pending to production and verify the full flow on the owne
 
 #### Automated
 
-- [x] 1.1 test:db passes with push_subscriptions tests and rls_guard
-- [x] 1.2 test:functions passes with send-reminders tests
-- [x] 1.3 npm test, typecheck and lint pass
-- [x] 1.4 build:web passes and dist/sw.js has push and notificationclick listeners
+- [x] 1.1 test:db passes with push_subscriptions tests and rls_guard — 424f9ec
+- [x] 1.2 test:functions passes with send-reminders tests — 424f9ec
+- [x] 1.3 npm test, typecheck and lint pass — 424f9ec
+- [x] 1.4 build:web passes and dist/sw.js has push and notificationclick listeners — 424f9ec
 
 #### Manual
 
@@ -618,10 +618,10 @@ Ship everything still pending to production and verify the full flow on the owne
 
 #### Automated
 
-- [ ] 2.1 npm test passes with reminders, tasks, job-health and settings tests
-- [ ] 2.2 test:db passes with reminders, reminder_job and time_zone tests
-- [ ] 2.3 test:functions passes with sweep mode tests
-- [ ] 2.4 typecheck, lint and build:web pass
+- [x] 2.1 npm test passes with reminders, tasks, job-health and settings tests
+- [x] 2.2 test:db passes with reminders, reminder_job and time_zone tests
+- [x] 2.3 test:functions passes with sweep mode tests
+- [x] 2.4 typecheck, lint and build:web pass
 
 #### Manual
 

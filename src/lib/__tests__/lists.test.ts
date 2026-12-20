@@ -23,7 +23,7 @@ const folder = (id: string, name: string, over: Partial<Folder> = {}): Folder =>
 });
 const task = (id: string, over: Partial<Task> = {}): Task => ({
   id, title: id, rawInput: id, dueDate: null, dueTime: null, important: null, urgent: null, startDate: null,
-  startTime: null, durationMinutes: null, listId: null, tagIds: [], parentId: null, checklist: [], keywords: [], completedAt: null, deletedAt: null, boardStatus: 'todo',
+  startTime: null, durationMinutes: null, listId: null, tagIds: [], parentId: null, checklist: [], keywords: [], completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [],
   capturedAt: '2026-12-14T09:00:00.000Z', fieldEditedAt: {}, fieldSource: {}, ...over,
 });
 

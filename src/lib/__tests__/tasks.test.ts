@@ -38,6 +38,7 @@ function task(over: Partial<Task> = {}): Task {
     completedAt: null,
     deletedAt: null,
     boardStatus: 'todo',
+    reminders: [],
     capturedAt: at(14, 9),
     fieldEditedAt: {},
     fieldSource: {},
@@ -348,6 +349,34 @@ describe('board status (S-08)', () => {
     const t = task();
     expect(applyChanges([t], [change(t.id, at(14, 10), { board_status: 'doing' })])[0].boardStatus).toBe('doing');
     expect(applyChanges([t], [change(t.id, at(14, 10), { board_status: 'doing' }, 'ai')])[0].boardStatus).toBe('todo');
+  });
+});
+
+describe('reminders (S-10)', () => {
+  const change = (taskId: string, editedAt: string, fields: Change['fields'], source: Source = 'owner'): Change => ({
+    id: `c-${editedAt}-${source}`, entity: 'task', row_id: taskId, edited_at: editedAt, source, fields,
+  });
+  const row = { id: 'x', title: 'x', raw_input: 'x', due_date: '2027-01-15', due_time: null, completed_at: null, deleted_at: null, captured_at: at(14), field_edited_at: null };
+
+  it('reads clean reminders from the row; none without a due date or on older rows', () => {
+    expect(taskFromRow({ ...row, reminders: [{ minutes: 15 }, { minutes: 7 }] }).reminders).toEqual([{ minutes: 15 }]);
+    expect(taskFromRow({ ...row, due_date: null, reminders: [{ minutes: 15 }] }).reminders).toEqual([]);
+    expect(taskFromRow(row).reminders).toEqual([]);
+  });
+
+  it('an owner change sets them; an AI change never does', () => {
+    const t = task({ dueDate: '2027-01-15' });
+    expect(applyChanges([t], [change(t.id, at(14, 10), { reminders: [{ minutes: 0 }] })])[0].reminders).toEqual([{ minutes: 0 }]);
+    expect(applyChanges([t], [change(t.id, at(14, 10), { reminders: [{ minutes: 0 }] }, 'ai')])[0].reminders).toEqual([]);
+  });
+
+  it('clearing the due date clears them; older device rows get none', () => {
+    const t = task({ dueDate: '2027-01-15', reminders: [{ minutes: 0 }] });
+    expect(applyChanges([t], [change(t.id, at(14, 10), { due_date: null })])[0].reminders).toEqual([]);
+    const old = { ...task({ dueDate: '2027-01-15' }), reminders: undefined } as unknown as Task;
+    expect(taskEntity.normalise(old).reminders).toEqual([]);
+    const same = task({ dueDate: '2027-01-15', reminders: [{ minutes: 5 }] });
+    expect(taskEntity.normalise(same)).toBe(same);
   });
 });
 

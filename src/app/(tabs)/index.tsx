@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BuildVersion } from '@/components/build-version';
 import { CalendarImport } from '@/components/calendar-import';
+import { DueNow } from '@/components/due-now';
 import { JobWarning } from '@/components/job-warning';
 import { MeetingEditor } from '@/components/meeting-editor';
 import { OverloadBanner } from '@/components/overload-banner';
@@ -11,6 +12,7 @@ import { PlanSlot } from '@/components/plan-slot';
 import { RolloverNote } from '@/components/rollover-note';
 import { TaskRow } from '@/components/task-row';
 import { TaskScreen } from '@/components/task-screen';
+import { TimeZonePrompt } from '@/components/time-zone-prompt';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
@@ -107,6 +109,8 @@ export default function TodayScreen() {
             </ThemedView>
           </ThemedView>
           <JobWarning />
+          <TimeZonePrompt />
+          <DueNow now={now} />
           <OverloadBanner day={overload.day} week={overload.week} />
           <CalendarImport date={date} />
           {hasTasks ? (

@@ -3,6 +3,7 @@
 // offline and online look the same. No storage or network here: everything is unit-testable.
 // Dates are device-local.
 import { quadrantOf } from '@/lib/priority';
+import { type Reminder, reminderSet } from '@/lib/reminders';
 import { type Change, type EntityDef, overlay, type Pending, type ServerRow, type Source, wins } from '@/lib/sync-model';
 
 export type Task = {
@@ -36,6 +37,8 @@ export type Task = {
   deletedAt: string | null;
   /** Kanban column of an open task (S-08), set by the owner only; Done is `completedAt`. */
   boardStatus: BoardStatus;
+  /** Reminders relative to the due date (S-10), owner only; none without a due date. */
+  reminders: Reminder[];
   /** Device time of capture (ISO). */
   capturedAt: string;
   /** Per field (server field names), the time of the edit that set it (ISO). */
@@ -68,6 +71,7 @@ export type TaskFields = Partial<{
   deleted_at: string | null;
   captured_at: string;
   board_status: BoardStatus;
+  reminders: Reminder[];
 }>;
 
 export type TaskRow = {
@@ -90,6 +94,7 @@ export type TaskRow = {
   deleted_at: string | null;
   captured_at: string;
   board_status?: string | null;
+  reminders?: unknown;
   field_edited_at: Record<string, string> | null;
   field_source?: Record<string, Source> | null;
 };
@@ -115,6 +120,7 @@ export function taskFromRow(row: TaskRow): Task {
     deletedAt: row.deleted_at,
     capturedAt: row.captured_at,
     boardStatus: row.board_status === 'doing' ? 'doing' : 'todo',
+    reminders: row.due_date ? reminderSet(row.reminders) : [],
     fieldEditedAt: row.field_edited_at ?? {},
     fieldSource: row.field_source ?? {},
   };
@@ -205,7 +211,10 @@ const FIELD_TO_KEY = {
   deleted_at: 'deletedAt',
   captured_at: 'capturedAt',
   board_status: 'boardStatus',
+  reminders: 'reminders',
 } as const satisfies Record<keyof TaskFields, keyof Task>;
+
+const EMPTY_REMINDERS: Reminder[] = [];
 
 const COMPLETED_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -215,7 +224,7 @@ export const taskEntity: EntityDef<Task> = {
   table: 'tasks',
   columns:
     'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, keywords, ' +
-    'completed_at, deleted_at, captured_at, board_status, field_edited_at, field_source, updated_at',
+    'completed_at, deleted_at, captured_at, board_status, reminders, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
   create(id, fields) {
@@ -241,6 +250,7 @@ export const taskEntity: EntityDef<Task> = {
       deletedAt: f.deleted_at ?? null,
       capturedAt: f.captured_at,
       boardStatus: f.board_status ?? 'todo',
+      reminders: f.due_date ? reminderSet(f.reminders) : [],
     };
   },
   // Like the server: the AI may correct a title still exactly as captured (and nothing else the
@@ -248,6 +258,8 @@ export const taskEntity: EntityDef<Task> = {
   mayApply(task, field, change, fields) {
     // The board status is the owner's alone (S-08; the server refuses such an AI change).
     if (field === 'board_status' && change.source === 'ai') return false;
+    // Reminders are the owner's alone too (S-10).
+    if (field === 'reminders' && change.source === 'ai') return false;
     const stamp = task.fieldEditedAt[field];
     const source = task.fieldSource[field];
     if (field === 'title' && change.source === 'ai' && source === 'owner' && sameInstant(stamp, task.fieldEditedAt.captured_at)) {
@@ -279,6 +291,13 @@ export const taskEntity: EntityDef<Task> = {
     const checklist = Array.isArray(task.checklist) ? task.checklist : [];
     // Tasks stored on a device before S-08 have no board status: they are To do.
     const boardStatus: BoardStatus = task.boardStatus === 'doing' ? 'doing' : 'todo';
+    // Like the server: clean reminders, none without a due date (and none on rows stored
+    // before S-10).
+    const reminders = task.dueDate == null ? EMPTY_REMINDERS : reminderSet(task.reminders);
+    const sameReminders =
+      Array.isArray(task.reminders) &&
+      reminders.length === task.reminders.length &&
+      reminders.every((r, i) => JSON.stringify(r) === JSON.stringify(task.reminders[i]));
     return dueTime === task.dueTime &&
       startTime === task.startTime &&
       durationMinutes === task.durationMinutes &&
@@ -288,9 +307,10 @@ export const taskEntity: EntityDef<Task> = {
       checklist === task.checklist &&
       keywords.length === task.keywords?.length &&
       keywords.every((k, i) => k === task.keywords[i]) &&
-      boardStatus === task.boardStatus
+      boardStatus === task.boardStatus &&
+      sameReminders
       ? task
-      : { ...task, dueTime, startTime, durationMinutes, tagIds, parentId, checklist, keywords, boardStatus };
+      : { ...task, dueTime, startTime, durationMinutes, tagIds, parentId, checklist, keywords, boardStatus, reminders: sameReminders ? task.reminders : reminders };
   },
   // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them).
   keep(task, now) {

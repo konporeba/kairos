@@ -41,6 +41,7 @@ function task(over: Partial<Task> = {}): Task {
     completedAt: null,
     deletedAt: null,
     boardStatus: 'todo',
+    reminders: [],
     capturedAt: new Date(2026, 11, 17, 9, seq).toISOString(),
     fieldEditedAt: {},
     fieldSource: {},

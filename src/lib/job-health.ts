@@ -25,6 +25,8 @@ export const JOBS: readonly JobDefinition[] = [
   { name: 'ai-sort-sweep', label: 'AI sorting', intervalMs: 5 * MINUTE_MS, graceMs: 30 * MINUTE_MS },
   // S-06: moves overdue open tasks to today after the owner's midnight, counting each as a postponement.
   { name: 'rollover', label: 'Overdue roll-over', intervalMs: HOUR_MS, graceMs: 2 * HOUR_MS },
+  // S-10: checks every minute for reminders to send; writes a heartbeat every 10 minutes.
+  { name: 'reminders', label: 'Reminders', intervalMs: 10 * MINUTE_MS, graceMs: 20 * MINUTE_MS },
 ];
 
 export type JobRun = {

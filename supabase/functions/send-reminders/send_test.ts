@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 
 import { b64url, importVapid, type PushRequest } from '../_shared/webpush.ts';
-import { appUrlFrom, declarative, type DeviceRow, type SendDeps, sendToOwner, testNotification } from './send.ts';
+import {
+  appUrlFrom,
+  type Claim,
+  declarative,
+  type DeviceRow,
+  reminderNotification,
+  type ReminderTask,
+  type SendDeps,
+  sendToOwner,
+  type SweepDeps,
+  sweepReminders,
+  testNotification,
+} from './send.ts';
 
 async function device(id: string, endpoint: string): Promise<DeviceRow> {
   const pair = (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])) as CryptoKeyPair;
@@ -70,4 +82,89 @@ Deno.test('appUrlFrom: https or localhost only; trailing slash dropped; producti
   assert.equal(appUrlFrom('http://localhost:8081'), 'http://localhost:8081');
   assert.equal(appUrlFrom('http://evil.example'), 'https://kairos.konporeba.workers.dev');
   assert.equal(appUrlFrom(undefined), 'https://kairos.konporeba.workers.dev');
+});
+
+
+const TASK = (id: string, more: Partial<ReminderTask> = {}): ReminderTask => ({
+  id,
+  title: `Task ${id}`,
+  due_date: '2027-01-15',
+  due_time: '14:00',
+  completed_at: null,
+  deleted_at: null,
+  ...more,
+});
+
+Deno.test('reminderNotification: when it is due, in words; link and tag per task', () => {
+  const at = (more: Partial<ReminderTask>) => reminderNotification(TASK('11111111-2222-3333-4444-555555555555', more), '2027-01-15', 'https://app.example').body;
+  assert.equal(at({}), 'Due 14:00');
+  assert.equal(at({ due_time: null }), 'Due today');
+  assert.equal(at({ due_date: '2027-01-16' }), 'Due tomorrow 14:00');
+  assert.equal(at({ due_date: '2027-01-16', due_time: null }), 'Due tomorrow');
+  assert.equal(at({ due_date: '2027-01-22', due_time: null }), 'Due Fri 22 Jan');
+  assert.equal(at({ due_date: '2027-01-14' }), 'Overdue');
+  const n = reminderNotification(TASK('11111111-2222-3333-4444-555555555555'), '2027-01-15', 'https://app.example');
+  assert.equal(n.navigate, 'https://app.example/task/11111111-2222-3333-4444-555555555555');
+  assert.equal(n.tag, 'reminder-11111111-2222-3333-4444-555555555555');
+});
+
+async function sweepDeps(claims: Claim[], tasks: ReminderTask[], devices: DeviceRow[], statuses: Record<string, number>) {
+  const { deps } = await fakeDeps(devices, statuses);
+  const finished: string[] = [];
+  const runs: string[] = [];
+  const sweep: SweepDeps = {
+    ...deps,
+    claimed: () => Promise.resolve(claims),
+    tasks: (ids) => Promise.resolve(tasks.filter((t) => ids.includes(t.id))),
+    timeZone: () => Promise.resolve('Europe/Warsaw'),
+    finish: (id, status, detail) => Promise.resolve(void finished.push(`${id} ${status} ${detail}`)),
+    logRun: (owner, status, detail) => Promise.resolve(void runs.push(`${owner} ${status} ${detail}`)),
+    today: () => '2027-01-15',
+    appUrl: 'https://app.example',
+  };
+  return { sweep, finished, runs };
+}
+
+const claim = (id: number, task: string, owner = 'o1'): Claim => ({ id, owner_id: owner, task_id: task, fire_at: '2027-01-15T12:45:00Z' });
+
+Deno.test('sweepReminders: sends open tasks, skips done ones, one run row per owner', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const { sweep, finished, runs } = await sweepDeps(
+    [claim(1, 'a'), claim(2, 'b'), claim(3, 'gone')],
+    [TASK('a'), TASK('b', { completed_at: '2027-01-15T10:00:00Z' })],
+    [phone],
+    {},
+  );
+  assert.deepEqual(await sweepReminders(sweep), { sent: 1, skipped: 2, retry: 0 });
+  assert.deepEqual(finished, [
+    '1 sent Delivered to 1 of 1 devices',
+    '2 sent Skipped: the task was done or deleted',
+    '3 sent Skipped: the task was done or deleted',
+  ]);
+  assert.deepEqual(runs, ['o1 ok Sent 1 reminder']);
+});
+
+Deno.test('sweepReminders: every device failing leaves the claim for a retry and logs a failure', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const { sweep, finished, runs } = await sweepDeps([claim(1, 'a')], [TASK('a')], [phone], { 'https://web.push.apple.com/p': 503 });
+  assert.deepEqual(await sweepReminders(sweep), { sent: 0, skipped: 0, retry: 1 });
+  assert.deepEqual(finished, ['1 claimed Not delivered (503); will retry']);
+  assert.deepEqual(runs, ['o1 failed 1 reminder not delivered yet']);
+});
+
+Deno.test('sweepReminders: no devices (or only gone ones) counts as handled: Due now shows it', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const none = await sweepDeps([claim(1, 'a')], [TASK('a')], [], {});
+  await sweepReminders(none.sweep);
+  assert.deepEqual(none.finished, ['1 sent No devices: shown in Due now only']);
+  const gone = await sweepDeps([claim(1, 'a')], [TASK('a')], [phone], { 'https://web.push.apple.com/p': 410 });
+  await sweepReminders(gone.sweep);
+  assert.deepEqual(gone.finished, ['1 sent No devices: shown in Due now only']);
+});
+
+Deno.test('sweepReminders: nothing claimed → nothing read or logged', async () => {
+  const { sweep, runs } = await sweepDeps([], [], [], {});
+  sweep.tasks = () => Promise.reject(new Error('should not read'));
+  assert.deepEqual(await sweepReminders(sweep), { sent: 0, skipped: 0, retry: 0 });
+  assert.deepEqual(runs, []);
 });

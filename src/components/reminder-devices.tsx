@@ -99,7 +99,7 @@ export function ReminderDevices() {
           disabled={busy}
           onPress={turnOn}
           style={[styles.action, { backgroundColor: theme.accent }]}>
-          <ThemedText type="smallBold" style={{ color: theme.background }}>
+          <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
             Turn on reminders on this device
           </ThemedText>
         </Pressable>

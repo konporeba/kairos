@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton } from '@/components/action-button';
 import { AiMark, AiSuggestions } from '@/components/ai-suggestions';
 import { PostponeHistory } from '@/components/postpone-history';
+import { ReminderField } from '@/components/reminder-field';
 import { Choice } from '@/components/choice';
 import { TagChip } from '@/components/tag-chip';
 import { TaskChecklist } from '@/components/task-checklist';
@@ -21,6 +22,7 @@ import { aiFieldsOf } from '@/lib/ai-changes';
 import { parseCapture } from '@/lib/capture-parser';
 import { liveListId, liveListIds, listTree } from '@/lib/lists';
 import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
+import { type Reminder, sameReminder } from '@/lib/reminders';
 import { liveTags, matchTag } from '@/lib/tags';
 import { formatDay, formatDuration, liveParent, type PendingTask, type TaskFields, taskEntity } from '@/lib/tasks';
 
@@ -161,7 +163,7 @@ function parseKeywords(text: string): string[] {
 
 function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => void }) {
   const theme = useTheme();
-  const { update, remove, restore, folders, lists, tasks, tags, createTag, taskById, aiChanges, sortWithAi } = useTasks();
+  const { update, remove, restore, folders, lists, tasks, tags, createTag, taskById, aiChanges, sortWithAi, settings } = useTasks();
   const aiFields = aiFieldsOf(task, aiChanges);
   const parent = liveParent(task, taskById);
   const now = new Date();
@@ -182,6 +184,7 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
   const [tagIds, setTagIds] = useState<string[]>(task.tagIds ?? []);
   const [newTag, setNewTag] = useState('');
   const [keywordsText, setKeywordsText] = useState((task.keywords ?? []).join(', '));
+  const [reminders, setReminders] = useState<Reminder[]>(task.reminders ?? []);
   const [error, setError] = useState<string | null>(null);
   const [sortNote, setSortNote] = useState<string | null>(null);
   const [sorting, setSorting] = useState(false);
@@ -279,6 +282,11 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
     if (tagIds.length !== before.length || tagIds.some((id) => !before.includes(id))) fields.tag_ids = tagIds;
     const nextKeywords = parseKeywords(keywordsText);
     if (nextKeywords.join('\u0000') !== (was.keywords ?? []).join('\u0000')) fields.keywords = nextKeywords;
+    // Without a due date the server clears reminders itself.
+    const wasReminders = was.reminders ?? [];
+    if (nextDue && (reminders.length !== wasReminders.length || reminders.some((r, i) => !sameReminder(r, wasReminders[i])))) {
+      fields.reminders = reminders;
+    }
     return { fields };
   }
 
@@ -453,6 +461,13 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
 
       <DateFields label="Due" draft={due} onChange={setDue} now={now} />
       <PostponeHistory task={task} onMoved={(date) => takeAiValue('due_date', date)} />
+      <ReminderField
+        reminders={reminders}
+        dueDate={nextDue}
+        dueTime={nextDue ? dueResolved.time : null}
+        timeZone={settings.timeZone}
+        onChange={setReminders}
+      />
       <DateFields label="Start" draft={start} onChange={setStart} now={now} />
       {dueMoves && startResolved.date ? (
         <ThemedText type="small" themeColor="textSecondary">

@@ -1,5 +1,6 @@
 // The owner's preferences that sync (S-05): the work day and the best hours for important,
-// not urgent work; and the work days (S-07), the weekdays that count as working time. One row per owner, its id is the owner id. Rules mirror the server's
+// not urgent work; the work days (S-07), the weekdays that count as working time; and the time
+// zone (S-10) reminders fire in. One row per owner, its id is the owner id. Rules mirror the server's
 // sync.apply_setting_change.
 import type { EntityDef, ServerRow, Source } from '@/lib/sync-model';
 
@@ -12,13 +13,29 @@ export type Settings = {
   bestEnd: string;
   /** ISO weekdays (Monday = 1 … Sunday = 7), sorted, at least one. */
   workDays: number[];
+  /** IANA zone the server uses for reminders, the roll-over and "today" (S-10). */
+  timeZone: string;
   fieldEditedAt: Record<string, string>;
   fieldSource: Record<string, Source>;
 };
 
-export type SettingFields = Partial<{ work_start: string; work_end: string; best_start: string; best_end: string; work_days: number[] }>;
+export type SettingFields = Partial<{ work_start: string; work_end: string; best_start: string; best_end: string; work_days: number[]; time_zone: string }>;
 
 export const DEFAULT_HOURS = { workStart: '08:00', workEnd: '17:00', bestStart: '08:00', bestEnd: '11:00' } as const;
+
+/** The server's default zone (owner_settings.time_zone). */
+export const DEFAULT_TIME_ZONE = 'Europe/Warsaw';
+
+/** A zone this device knows, else the default (like the server's sync.owner_time_zone). */
+export function timeZoneOf(value: unknown): string {
+  if (typeof value !== 'string' || value === '') return DEFAULT_TIME_ZONE;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return value;
+  } catch {
+    return DEFAULT_TIME_ZONE;
+  }
+}
 
 /** Monday–Friday. */
 export const DEFAULT_WORK_DAYS: readonly number[] = [1, 2, 3, 4, 5];
@@ -90,7 +107,7 @@ const timeOr = (value: unknown, fallback: string) => hhmm(value) ?? fallback;
 export const settingEntity: EntityDef<Settings> = {
   name: 'setting',
   table: 'owner_settings',
-  columns: 'id, work_start, work_end, best_start, best_end, work_days, field_edited_at, field_source, updated_at',
+  columns: 'id, work_start, work_end, best_start, best_end, work_days, time_zone, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => ({
     id: row.id as string,
     workStart: timeOr(row.work_start, DEFAULT_HOURS.workStart),
@@ -98,10 +115,11 @@ export const settingEntity: EntityDef<Settings> = {
     bestStart: timeOr(row.best_start, DEFAULT_HOURS.bestStart),
     bestEnd: timeOr(row.best_end, DEFAULT_HOURS.bestEnd),
     workDays: workDaysOf(row.work_days),
+    timeZone: timeZoneOf(row.time_zone),
     fieldEditedAt: (row.field_edited_at as Record<string, string> | null) ?? {},
     fieldSource: (row.field_source as Record<string, Source> | null) ?? {},
   }),
-  fieldToKey: { work_start: 'workStart', work_end: 'workEnd', best_start: 'bestStart', best_end: 'bestEnd', work_days: 'workDays' },
+  fieldToKey: { work_start: 'workStart', work_end: 'workEnd', best_start: 'bestStart', best_end: 'bestEnd', work_days: 'workDays', time_zone: 'timeZone' },
   create: (id, fields) => ({
     id,
     workStart: timeOr(fields.work_start, DEFAULT_HOURS.workStart),
@@ -109,9 +127,11 @@ export const settingEntity: EntityDef<Settings> = {
     bestStart: timeOr(fields.best_start, DEFAULT_HOURS.bestStart),
     bestEnd: timeOr(fields.best_end, DEFAULT_HOURS.bestEnd),
     workDays: workDaysOf(fields.work_days),
+    timeZone: timeZoneOf(fields.time_zone),
   }),
   // A merged change may carry the server's unsorted or invalid form: store the clean set.
-  normalise: (row) => ({ ...row, workDays: workDaysOf(row.workDays) }),
+  // Rows stored on a device before S-10 have no time zone: the server default.
+  normalise: (row) => ({ ...row, workDays: workDaysOf(row.workDays), timeZone: timeZoneOf(row.timeZone) }),
   keep: () => true,
   fullFetchFilters: () => [],
 };
@@ -119,7 +139,7 @@ export const settingEntity: EntityDef<Settings> = {
 /** The owner's settings, or the defaults before any are stored. */
 export function settingsOf(rows: Settings[], ownerId: string): Settings {
   return (
-    rows.find((r) => r.id === ownerId) ?? { id: ownerId, ...DEFAULT_HOURS, workDays: [...DEFAULT_WORK_DAYS], fieldEditedAt: {}, fieldSource: {} }
+    rows.find((r) => r.id === ownerId) ?? { id: ownerId, ...DEFAULT_HOURS, workDays: [...DEFAULT_WORK_DAYS], timeZone: DEFAULT_TIME_ZONE, fieldEditedAt: {}, fieldSource: {} }
   );
 }
 
