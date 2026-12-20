@@ -389,10 +389,10 @@ Additive: a new table with no backfill. Existing tasks are unaffected until the 
 
 #### Automated
 
-- [x] 5.1 CI passes on main
+- [x] 5.1 CI passes on main — a5d6c33
 
 #### Manual
 
-- [x] 5.2 On the iPhone, Plan next 7 days shows a sensible plan and approving takes under 5 minutes
-- [x] 5.3 A task approved for tomorrow is on tomorrow's Today and in the calendar before then
-- [x] 5.4 An approval made on the iPhone shows on the web
+- [x] 5.2 On the iPhone, Plan next 7 days shows a sensible plan and approving takes under 5 minutes — a5d6c33
+- [x] 5.3 A task approved for tomorrow is on tomorrow's Today and in the calendar before then — a5d6c33
+- [x] 5.4 An approval made on the iPhone shows on the web — a5d6c33

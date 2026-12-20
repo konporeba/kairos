@@ -1,7 +1,7 @@
 ---
 change_id: ai-week-plan
 title: AI week plan in the calendar view (S-09)
-status: implementing
+status: implemented
 created: 2026-12-20
 updated: 2026-12-20
 ---
