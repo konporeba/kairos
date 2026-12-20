@@ -49,7 +49,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-04 | ai-auto-sort                 | have new tasks sorted automatically, confirm unsure ones, undo any AI change | S-02     | FR-007, FR-008                   | done |
 | S-05 | ai-day-plan                  | approve an AI-built, re-flowing day plan around meetings read from a calendar screenshot | S-04, F-03 | US-01, FR-021, FR-035 | done |
 | S-06 | overdue-replan-and-postpones | see overdue tasks re-placed with a reason and each task's postpone count | S-05         | FR-024, FR-028                   | done |
-| S-07 | overload-warning             | be warned when a day or week is overbooked, with deferral suggestions  | S-05           | FR-023                           | in-progress |
+| S-07 | overload-warning             | be warned when a day or week is overbooked, with deferral suggestions  | S-05           | FR-023                           | done |
 | S-08 | calendar-board-matrix-views  | view tasks as Calendar blocks, Kanban and Eisenhower matrix            | S-04           | FR-020                           | proposed |
 | S-09 | ai-week-plan                 | approve an AI plan for next week placed as blocks in the calendar view | S-05, S-08     | FR-022                           | proposed |
 | S-10 | recurring-and-reminders      | set recurring tasks and get reminders on iPhone and web                | S-02, F-03     | FR-012                           | proposed |
@@ -225,7 +225,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Early estimates are guesses (no imported history), so warnings must not cry wolf before S-19 improves them.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-08: Calendar, Kanban and Eisenhower views
 
@@ -511,7 +511,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 | S-04       | ai-auto-sort                 | AI auto-sort with confidence, change log and undo         | done                  | Archived 2026-12-19 |
 | S-05       | ai-day-plan                  | AI morning day plan around meetings (north star)          | done                  | Archived 2026-12-19 |
 | S-06       | overdue-replan-and-postpones | Auto re-plan overdue tasks and count postponements        | done                  | Archived 2026-12-20 |
-| S-07       | overload-warning             | Warn when a day or week is overbooked                     | in progress           | Plan approved 2026-12-19; building |
+| S-07       | overload-warning             | Warn when a day or week is overbooked                     | done                  | Archived 2026-12-20 |
 | S-08       | calendar-board-matrix-views  | Calendar, Kanban and Eisenhower views                     | yes                   | Run `/10x-plan calendar-board-matrix-views` |
 | S-09       | ai-week-plan                 | AI plan for next week in the calendar view                | no                    | After S-08 |
 | S-10       | recurring-and-reminders      | Recurring tasks and reminders on iPhone and web           | yes                   | Run `/10x-plan recurring-and-reminders`; check EU push early (question 6) |
@@ -569,3 +569,4 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **S-04: user can have every new task assigned a list, tags, keywords and quadrant automatically, confirm unsure ones in one tap, and undo any AI change from its logged before/after.** — Archived 2026-12-19 → `context/archive/2026-12-15-ai-auto-sort/`. Lesson: —.
 - **S-05: user can open Kairos in the morning, see today's plan ordered by priority with time slots around meetings read from a calendar screenshot, approve or adjust it, and have it re-flow as the day changes.** — Archived 2026-12-19 → `context/archive/2026-12-18-ai-day-plan/`. Lesson: —.
 - **S-06: user can see overdue tasks re-placed automatically with a one-line reason, and each task's postpone count, days slipped and chronic marker.** — Archived 2026-12-20 → `context/archive/2026-12-19-overdue-replan-and-postpones/`. Lesson: —.
+- **S-07: user can be warned when a day or week holds more work than available hours, with concrete suggestions of what to defer.** — Archived 2026-12-20 → `context/archive/2026-12-19-overload-warning/`. Lesson: —.
