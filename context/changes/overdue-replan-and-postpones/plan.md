@@ -298,25 +298,25 @@ New table and job only; no existing data changes until the job runs. Tasks alrea
 
 #### Automated
 
-- [x] 3.1 Unit tests pass
-- [x] 3.2 Type checking passes
-- [x] 3.3 Linting passes
-- [x] 3.4 Web build succeeds
+- [x] 3.1 Unit tests pass — 1176f6e
+- [x] 3.2 Type checking passes — 1176f6e
+- [x] 3.3 Linting passes — 1176f6e
+- [x] 3.4 Web build succeeds — 1176f6e
 
 #### Manual
 
-- [x] 3.5 Rolled-over task shows its reason and badge
-- [x] 3.6 Chronic marker at 3, not at 2
-- [x] 3.7 Move to… sets the chosen date and keeps one postponement
-- [x] 3.8 Own later move counts; earlier move doesn't
+- [x] 3.5 Rolled-over task shows its reason and badge — 1176f6e
+- [x] 3.6 Chronic marker at 3, not at 2 — 1176f6e
+- [x] 3.7 Move to… sets the chosen date and keeps one postponement — 1176f6e
+- [x] 3.8 Own later move counts; earlier move doesn't — 1176f6e
 
 ### Phase 4: Production and iPhone checks
 
 #### Automated
 
-- [ ] 4.1 CI passes on main
+- [x] 4.1 CI passes on main
 
 #### Manual
 
-- [ ] 4.2 First night: overdue tasks rolled over with reason; job OK
-- [ ] 4.3 Move to… on the iPhone sets the date and keeps the count at one
+- [x] 4.2 First night: overdue tasks rolled over with reason; job OK
+- [x] 4.3 Move to… on the iPhone sets the date and keeps the count at one
