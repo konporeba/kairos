@@ -1,9 +1,10 @@
 ---
 change_id: wrap-up-and-streaks
 title: Wrap-up and streaks
-status: implemented
+status: archived
 created: 2026-12-21
 updated: 2026-12-21
+archived_at: 2026-12-21T15:37:08Z
 ---
 
 ## Notes
