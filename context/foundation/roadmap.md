@@ -67,7 +67,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-22 | wrap-up-and-streaks          | close the day in one tap and keep a plan streak with rest days         | S-06           | FR-030, FR-031                   | done        |
 | S-23 | task-search                  | search all tasks                                                       | S-02           | FR-014                           | proposed |
 | S-24 | habits                       | track habits with check-ins and streaks                                | F-01, F-02     | FR-015                           | proposed |
-| S-25 | projects-goals-health        | link projects to goals and see each project's health                   | S-20           | FR-017                           | in-progress |
+| S-25 | projects-goals-health        | link projects to goals and see each project's health                   | S-20           | FR-017                           | done |
 | S-26 | progress-reports             | see a reporting page with an AI takeaway per section                   | S-06, S-19     | FR-032                           | proposed |
 | S-27 | weekly-review                | get a weekly summary and finish a guided review by approving next week | S-09, S-26     | FR-033                           | proposed |
 | S-28 | local-recommendations        | get the top 3 researched options for a task that needs outside info    | S-04           | FR-036                           | proposed |
@@ -446,7 +446,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** "At risk" needs the forecast from S-20, so it follows it rather than shipping a health label without a basis.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-26: Progress reports
 
@@ -579,3 +579,4 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **S-19: user can time work on a task (or answer "how long did this take?" in one tap) and see estimates improve from real durations.** — Archived 2026-12-21 → `context/archive/2026-12-21-learned-estimates/`. Lesson: —.
 - **S-22: user can close the day in one tap (done vs moved to tomorrow, safe to skip) and keep a plan streak that tolerates rest days.** — Archived 2026-12-21 → `context/archive/2026-12-21-wrap-up-and-streaks/`. Lesson: —.
 - **S-20: user can get an effort estimate and a ready-by date range with confidence for a task, copy it as text for a client, and be warned when a shared date is at risk.** — Archived 2026-12-21 → `context/archive/2026-12-21-ready-by-forecast/`. Lesson: —.
+- **S-25: user can link tasks to projects and projects to goals, and see each project as on track, at risk (forecast misses its deadline) or stalled (14 days without a completed task).** — Archived 2026-12-21 → `context/archive/2026-12-21-projects-goals-health/`. Lesson: —.

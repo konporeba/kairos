@@ -1,10 +1,10 @@
 ---
 change_id: projects-goals-health
 title: Projects, goals and health
-status: impl_reviewed
+status: archived
 created: 2026-12-21
 updated: 2026-12-21
-archived_at: null
+archived_at: 2026-12-21T18:52:37Z
 ---
 
 ## Notes
