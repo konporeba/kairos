@@ -200,3 +200,48 @@ export function approvalSets(
   }
   return { planned_ids: planned, q1_ids: q1 };
 }
+
+/** Minutes before the work day ends that the wrap-up card appears on Today. */
+export const WRAP_UP_LEAD_MINUTES = 60;
+
+/** Whether the wrap-up card shows by itself: a work day, not off, from an hour before work end to midnight. */
+export function wrapUpDue(now: Date, workEnd: string, day: { workDay: boolean; dayOff: boolean }): boolean {
+  if (!day.workDay || day.dayOff) return false;
+  const [h, m] = workEnd.split(':').map(Number);
+  return now.getHours() * 60 + now.getMinutes() >= h * 60 + m - WRAP_UP_LEAD_MINUTES;
+}
+
+const OUTCOME_LABELS: Record<Outcome, string> = {
+  hit: '✓ Hit',
+  miss: '✗ Missed',
+  freeze: '❄ Freeze used',
+  rest: 'Rest day',
+  off: 'Day off',
+};
+
+/** A closed day's outcome, as the history shows it. */
+export function outcomeLabel(outcome: Outcome): string {
+  return OUTCOME_LABELS[outcome];
+}
+
+/** "Q1 2/3 · 6/8 planned" (Q1 left out when there is none). */
+export function progressLabel(p: Pick<DayProgress, 'planned' | 'done' | 'q1Planned' | 'q1Done'>): string {
+  const q1 = p.q1Planned > 0 ? `Q1 ${p.q1Done}/${p.q1Planned} · ` : '';
+  return `${q1}${p.done}/${p.planned} planned`;
+}
+
+/** What closing today now would mean, for the wrap-up. */
+export function ifClosedLabel(s: Pick<StreakNow, 'today' | 'progress' | 'ifClosedNow' | 'freezes'>): string {
+  if (s.today === 'off') return 'Day off: it doesn’t count.';
+  if (s.ifClosedNow === 'hit') return 'Hits the plan.';
+  if (s.ifClosedNow === 'rest') return 'Rest day: it doesn’t count.';
+  const { progress: p } = s;
+  const why = !p.approved
+    ? 'No approved plan today'
+    : [p.q1Done < p.q1Planned ? `${p.q1Planned - p.q1Done} Q1 task${p.q1Planned - p.q1Done === 1 ? '' : 's'} open` : null, `${p.done}/${p.planned} done`]
+        .filter(Boolean)
+        .join(' · ');
+  return s.ifClosedNow === 'freeze'
+    ? `Misses: ${why}. Uses a freeze (${s.freezes - 1} left).`
+    : `Misses: ${why}. Ends the streak.`;
+}

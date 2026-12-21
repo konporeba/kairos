@@ -4,12 +4,16 @@ import { type Outcome, planDayEntity, type PlanDay } from '@/lib/plan-days';
 import {
   approvalSets,
   closeDay,
+  ifClosedLabel,
+  outcomeLabel,
+  progressLabel,
   dayKind,
   dayProgress,
   nextWorkDay,
   START,
   type StreakState,
   streakNow,
+  wrapUpDue,
   wrapUpLists,
 } from '@/lib/streak';
 import { overlay, type Change } from '@/lib/sync-model';
@@ -314,5 +318,31 @@ describe('synced data', () => {
     expect(row).toMatchObject({ day: '2027-01-08', outcome: 'freeze', planned: 5, done: 3, q1Planned: 1, streak: 4, freezes: 1, hitsTowardFreeze: 2 });
     expect(planDayEntity.create('x', { day: '2027-01-08' })).toBeNull();
     expect(planDayEntity.keep(row, new Date(2030, 0, 1))).toBe(true);
+  });
+});
+
+describe('labels and timing', () => {
+  const work = { workDay: true, dayOff: false };
+  it('the wrap-up appears an hour before work end, on work days not off', () => {
+    expect(wrapUpDue(new Date(2027, 0, 8, 15, 59), '17:00', work)).toBe(false);
+    expect(wrapUpDue(new Date(2027, 0, 8, 16, 0), '17:00', work)).toBe(true);
+    expect(wrapUpDue(new Date(2027, 0, 8, 23, 59), '17:00', work)).toBe(true);
+    expect(wrapUpDue(new Date(2027, 0, 9, 18), '17:00', { workDay: false, dayOff: false })).toBe(false);
+    expect(wrapUpDue(new Date(2027, 0, 8, 18), '17:00', { workDay: true, dayOff: true })).toBe(false);
+  });
+  it('progress reads Q1 first, and leaves it out when there is none', () => {
+    expect(progressLabel({ planned: 8, done: 6, q1Planned: 3, q1Done: 2 })).toBe('Q1 2/3 · 6/8 planned');
+    expect(progressLabel({ planned: 2, done: 0, q1Planned: 0, q1Done: 0 })).toBe('0/2 planned');
+  });
+  it('says what closing today would mean', () => {
+    const p = { approved: true, planned: 8, done: 5, q1Planned: 1, q1Done: 0, hits: false };
+    expect(ifClosedLabel({ today: 'at-risk', progress: p, ifClosedNow: 'freeze', freezes: 2 })).toBe(
+      'Misses: 1 Q1 task open · 5/8 done. Uses a freeze (1 left).',
+    );
+    expect(ifClosedLabel({ today: 'unapproved', progress: { ...p, approved: false }, ifClosedNow: 'miss', freezes: 0 })).toBe(
+      'Misses: No approved plan today. Ends the streak.',
+    );
+    expect(ifClosedLabel({ today: 'hit', progress: { ...p, hits: true }, ifClosedNow: 'hit', freezes: 0 })).toBe('Hits the plan.');
+    expect(outcomeLabel('freeze')).toBe('❄ Freeze used');
   });
 });

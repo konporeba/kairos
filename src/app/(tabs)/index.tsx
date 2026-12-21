@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -12,14 +12,18 @@ import { OverloadBanner } from '@/components/overload-banner';
 import { PlanSlot } from '@/components/plan-slot';
 import { RolloverNote } from '@/components/rollover-note';
 import { RunningTimerBar } from '@/components/running-timer-bar';
+import { StreakBar } from '@/components/streak-bar';
+import { StreakSheet } from '@/components/streak-sheet';
 import { TaskRow } from '@/components/task-row';
 import { TaskScreen } from '@/components/task-screen';
 import { TimeZonePrompt } from '@/components/time-zone-prompt';
+import { WrapUpCard } from '@/components/wrap-up-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useEstimates } from '@/hooks/use-estimates';
 import { useNow } from '@/hooks/use-now';
+import { useStreak } from '@/hooks/use-streak';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { useWeekPlan } from '@/hooks/use-week-plan';
@@ -27,7 +31,7 @@ import { buildDayPlan, canMove, dayIsOver, movedOrder, needsApproval, pinFits, p
 import { minutesOf } from '@/lib/settings';
 import { planFor } from '@/lib/day-plans';
 import { overloadOf } from '@/lib/overload';
-import { approvalSets } from '@/lib/streak';
+import { approvalSets, wrapUpDue } from '@/lib/streak';
 import { localDay } from '@/lib/tasks';
 
 const dateLabel = new Intl.DateTimeFormat(undefined, {
@@ -55,14 +59,30 @@ export default function TodayScreen() {
   const estimates = useEstimates();
   const date = localDay(now);
   const stored = useMemo(() => planFor(dayPlans, date), [dayPlans, date]);
+  // Tasks an approved wrap-up moves leave the plan at once, before the server has moved them.
+  const planTasks = useMemo(() => {
+    const moving = new Set(stored?.wrapMoves ?? []);
+    return moving.size > 0 ? tasks.filter((t) => !moving.has(t.id)) : tasks;
+  }, [tasks, stored]);
   const plan = useMemo(
-    () => buildDayPlan({ tasks, meetings, settings, plan: stored, now, estimates }),
-    [tasks, meetings, settings, stored, now, estimates],
+    () => buildDayPlan({ tasks: planTasks, meetings, settings, plan: stored, now, estimates }),
+    [planTasks, meetings, settings, stored, now, estimates],
   );
   const overload = useMemo(
-    () => overloadOf({ tasks, meetings, settings, plan: stored, now, estimates }, plan),
-    [tasks, meetings, settings, stored, now, estimates, plan],
+    () => overloadOf({ tasks: planTasks, meetings, settings, plan: stored, now, estimates }, plan),
+    [planTasks, meetings, settings, stored, now, estimates, plan],
   );
+  const streak = useStreak(now);
+  const [streakOpen, setStreakOpen] = useState(false);
+  // The wrap-up shows by itself from an hour before work end; the link or its push (?wrapup=1) opens it any time.
+  const { wrapup } = useLocalSearchParams<{ wrapup?: string }>();
+  const [wrapAsked, setWrapAsked] = useState(false);
+  const wrapForced = wrapAsked || wrapup === '1';
+  const wrapShown = wrapForced || wrapUpDue(now, plan.hours.workEnd, streak);
+  const closeWrap = () => {
+    setWrapAsked(false);
+    if (wrapup) router.setParams({ wrapup: undefined });
+  };
   const week = useWeekPlan(now, undefined, plan);
   const weekNew = weekPlan?.approvedAt ? week.newTaskIds.length : 0;
   const over = dayIsOver(plan, now);
@@ -115,12 +135,17 @@ export default function TodayScreen() {
                 </Pressable>
               ) : null}
             </ThemedView>
+            <StreakBar streak={streak} open={streakOpen} onToggle={() => setStreakOpen((o) => !o)} />
           </ThemedView>
+          {streakOpen ? <StreakSheet streak={streak} now={now} /> : null}
           <RunningTimerBar />
           <JobWarning />
           <TimeZonePrompt />
           <DueNow now={now} />
           <FollowUps now={now} />
+          {wrapShown ? (
+            <WrapUpCard now={now} streak={streak} stored={stored} onClose={wrapForced ? closeWrap : undefined} />
+          ) : null}
           <OverloadBanner day={overload.day} week={overload.week} />
           <CalendarImport date={date} />
           {hasTasks ? (
@@ -145,6 +170,13 @@ export default function TodayScreen() {
               Plan next 7 days{weekNew > 0 ? ` · ${weekNew} new` : ''}
             </ThemedText>
           </Link>
+          {!wrapShown ? (
+            <Pressable role="button" accessibilityHint="Close the day: what's done, what moves to the next work day" onPress={() => setWrapAsked(true)}>
+              <ThemedText type="small" style={{ color: theme.accent }}>
+                {stored?.wrappedAt ? '✓ Wrapped up' : 'Wrap up'}
+              </ThemedText>
+            </Pressable>
+          ) : null}
         </>
       }>
       {editing === 'new' || editedMeeting ? (

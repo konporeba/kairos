@@ -501,28 +501,28 @@ Not destructive. Existing `day_plans` rows get empty sets, so days before launch
 
 #### Automated
 
-- [x] 2.1 Unit tests pass: `npm test`
-- [x] 2.2 Typecheck and lint pass: `npm run typecheck`, `npx expo lint`
-- [x] 2.3 pgTAP still passes: `npm run test:db`
+- [x] 2.1 Unit tests pass: `npm test` — 4abf997
+- [x] 2.2 Typecheck and lint pass: `npm run typecheck`, `npx expo lint` — 4abf997
+- [x] 2.3 pgTAP still passes: `npm run test:db` — 4abf997
 
 #### Manual
 
-- [x] 2.4 On `npm run web`, approving the plan stores `planned_ids` / `q1_ids`; moving a task up keeps every earlier id
+- [x] 2.4 On `npm run web`, approving the plan stores `planned_ids` / `q1_ids`; moving a task up keeps every earlier id — 4abf997
 
 ### Phase 3: Screens — streak header, history and days off, wrap-up card
 
 #### Automated
 
-- [ ] 3.1 Typecheck, lint, unit tests pass
-- [ ] 3.2 Web build succeeds: `npm run build:web`
+- [x] 3.1 Typecheck, lint, unit tests pass
+- [x] 3.2 Web build succeeds: `npm run build:web`
 
 #### Manual
 
-- [ ] 3.3 The streak line updates live; a done Q1 switches at-risk to on-track
-- [ ] 3.4 Wrap-up lists the right tasks; ✓ and Move to… per row work; Approve moves dated tasks to the next work day with one postponement each and undated tasks to a start date; card collapses
-- [ ] 3.5 On a Friday (or with tomorrow a rest day), the wrap-up says "Moves to Mon"
-- [ ] 3.6 Day off today and a future range save; a day off hides the wrap-up card
-- [ ] 3.7 `select jobs.close_days()` shows the closed day in the history sheet
+- [x] 3.3 The streak line updates live; a done Q1 switches at-risk to on-track
+- [x] 3.4 Wrap-up lists the right tasks; ✓ and Move to… per row work; Approve moves dated tasks to the next work day with one postponement each and undated tasks to a start date; card collapses
+- [x] 3.5 On a Friday (or with tomorrow a rest day), the wrap-up says "Moves to Mon"
+- [x] 3.6 Day off today and a future range save; a day off hides the wrap-up card
+- [x] 3.7 `select jobs.close_days()` shows the closed day in the history sheet
 
 ### Phase 4: Wrap-up push
 
