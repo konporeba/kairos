@@ -6,6 +6,7 @@ import { type MeetingNote, meetingNoteEntity } from '@/lib/meeting-notes';
 import { type Meeting, meetingEntity } from '@/lib/meetings';
 import { type PlanDay, planDayEntity } from '@/lib/plan-days';
 import { type Postponement, postponementEntity } from '@/lib/postponements';
+import { type Goal, goalEntity, type Project, projectEntity } from '@/lib/projects';
 import { type ReadyByShare, readyByShareEntity } from '@/lib/ready-by';
 import { type Settings, settingEntity } from '@/lib/settings';
 import type { EntityDef, EntityName } from '@/lib/sync-model';
@@ -19,6 +20,8 @@ export type EntityRows = {
   folder: Folder[];
   list: List[];
   tag: Tag[];
+  goal: Goal[];
+  project: Project[];
   task: Task[];
   ai_change: AiChange[];
   setting: Settings[];
@@ -36,6 +39,8 @@ export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } =
   folder: folderEntity,
   list: listEntity,
   tag: tagEntity,
+  goal: goalEntity,
+  project: projectEntity,
   task: taskEntity,
   ai_change: aiChangeEntity,
   setting: settingEntity,
@@ -52,5 +57,5 @@ export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } =
 export const ENTITY_NAMES = Object.keys(ENTITIES) as EntityName[];
 
 export function emptyRows(): EntityRows {
-  return { folder: [], list: [], tag: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [], postponement: [], week_plan: [], meeting_note: [], time_entry: [], plan_day: [], ready_by_share: [] };
+  return { folder: [], list: [], tag: [], goal: [], project: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [], postponement: [], week_plan: [], meeting_note: [], time_entry: [], plan_day: [], ready_by_share: [] };
 }

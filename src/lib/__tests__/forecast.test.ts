@@ -54,7 +54,7 @@ function task(over: Partial<Task> = {}): Task {
     followUpCount: 0,
     followedUpOn: null,
     meetingNoteId: null,
-    sourceQuote: null,
+    sourceQuote: null, projectId: null,
     capturedAt: new Date(Date.UTC(2026, 11, 14, 9) + seq * 1000).toISOString(),
     fieldEditedAt: {},
     fieldSource: {},

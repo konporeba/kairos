@@ -29,7 +29,7 @@ const task = (over: Partial<Task> = {}): Task => ({
   followUpCount: 0,
   followedUpOn: null,
   meetingNoteId: null,
-  sourceQuote: null,
+  sourceQuote: null, projectId: null,
   capturedAt: '2026-12-20T09:00:00.000Z',
   fieldEditedAt: {},
   fieldSource: {},

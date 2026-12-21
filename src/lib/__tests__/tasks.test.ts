@@ -42,7 +42,7 @@ function task(over: Partial<Task> = {}): Task {
     reminders: [],
     repeatRule: null,
     repeatFrom: 'due',
-    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null,
+    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null,
     capturedAt: at(14, 9),
     fieldEditedAt: {},
     fieldSource: {},
@@ -388,6 +388,24 @@ describe('reminders (S-10)', () => {
     expect(taskEntity.normalise(old).reminders).toEqual([]);
     const same = task({ dueDate: '2027-01-15', reminders: [{ minutes: 5 }] });
     expect(taskEntity.normalise(same)).toBe(same);
+  });
+});
+
+describe('project (S-25)', () => {
+  it('a task stored by an older release has no project', () => {
+    const old = { ...task() } as Partial<Task>;
+    delete old.projectId;
+    expect(taskEntity.normalise(old as Task).projectId).toBeNull();
+    const linked = task({ projectId: 'p' });
+    expect(taskEntity.normalise(linked)).toBe(linked);
+  });
+
+  it('only the owner links a task', () => {
+    const link = (source: 'owner' | 'ai') => ({
+      id: 'c', entity: 'task' as const, row_id: 't', edited_at: at(15, 9), source, fields: { project_id: 'p' },
+    });
+    expect(taskEntity.mayApply?.(task(), 'project_id', link('ai'), {})).toBe(false);
+    expect(taskEntity.mayApply?.(task(), 'project_id', link('owner'), {})).toBe(true);
   });
 });
 
