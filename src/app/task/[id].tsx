@@ -28,7 +28,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { aiFieldsOf } from '@/lib/ai-changes';
 import { parseCapture } from '@/lib/capture-parser';
 import { liveListId, liveListIds, listTree } from '@/lib/lists';
-import { projectChoices, projectOf } from '@/lib/projects';
+import { isActive, projectChoices, projectOf } from '@/lib/projects';
 import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
 import {
   draftOf,
@@ -212,8 +212,11 @@ function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; foc
   const duration = durationTrimmed === '' ? null : /^\d{1,4}$/.test(durationTrimmed) ? Number(durationTrimmed) : NaN;
   const durationInvalid = Number.isNaN(duration) || duration === 0;
 
-  const priority = quadrantOf({ important, urgent, dueDate: nextDue, completedAt: task.completedAt }, now);
-  const reason =
+  // The project picked here counts before saving; a subtask has its parent's.
+  const picked = parent ? currentProject : projects.find((p) => p.id === projectId);
+  const activeProject = picked && isActive(picked) ? picked : null;
+  const priority = quadrantOf({ important, urgent, dueDate: nextDue, completedAt: task.completedAt, inActiveProject: activeProject !== null }, now);
+  const urgentReason =
     priority.urgentReason === 'marked'
       ? 'marked urgent'
       : priority.urgentReason === 'overdue'
@@ -221,6 +224,10 @@ function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; foc
         : priority.urgentReason === 'due-soon' && nextDue
           ? `due ${formatDay(nextDue, null, now).toLowerCase()}`
           : null;
+  const reason = [
+    ...(urgentReason ? [urgentReason] : []),
+    ...(priority.importantReason === 'project' && activeProject ? [`in project ${activeProject.name}`] : []),
+  ].join(', ');
 
   /** The fields the owner changed from where the form started, or what stops saving them. */
   function collect(): { fields: TaskFields } | { error: string } {

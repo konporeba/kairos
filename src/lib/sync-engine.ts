@@ -11,7 +11,7 @@ import { type MeetingNote, type MeetingNoteFields, pasteStartedAt, type RereadIt
 import type { Meeting, MeetingFields, MeetingSource } from '@/lib/meetings';
 import type { PlanDay } from '@/lib/plan-days';
 import type { Postponement } from '@/lib/postponements';
-import type { Goal, GoalFields, Project, ProjectFields } from '@/lib/projects';
+import { type Goal, type GoalFields, isActive, type Project, type ProjectFields, projectOf } from '@/lib/projects';
 import { activePromise, type ReadyByShare, type SharedRange } from '@/lib/ready-by';
 import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
 import type { Declined } from '@/lib/ai-preview';
@@ -229,12 +229,24 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     return all.every((t) => isCurrentTask(t, at)) ? all : all.filter((t) => isCurrentTask(t, at));
   }
 
+  /** Tasks as screens and planners see them: marked when their project is active. `visible` stays as stored. */
+  function withProjects({ task: all, project: projects }: VisibleRows): PendingTask[] {
+    if (!projects.some(isActive)) return all;
+    const taskById = new Map<string, Task>(all.map((t) => [t.id, t]));
+    const projectById = new Map(projects.map((p) => [p.id, p]));
+    return all.map((task) => {
+      const project = projectOf(task, taskById, projectById);
+      return project && isActive(project) ? { ...task, inActiveProject: true } : task;
+    });
+  }
+
   function compute(): SyncEngineState {
     visible = overlayAll(rows, outbox);
+    const tasks = withProjects(visible);
     return {
       loaded,
-      tasks: currentTasks(visible.task),
-      taskHistory: visible.task,
+      tasks: currentTasks(tasks),
+      taskHistory: tasks,
       folders: visible.folder,
       lists: visible.list,
       tags: visible.tag,

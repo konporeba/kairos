@@ -1,6 +1,7 @@
 import { type AiChange, pendingSuggestions } from '@/lib/ai-changes';
 import type { EntityRows } from '@/lib/entities';
 import { createLocalStore, type KeyValue } from '@/lib/local-store-core';
+import { quadrantOf } from '@/lib/priority';
 import { activePromise } from '@/lib/ready-by';
 import { type ApiResult, createSyncEngine, type Fetched, RETRY_DELAYS_MS, rereadTaskFields, SEND_BATCH, type SyncApi } from '@/lib/sync-engine';
 import type { Change } from '@/lib/sync-model';
@@ -1833,6 +1834,41 @@ describe('Projects and goals (S-25)', () => {
     clock.at = new Date(2026, 11, 14, 10, 2);
     await sync.linkTasks([{ taskId: first, projectId: a }, { taskId: second, projectId: null }]);
     expect([task(first)?.projectId, task(second)?.projectId]).toEqual([a, null]);
+    sync.stop();
+  });
+
+  it('marks tasks of an active project for screens only: nothing stored or sent carries it', async () => {
+    const { sync, clock, store, server, task } = offline();
+    const tick = (minute: number) => (clock.at = new Date(2026, 11, 14, 10, minute));
+    const quadrant = (id: string) => quadrantOf(task(id) as Task, clock.at).quadrant;
+    const id = await sync.createProject({ name: 'Move' });
+    const loose = (await sync.capture('buy printer paper')) as string;
+    const parent = (await sync.capture('pack boxes', [], { projectId: id })) as string;
+    const sub = (await sync.capture('buy tape', [], { parentId: parent })) as string;
+    const quadrants = () => [loose, parent, sub].map(quadrant);
+    expect(quadrants()).toEqual([4, 2, 2]);
+
+    tick(1);
+    await sync.completeProject(id);
+    expect(quadrants()).toEqual([4, 4, 4]);
+    tick(2);
+    await sync.reopenProject(id);
+    expect(quadrants()).toEqual([4, 2, 2]);
+    tick(3);
+    await sync.removeProject(id);
+    expect(quadrants()).toEqual([4, 4, 4]);
+    tick(4);
+    await sync.restoreProject(id);
+    await sync.update(parent, { due_date: '2026-12-14', repeat_rule: 'DTSTART:20261214\nRRULE:FREQ=DAILY;INTERVAL=1' });
+    expect(quadrant(parent)).toBe(1);
+    tick(5);
+    const copy = (await sync.complete(parent, true))?.spawnedId as string;
+    expect(task(copy)).toMatchObject({ projectId: id, important: null, inActiveProject: true });
+
+    expect(JSON.stringify(await store.loadState(OWNER))).not.toContain('inActiveProject');
+    server.setSession(true);
+    await sync.sync();
+    expect(JSON.stringify([await store.loadState(OWNER), [...server.rows.values()]])).not.toContain('inActiveProject');
     sync.stop();
   });
 

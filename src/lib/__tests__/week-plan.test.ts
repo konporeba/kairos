@@ -340,6 +340,15 @@ describe('buildWeekPlan', () => {
     expect(taskSlots(r).map((s) => s.reason)).toEqual(['Due Fri 25', 'Due Fri 25 · consider deleting']);
   });
 
+  it('plans an undated task of an active project in best hours, and never suggests deleting one (S-25)', () => {
+    const paper = { title: 'buy printer paper' };
+    expect(where(week([task(paper)]))).toEqual([]);
+    expect(where(week([task({ ...paper, inActiveProject: true })]))).toEqual([`buy printer paper ${THU} 08:00-08:30`]);
+    const later = { ...paper, dueDate: WED };
+    expect(taskSlots(week([task(later)]))[0].reason).toContain('consider deleting');
+    expect(taskSlots(week([task({ ...later, inActiveProject: true })]))[0].reason).not.toContain('consider deleting');
+  });
+
   it('needs approval when never approved or anything is proposed or new; not when nothing is left to place', () => {
     const a = q1({ title: 'a', dueDate: FRI });
     expect(needsWeekApproval(week([a]), null)).toBe(true);

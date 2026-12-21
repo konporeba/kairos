@@ -101,6 +101,19 @@ describe('today', () => {
     expect(day!.suggestions.map((s) => s.deleteHint)).toEqual([true, false, false]);
   });
 
+  it('suggests a task of an active project after Q4 and Q3 ones, without a delete hint (S-25)', () => {
+    const far = { durationMinutes: 30, dueDate: null, startDate: MON };
+    const tasks = [
+      task({ title: 'project', inActiveProject: true, ...far }),
+      task({ title: 'q3', ...far, ...Q[3] }),
+      task({ title: 'plain', ...far }),
+      task({ title: 'q1', durationMinutes: 60, ...Q[1] }),
+    ];
+    // 1 h of work day for 2 h 30m of tasks.
+    const { day } = overloadOf(input(tasks, { settings: { ...HOURS, workEnd: '09:00', workDays: [1, 2, 3, 4, 5] } }));
+    expect(day!.suggestions.map((s) => [s.task.title, s.deleteHint])).toEqual([['plain', true], ['q3', false], ['project', false]]);
+  });
+
   it('suggests only as many as needed', () => {
     const tasks = [
       task({ title: 'q1', durationMinutes: 60, ...Q[1] }),

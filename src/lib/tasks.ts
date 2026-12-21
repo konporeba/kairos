@@ -15,7 +15,7 @@ export type Task = {
   dueDate: string | null;
   /** HH:mm, only with a dueDate. */
   dueTime: string | null;
-  /** The owner's importance mark; null = not marked (not important). */
+  /** The owner's importance mark; null = not marked (important only in an active project). */
   important: boolean | null;
   /** The owner's urgency override; null = automatic from the due date. */
   urgent: boolean | null;
@@ -60,6 +60,8 @@ export type Task = {
   sourceQuote: string | null;
   /** The task's project (S-25), owner only; a subtask follows its parent's instead (see projects.ts). */
   projectId: string | null;
+  /** Derived for screens and planners by the sync engine; never stored or sent. */
+  inActiveProject?: boolean;
   /** Time was logged on it (S-19; set by the server): kept a year after completion, for estimates. */
   hasTime?: boolean;
   /** Device time of capture (ISO). */

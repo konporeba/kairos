@@ -541,34 +541,34 @@ Today recomputes every minute. Only projects with a deadline and open work are f
 
 #### Automated
 
-- [x] 3.1 Unit tests pass
-- [x] 3.2 Type checking passes
-- [x] 3.3 Linting passes
-- [x] 3.4 Web build succeeds
+- [x] 3.1 Unit tests pass — a9f8338
+- [x] 3.2 Type checking passes — a9f8338
+- [x] 3.3 Linting passes — a9f8338
+- [x] 3.4 Web build succeeds — a9f8338
 
 #### Manual
 
-- [x] 3.5 Create a goal and two projects, link tasks in all three ways, and see each task in its project
-- [x] 3.6 A deadline that is too close shows At risk with a believable finish date; a later one shows On track
-- [x] 3.7 Completing a project with open tasks asks first, leaves the tasks open, and Undo brings it back
-- [x] 3.8 Deleting a project and tapping Undo restores all its tasks
-- [x] 3.9 With the network off, a new project with a captured task shows at once and syncs once back online
-- [x] 3.10 Screens read well at iPhone width, in light and dark
+- [x] 3.5 Create a goal and two projects, link tasks in all three ways, and see each task in its project — a9f8338
+- [x] 3.6 A deadline that is too close shows At risk with a believable finish date; a later one shows On track — a9f8338
+- [x] 3.7 Completing a project with open tasks asks first, leaves the tasks open, and Undo brings it back — a9f8338
+- [x] 3.8 Deleting a project and tapping Undo restores all its tasks — a9f8338
+- [x] 3.9 With the network off, a new project with a captured task shows at once and syncs once back online — a9f8338
+- [x] 3.10 Screens read well at iPhone width, in light and dark — a9f8338
 
 ### Phase 4: Project tasks count as important
 
 #### Automated
 
-- [ ] 4.1 Unit tests pass
-- [ ] 4.2 Type checking passes
-- [ ] 4.3 Linting passes
-- [ ] 4.4 Web build succeeds
+- [x] 4.1 Unit tests pass
+- [x] 4.2 Type checking passes
+- [x] 4.3 Linting passes
+- [x] 4.4 Web build succeeds
 
 #### Manual
 
-- [ ] 4.5 Linking an unmarked task moves it from Q4 to Q2 on its row, in the matrix and in the week plan
-- [ ] 4.6 Marking it No, or completing the project, moves it back
-- [ ] 4.7 Today's approved plan keeps its order after a task in it is linked
+- [x] 4.5 Linking an unmarked task moves it from Q4 to Q2 on its row, in the matrix and in the week plan
+- [x] 4.6 Marking it No, or completing the project, moves it back
+- [x] 4.7 Today's approved plan keeps its order after a task in it is linked
 
 ### Phase 5: Card on Today
 
