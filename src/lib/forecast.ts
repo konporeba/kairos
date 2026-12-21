@@ -127,13 +127,23 @@ export function buildForecastContext<T extends Task>(input: ForecastInput<T>): F
   }
   const usualLoad = loads.length > 0 ? Math.round(loads.reduce((a, b) => a + b, 0) / loads.length) : 0;
 
+  // Today's free time: what the plan leaves, plus its tasks' slots as far as they are still ahead
+  // (a task set for earlier today and still open holds time that is gone).
+  const nowMinute = now.getHours() * 60 + now.getMinutes() + (now.getSeconds() > 0 ? 1 : 0);
+  const freeToday = () =>
+    plan.slots.reduce((sum, s) => {
+      if (s.kind !== 'task') return sum;
+      const start = minutesOf(s.start);
+      return sum + Math.max(0, start + s.minutes - Math.max(start, nowMinute));
+    }, plan.freeMinutes);
+
   const capacities = new Map<number, number>();
   const capacity = (i: number): number => {
     let free = capacities.get(i);
     if (free === undefined) {
       const date = days[i];
       if (!works(date)) free = 0;
-      else if (i === 0) free = plan.slots.reduce((sum, s) => (s.kind === 'task' ? sum + s.minutes : sum), plan.freeMinutes);
+      else if (i === 0) free = freeToday();
       else {
         free = dayCapacity(date, { tasks, meetings, settings, plan: null, now, estimates });
         if (meetingsOn(meetings, date).length === 0) free = Math.max(0, free - usualLoad);
@@ -175,16 +185,18 @@ export function buildForecastContext<T extends Task>(input: ForecastInput<T>): F
     // are one level deep, and a waiting one is someone else's work.
     const parts = task.durationMinutes ? [] : openSubtasks(task.id).filter((t) => !isWaiting(t));
     if (parts.length > 0) {
-      const each = parts.map((t) => single(t, loggedOn(t.id)));
-      const sum = (key: 'good' | 'bad') => each.reduce((total, e) => total + e[key], 0);
-      result = {
-        good: left(sum('good'), loggedOn(task.id)),
-        bad: left(sum('bad'), loggedOn(task.id)),
-        samples: Math.min(...each.map((e) => e.samples)),
-      };
+      // One set at a time on a later day adds no effort: that day's capacity already leaves it out.
+      const each = parts.map((t) => ({ ...single(t, loggedOn(t.id)), reserved: fixedLater(t, today) }));
+      const floating = each.filter((e) => !e.reserved);
+      const sum = (key: 'good' | 'bad') =>
+        floating.length > 0 ? left(floating.reduce((total, e) => total + e[key], 0), loggedOn(task.id)) : 0;
+      result = { good: sum('good'), bad: sum('bad'), samples: Math.min(...each.map((e) => e.samples)) };
     } else {
+      // The part of the owner's length that a subtask set at a time takes has its own slot too.
       const family = task.durationMinutes ? (children.get(task.id) ?? []) : [];
-      result = single(task, family.reduce((total, t) => total + loggedOn(t.id), loggedOn(task.id)));
+      const reserved = (t: Task) =>
+        !t.completedAt && !isWaiting(t) && fixedLater(t, today) ? taskLength(t, estimates?.(t)).minutes : 0;
+      result = single(task, family.reduce((total, t) => total + Math.max(loggedOn(t.id), reserved(t)), loggedOn(task.id)));
     }
     efforts.set(task.id, result);
     return result;

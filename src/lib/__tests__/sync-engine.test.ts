@@ -1606,6 +1606,29 @@ describe('Shared ready-by dates (S-20)', () => {
   });
 });
 
+describe('Two quick copies (S-20)', () => {
+  it('make one promise, and a failed save does not block the next', async () => {
+    const store = createLocalStore(memoryKeyValue());
+    const server = fakeApi();
+    server.setSession(false);
+    let n = 0;
+    const sync = createSyncEngine({ ownerId: OWNER, store, api: server.api, newId: () => uuidOf(2100 + ++n) });
+    await sync.ready;
+    const A = uuidOf(2001);
+    const range = { early: '2026-12-29', late: '2026-12-31', confidence: 'medium' as const };
+
+    const append = jest.spyOn(store, 'appendChange').mockRejectedValueOnce(new Error('disk full'));
+    await expect(sync.shareReadyBy(A, range)).rejects.toThrow('disk full');
+    append.mockRestore();
+
+    const [first, second] = await Promise.all([sync.shareReadyBy(A, range), sync.shareReadyBy(A, range)]);
+    expect(first.created).toBe(true);
+    expect(second).toEqual({ id: first.id, created: false });
+    expect(sync.getState().readyByShares).toHaveLength(1);
+    sync.stop();
+  });
+});
+
 describe('Timers and time answers (S-19)', () => {
   const A = uuidOf(1901);
   const B = uuidOf(1902);

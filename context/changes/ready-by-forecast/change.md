@@ -1,7 +1,7 @@
 ---
 change_id: ready-by-forecast
 title: Ready-by forecast
-status: implementing
+status: impl_reviewed
 created: 2026-12-21
 updated: 2026-12-21
 archived_at: null

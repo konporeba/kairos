@@ -199,6 +199,17 @@ describe('free time', () => {
     expect(range(task(Q2), [], { now: new Date(2026, 11, 26, 10, 0) }).early).toBe(NEXT_MON);
   });
 
+  it("doesn't count today's slots that have passed", () => {
+    const morning = task({ ...Q2, startDate: MON, startTime: '09:00', durationMinutes: 180 });
+    const logged = [run(morning.id, 180)];
+    const at = (h: number, m = 0) => ({ now: new Date(2026, 11, 21, h, m), timeEntries: logged });
+    // Work day over: nothing is ready today, though the morning's task is still open.
+    expect(range(task(Q2), [morning], at(17, 30)).early).toBe(TUE);
+    // At 11:00 one hour of its slot is left, plus 12:00–17:00: 360 minutes, 15 of them still its own.
+    expect(range(task({ ...Q2, durationMinutes: 345 }), [morning], at(11)).early).toBe(MON);
+    expect(range(task({ ...Q2, durationMinutes: 350 }), [morning], at(11)).early).toBe(TUE);
+  });
+
   it('keeps 20% of each day for new work in the bad case', () => {
     const lookup = similar(9, { minutes: 435, high: 435 });
     expect(days(range(task({ ...Q2, durationMinutes: null }), [], { estimates: lookup }))).toEqual([MON, TUE]);
@@ -232,6 +243,25 @@ describe('effort', () => {
     expect(range(parent, subs).early).toBe(TUE);
     expect(range({ ...parent, durationMinutes: 300 }, subs).early).toBe(MON);
     expect(range(parent, [subs[0], { ...subs[1], completedAt: '2026-12-18T10:00:00.000Z' }]).early).toBe(MON);
+  });
+});
+
+describe('subtasks set at a time', () => {
+  const at = (parentId: string, durationMinutes: number) => task({ parentId, startDate: TUE, startTime: '08:00', durationMinutes });
+
+  it('make the parent ready on their day, without counting their time twice', () => {
+    const parent = task({ ...Q2, durationMinutes: null });
+    expect(days(range(parent, [at(parent.id, 300)]))).toEqual([TUE, TUE]);
+    // Another subtask still needs its own time: the 240 left free on Tuesday, when the parent can start.
+    const rest = (durationMinutes: number) => task({ parentId: parent.id, durationMinutes });
+    expect(range(parent, [at(parent.id, 300), rest(240)]).early).toBe(TUE);
+    expect(range(parent, [at(parent.id, 300), rest(245)]).early).toBe(WED);
+  });
+
+  it("take their part of the parent's own length", () => {
+    const parent = task({ ...Q2, durationMinutes: 540 });
+    expect(range(parent, [at(parent.id, 300)]).early).toBe(TUE); // 240 left, 240 free
+    expect(range({ ...parent, durationMinutes: 545 }, [at(parent.id, 300)]).early).toBe(WED);
   });
 });
 

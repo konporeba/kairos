@@ -407,6 +407,14 @@ Today recomputes every minute. Build the context once per change of inputs and f
 - Prior slice: `context/archive/2026-12-21-learned-estimates/plan.md`
 - Similar implementation: `src/lib/time-entries.ts`, `src/components/overload-banner.tsx`
 
+## Addendum (2026-12-21): changes made while building
+
+- **Today's cards scroll with the plan.** They were in the fixed header, where several cards on a phone pushed the capture field and the toast off the screen. Only the title and the running timer stay fixed. "Wrap up" sits where its card opens, and a meeting is edited next to the plan.
+- **The web build calls the browser's clipboard directly** (`src/lib/copy-text.web.ts`). `expo-clipboard` reports success on the web even when the browser refuses, which would record a promise for text that was never copied. It stays installed for the native build (`src/lib/copy-text.ts`).
+- **Long toast buttons go below the message** (`src/components/undo-toast.tsx`).
+- **Today's capacity counts only the part of a placed slot still ahead of now**, not its full minutes as Phase 1 says (review F1).
+- **A subtask set at a time on a later day adds no effort to its parent**, because that day's capacity already leaves it out (review F3).
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.
@@ -451,15 +459,15 @@ Today recomputes every minute. Build the context once per change of inputs and f
 
 #### Automated
 
-- [x] 4.1 Unit tests pass
-- [x] 4.2 Type checking passes
-- [x] 4.3 Linting passes
-- [x] 4.4 Web build succeeds
+- [x] 4.1 Unit tests pass — 9dc8538
+- [x] 4.2 Type checking passes — 9dc8538
+- [x] 4.3 Linting passes — 9dc8538
+- [x] 4.4 Web build succeeds — 9dc8538
 
 #### Manual
 
-- [x] 4.5 The task screen says "tight" first, and the card appears once the good case misses
-- [x] 4.6 "Copy new date" clears the card, and completing the task clears it too
-- [x] 4.7 With the network off, the card still shows, and a copied promise syncs once back online
+- [x] 4.5 The task screen says "tight" first, and the card appears once the good case misses — 9dc8538
+- [x] 4.6 "Copy new date" clears the card, and completing the task clears it too — 9dc8538
+- [x] 4.7 With the network off, the card still shows, and a copied promise syncs once back online — 9dc8538
 - [ ] 4.8 A promise shared on the iPhone shows on the web
-- [x] 4.9 Today still scrolls and types smoothly with several promises
+- [x] 4.9 Today still scrolls and types smoothly with several promises — 9dc8538

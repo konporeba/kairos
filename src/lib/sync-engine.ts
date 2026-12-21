@@ -306,6 +306,9 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     return new Date(ms).toISOString();
   }
 
+  /** The last share being saved; the next one waits for it. */
+  let sharing: Promise<unknown> = Promise.resolve();
+
   /** Stamps and stores one edit. `fields` may depend on the edit time (e.g. completed_at). */
   async function enqueue(
     entity: EntityName,
@@ -960,19 +963,24 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
      * the same dates again (e.g. in the other language) is the same promise, so nothing is written
      * and `created` is false.
      */
-    async shareReadyBy(taskId: string, range: SharedRange): Promise<{ id: string; created: boolean }> {
-      await ready;
-      const current = activePromise(taskId, visible.ready_by_share);
-      if (current && current.earlyOn === range.early && current.lateOn === range.late) return { id: current.id, created: false };
-      const id = newId();
-      await enqueue('ready_by_share', id, {
-        task_id: taskId,
-        early_on: range.early,
-        late_on: range.late,
-        confidence: range.confidence,
-        shared_at: now().toISOString(),
+    shareReadyBy(taskId: string, range: SharedRange): Promise<{ id: string; created: boolean }> {
+      // One at a time, so two quick taps see each other's promise.
+      const share = sharing.then(async () => {
+        await ready;
+        const current = activePromise(taskId, visible.ready_by_share);
+        if (current && current.earlyOn === range.early && current.lateOn === range.late) return { id: current.id, created: false };
+        const id = newId();
+        await enqueue('ready_by_share', id, {
+          task_id: taskId,
+          early_on: range.early,
+          late_on: range.late,
+          confidence: range.confidence,
+          shared_at: now().toISOString(),
+        });
+        return { id, created: true };
       });
-      return { id, created: true };
+      sharing = share.catch(() => undefined);
+      return share;
     },
     /** "Not shared": the promise no longer counts; the one shared before it, if any, does again. */
     withdrawShare: (id: string) => enqueue('ready_by_share', id, { withdrawn_at: now().toISOString() }),
