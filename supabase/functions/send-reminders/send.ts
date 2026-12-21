@@ -63,8 +63,11 @@ export async function sendToOwner(deps: SendDeps, owner: string, n: Notification
 
 // --- Sweep: deliver what the reminders job claimed --------------------------------------------
 
-/** kind: a task reminder (S-10) or a waiting task's follow-up (S-11). */
-export type Claim = { id: number; owner_id: string; task_id: string; kind: 'reminder' | 'follow_up'; fire_at: string };
+/** kind: a task reminder (S-10), a waiting task's follow-up (S-11) or the end-of-day wrap-up (S-22, no task). */
+export type Claim = { id: number; owner_id: string; task_id: string | null; kind: 'reminder' | 'follow_up' | 'wrap_up'; fire_at: string };
+
+/** A day's wrap-up state (S-22): already wrapped up, or a day off. */
+export type WrapUpState = { wrapped: boolean; dayOff: boolean };
 export type ReminderTask = {
   id: string;
   title: string;
@@ -80,6 +83,8 @@ export type ReminderTask = {
 export type SweepDeps = SendDeps & {
   claimed(): Promise<Claim[]>;
   tasks(ids: string[]): Promise<ReminderTask[]>;
+  /** The owner's day plan for a date: whether it was wrapped up or marked off (S-22). */
+  wrapUpState(owner: string, date: string): Promise<WrapUpState>;
   timeZone(owner: string): Promise<string | undefined>;
   /** 'claimed' leaves it for the job to retry (it gives up after 3 attempts). */
   finish(id: number, status: 'sent' | 'claimed', detail: string): Promise<void>;
@@ -121,6 +126,16 @@ export function followUpNotification(task: ReminderTask, appUrl: string): Notifi
   };
 }
 
+/** "Time to wrap up your day" (S-22): opens Today with the wrap-up. One per day (its tag). */
+export function wrapUpNotification(day: string, appUrl: string): Notification {
+  return {
+    title: 'Time to wrap up your day',
+    body: "See what's done and move the rest to your next work day.",
+    navigate: `${appUrl}/?wrapup=1`,
+    tag: `wrap-up-${day}`,
+  };
+}
+
 /**
  * The calendar day of an instant in a time zone. Warsaw when the zone is unknown or invalid,
  * like `sync.owner_time_zone`, so a follow-up the job claimed is never judged moved (review F5).
@@ -157,7 +172,8 @@ export async function sweepReminders(deps: SweepDeps): Promise<SweepReport> {
   try {
     claims = await deps.claimed();
     if (claims.length === 0) return report;
-    tasks = new Map((await deps.tasks([...new Set(claims.map((c) => c.task_id))])).map((t) => [t.id, t]));
+    const ids = [...new Set(claims.flatMap((c) => (c.task_id ? [c.task_id] : [])))];
+    tasks = new Map((ids.length > 0 ? await deps.tasks(ids) : []).map((t) => [t.id, t]));
   } catch (error) {
     // A crash before sending is a failed run with its reason, not a silent gap (review F6).
     const owners = claims ? [...new Set(claims.map((c) => c.owner_id))] : await deps.pendingOwners().catch(() => []);
@@ -171,7 +187,33 @@ export async function sweepReminders(deps: SweepDeps): Promise<SweepReport> {
     const tally = owners.get(claim.owner_id) ?? { sent: 0, retry: 0, partial: 0 };
     owners.set(claim.owner_id, tally);
     try {
-      const task = tasks.get(claim.task_id);
+      if (claim.kind === 'wrap_up') {
+        // The owner's day, not a task's: skipped when it was wrapped up or marked off since.
+        const day = dayIn(claim.fire_at, await deps.timeZone(claim.owner_id));
+        const state = await deps.wrapUpState(claim.owner_id, day);
+        if (state.wrapped || state.dayOff) {
+          await deps.finish(claim.id, 'sent', 'Skipped: the day is already wrapped up or off');
+          report.skipped++;
+          continue;
+        }
+        const results = await sendToOwner(deps, claim.owner_id, wrapUpNotification(day, deps.appUrl), {
+          ttl: 3600,
+          urgency: 'normal',
+          topic: `w${day.replace(/-/g, '')}`,
+        });
+        const delivered = results.filter((r) => r.ok).length;
+        if (delivered > 0 || results.every((r) => r.gone)) {
+          await deps.finish(claim.id, 'sent', delivered > 0 ? `Delivered to ${delivered} of ${results.length} devices` : 'No devices: shown on Today only');
+          report.sent++;
+          tally.sent++;
+        } else {
+          await deps.finish(claim.id, 'claimed', `Not delivered (${results.map((r) => r.status || 'no reply').join(', ')}); will retry`);
+          report.retry++;
+          tally.retry++;
+        }
+        continue;
+      }
+      const task = claim.task_id ? tasks.get(claim.task_id) : undefined;
       const zone = task ? await deps.timeZone(claim.owner_id) : undefined;
       const skip = stale(claim, task, zone);
       if (skip || !task) {

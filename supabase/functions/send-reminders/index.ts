@@ -4,7 +4,8 @@
 //     (derived from the VAPID_PRIVATE_JWK secret, so no build-time setting is needed);
 //   - POST { test: true } → sends "Kairos test" to all the owner's devices, { devices: [...] }.
 // * the reminders job (pg_cron, every minute when something is due): POST { sweep: true } with
-//   the x-kairos-cron header. Delivers every claimed reminder and follow-up (S-11) (see send.ts
+//   the x-kairos-cron header. Delivers every claimed reminder, follow-up (S-11) and wrap-up
+//   nudge (S-22) (see send.ts
 //   sweepReminders).
 // verify_jwt is off for this function (supabase/config.jsonc); callers are checked here.
 // Secrets: VAPID_PRIVATE_JWK (P-256 private JWK), VAPID_SUBJECT (mailto:…), KAIROS_APP_URL
@@ -72,6 +73,12 @@ function sweepDeps(db: SupabaseClient): SweepDeps {
       const { data, error } = await db.from('tasks').select('id,title,due_date,due_time,completed_at,deleted_at,waiting_for,follow_up_on').in('id', ids);
       if (error) throw new Error(`read tasks: ${error.message}`);
       return (data ?? []) as ReminderTask[];
+    },
+    async wrapUpState(owner, date) {
+      const { data, error } = await db.from('day_plans').select('wrapped_at,day_off').eq('owner_id', owner).eq('plan_date', date).maybeSingle();
+      if (error) throw new Error(`read day plan: ${error.message}`);
+      const row = data as { wrapped_at: string | null; day_off: boolean } | null;
+      return { wrapped: !!row?.wrapped_at, dayOff: row?.day_off === true };
     },
     async timeZone(owner) {
       if (!zones.has(owner)) {

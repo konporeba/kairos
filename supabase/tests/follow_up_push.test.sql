@@ -31,6 +31,10 @@ select 'eb100000-0000-4000-8000-000000000005', '1b000000-0000-4000-8000-00000000
        'Eve', l.at::date, l.at::date, l.at::time, '[{"minutes": 0}]'
 from l;
 
+-- S-22: no wrap-up nudge here (it would be claimed at 17:00 on a work day): today is a day off.
+insert into public.day_plans (id, owner_id, plan_date, day_off)
+select gen_random_uuid(), u.id, sync.owner_today(u.id), true from auth.users u on conflict do nothing;
+
 select jobs.reminders_due(false);
 select results_eq(
   $$ select task_id::text, kind from public.reminder_sends order by task_id, kind $$,

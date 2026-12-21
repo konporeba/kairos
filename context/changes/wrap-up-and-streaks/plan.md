@@ -513,30 +513,30 @@ Not destructive. Existing `day_plans` rows get empty sets, so days before launch
 
 #### Automated
 
-- [x] 3.1 Typecheck, lint, unit tests pass
-- [x] 3.2 Web build succeeds: `npm run build:web`
+- [x] 3.1 Typecheck, lint, unit tests pass — 66ab84e
+- [x] 3.2 Web build succeeds: `npm run build:web` — 66ab84e
 
 #### Manual
 
-- [x] 3.3 The streak line updates live; a done Q1 switches at-risk to on-track
-- [x] 3.4 Wrap-up lists the right tasks; ✓ and Move to… per row work; Approve moves dated tasks to the next work day with one postponement each and undated tasks to a start date; card collapses
-- [x] 3.5 On a Friday (or with tomorrow a rest day), the wrap-up says "Moves to Mon"
-- [x] 3.6 Day off today and a future range save; a day off hides the wrap-up card
-- [x] 3.7 `select jobs.close_days()` shows the closed day in the history sheet
+- [x] 3.3 The streak line updates live; a done Q1 switches at-risk to on-track — 66ab84e
+- [x] 3.4 Wrap-up lists the right tasks; ✓ and Move to… per row work; Approve moves dated tasks to the next work day with one postponement each and undated tasks to a start date; card collapses — 66ab84e
+- [x] 3.5 On a Friday (or with tomorrow a rest day), the wrap-up says "Moves to Mon" — 66ab84e
+- [x] 3.6 Day off today and a future range save; a day off hides the wrap-up card — 66ab84e
+- [x] 3.7 `select jobs.close_days()` shows the closed day in the history sheet — 66ab84e
 
 ### Phase 4: Wrap-up push
 
 #### Automated
 
-- [ ] 4.1 Migration applies: `npm run db:reset`
-- [ ] 4.2 pgTAP passes: `npm run test:db`
-- [ ] 4.3 Edge function tests pass: `npm run test:functions`
-- [ ] 4.4 `npm test`, `npm run typecheck`, `npx expo lint` pass
+- [x] 4.1 Migration applies: `npm run db:reset`
+- [x] 4.2 pgTAP passes: `npm run test:db`
+- [x] 4.3 Edge function tests pass: `npm run test:functions`
+- [x] 4.4 `npm test`, `npm run typecheck`, `npx expo lint` pass
 
 #### Manual
 
-- [ ] 4.5 With work end a few minutes ahead, the push arrives on web and opens the wrap-up card
-- [ ] 4.6 After wrapping up, no push for that day
+- [x] 4.5 With work end a few minutes ahead, the push arrives on web and opens the wrap-up card
+- [x] 4.6 After wrapping up, no push for that day
 
 ### Phase 5: Production
 

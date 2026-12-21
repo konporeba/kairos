@@ -87,6 +87,10 @@ reset role;
 insert into cron.job_run_details (jobid, runid, job_pid, database, username, command, status, return_message, start_time, end_time)
 values (999901, 999901, 1, 'postgres', 'postgres', 'select 1', 'succeeded', '1 row', now() - interval '8 days', now() - interval '8 days'),
        (999902, 999902, 1, 'postgres', 'postgres', 'select 1', 'succeeded', '1 row', now() - interval '1 day', now() - interval '1 day');
+-- S-22: no wrap-up nudge here (it would be claimed at 17:00 on a work day): today is a day off.
+insert into public.day_plans (id, owner_id, plan_date, day_off)
+select gen_random_uuid(), u.id, sync.owner_today(u.id), true from auth.users u on conflict do nothing;
+
 select lives_ok($$ select jobs.reminders_due(true) $$, 'the heartbeat runs');
 select results_eq($$ select runid from cron.job_run_details where runid in (999901, 999902) $$, $$ values (999902::bigint) $$,
   'run history older than a week is gone; newer stays');

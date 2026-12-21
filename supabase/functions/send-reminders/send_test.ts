@@ -15,6 +15,8 @@ import {
   type SweepDeps,
   sweepReminders,
   testNotification,
+  type WrapUpState,
+  wrapUpNotification,
 } from './send.ts';
 
 async function device(id: string, endpoint: string): Promise<DeviceRow> {
@@ -110,14 +112,22 @@ Deno.test('reminderNotification: when it is due, in words; link and tag per task
   assert.equal(n.tag, 'reminder-11111111-2222-3333-4444-555555555555');
 });
 
-async function sweepDeps(claims: Claim[], tasks: ReminderTask[], devices: DeviceRow[], statuses: Record<string, number>) {
+async function sweepDeps(
+  claims: Claim[],
+  tasks: ReminderTask[],
+  devices: DeviceRow[],
+  statuses: Record<string, number>,
+  wrapUp: Record<string, WrapUpState> = {},
+) {
   const { deps, sent } = await fakeDeps(devices, statuses);
   const finished: string[] = [];
   const runs: string[] = [];
+  const taskReads: string[][] = [];
   const sweep: SweepDeps = {
     ...deps,
     claimed: () => Promise.resolve(claims),
-    tasks: (ids) => Promise.resolve(tasks.filter((t) => ids.includes(t.id))),
+    tasks: (ids) => (taskReads.push(ids), Promise.resolve(tasks.filter((t) => ids.includes(t.id)))),
+    wrapUpState: (owner, date) => Promise.resolve(wrapUp[`${owner} ${date}`] ?? { wrapped: false, dayOff: false }),
     timeZone: () => Promise.resolve('Europe/Warsaw'),
     finish: (id, status, detail) => Promise.resolve(void finished.push(`${id} ${status} ${detail}`)),
     logRun: (owner, status, detail) => Promise.resolve(void runs.push(`${owner} ${status} ${detail}`)),
@@ -125,7 +135,7 @@ async function sweepDeps(claims: Claim[], tasks: ReminderTask[], devices: Device
     today: () => '2027-01-15',
     appUrl: 'https://app.example',
   };
-  return { sweep, finished, runs, sent };
+  return { sweep, finished, runs, sent, taskReads };
 }
 
 const claim = (id: number, task: string, owner = 'o1', kind: Claim['kind'] = 'reminder'): Claim => ({
@@ -230,4 +240,58 @@ Deno.test('sweepReminders: sends a follow-up beside a reminder; skips one no lon
   ]);
   assert.deepEqual(sent.map((r) => r.headers.Topic), ['ra', 'fa']);
   assert.deepEqual(runs, ['o1 ok Sent 2 reminders']);
+});
+
+// --- S-22: the wrap-up nudge -------------------------------------------------------------------
+
+const wrapClaim = (id: number, owner = 'o1'): Claim => ({ id, owner_id: owner, task_id: null, kind: 'wrap_up', fire_at: '2027-01-15T16:00:00Z' });
+
+Deno.test('wrapUpNotification: opens Today with the wrap-up, one per day', () => {
+  assert.deepEqual(wrapUpNotification('2027-01-15', 'https://app.example'), {
+    title: 'Time to wrap up your day',
+    body: "See what's done and move the rest to your next work day.",
+    navigate: 'https://app.example/?wrapup=1',
+    tag: 'wrap-up-2027-01-15',
+  });
+});
+
+Deno.test('sweepReminders: sends the wrap-up nudge without reading tasks (S-22)', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const { sweep, finished, runs, sent, taskReads } = await sweepDeps([wrapClaim(1)], [], [phone], {});
+  assert.deepEqual(await sweepReminders(sweep), { sent: 1, skipped: 0, retry: 0 });
+  assert.deepEqual(finished, ['1 sent Delivered to 1 of 1 devices']);
+  assert.deepEqual(sent.map((r) => r.headers.Topic), ['w20270115']);
+  assert.deepEqual(taskReads, []);
+  assert.deepEqual(runs, ['o1 ok Sent 1 reminder']);
+});
+
+Deno.test('sweepReminders: skips the wrap-up when the day was wrapped up or marked off since (S-22)', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const { sweep, finished, sent } = await sweepDeps([wrapClaim(1, 'o1'), wrapClaim(2, 'o2')], [], [phone], {}, {
+    'o1 2027-01-15': { wrapped: true, dayOff: false },
+    'o2 2027-01-15': { wrapped: false, dayOff: true },
+  });
+  assert.deepEqual(await sweepReminders(sweep), { sent: 0, skipped: 2, retry: 0 });
+  assert.deepEqual(finished, [
+    '1 sent Skipped: the day is already wrapped up or off',
+    '2 sent Skipped: the day is already wrapped up or off',
+  ]);
+  assert.equal(sent.length, 0);
+});
+
+Deno.test('sweepReminders: a wrap-up no device took is retried; with no devices it is done (S-22)', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const failing = await sweepDeps([wrapClaim(1)], [], [phone], { 'https://web.push.apple.com/p': 503 });
+  assert.deepEqual(await sweepReminders(failing.sweep), { sent: 0, skipped: 0, retry: 1 });
+  assert.deepEqual(failing.finished, ['1 claimed Not delivered (503); will retry']);
+  const none = await sweepDeps([wrapClaim(1)], [], [], {});
+  assert.deepEqual(await sweepReminders(none.sweep), { sent: 1, skipped: 0, retry: 0 });
+  assert.deepEqual(none.finished, ['1 sent No devices: shown on Today only']);
+});
+
+Deno.test('sweepReminders: a wrap-up beside a task reminder reads only the task (S-22)', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const { sweep, taskReads } = await sweepDeps([claim(1, 'a'), wrapClaim(2)], [TASK('a')], [phone], {});
+  assert.deepEqual(await sweepReminders(sweep), { sent: 2, skipped: 0, retry: 0 });
+  assert.deepEqual(taskReads, [['a']]);
 });

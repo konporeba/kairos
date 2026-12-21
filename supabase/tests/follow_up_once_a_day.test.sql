@@ -18,6 +18,10 @@ select 'eb200000-0000-4000-8000-000000000001', '1b100000-0000-4000-8000-00000000
        now() - interval '1 day', 'Anna', l.at::date
 from l;
 
+-- S-22: no wrap-up nudge here (it would be claimed at 17:00 on a work day): today is a day off.
+insert into public.day_plans (id, owner_id, plan_date, day_off)
+select gen_random_uuid(), u.id, sync.owner_today(u.id), true from auth.users u on conflict do nothing;
+
 select jobs.reminders_due(false);
 select is((select count(*)::int from public.reminder_sends where kind = 'follow_up'), 1, 'the follow-up is claimed once');
 
