@@ -23,9 +23,10 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  * time order and a one-line reason; then what doesn't fit and what was left out. The owner moves
  * a proposed task to another day or leaves it out (a draft, kept until the screen closes), and
  * Approve writes each proposed task's start date as the owner's change, with Undo. A task that
- * already has its day changes day at once.
+ * already has its day changes day at once. `onApproved` runs after an approval that saved fully
+ * (not after a failure part-way, nor on Undo): the weekly review finishes on it (S-27).
  */
-export function WeekPlanView({ now }: { now: Date }) {
+export function WeekPlanView({ now, onApproved }: { now: Date; onApproved?: () => void }) {
   const theme = useTheme();
   const { weekPlan: stored, update, saveWeekPlan, currentTask } = useTasks();
   const [draft, setDraft] = useState<WeekDraft>({});
@@ -118,6 +119,7 @@ export function WeekPlanView({ now }: { now: Date }) {
         ? `Planned ${plural(proposals.length, 'task')} over ${plural(days, 'day')}`
         : 'Week plan approved';
     showUndo(message, undo);
+    onApproved?.();
   }
 
   async function moveKept(task: PendingTask, day: string) {

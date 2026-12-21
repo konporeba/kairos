@@ -7,6 +7,7 @@ import { type ApiResult, createSyncEngine, type Fetched, RETRY_DELAYS_MS, reread
 import type { Change } from '@/lib/sync-model';
 import { type Task, todayTasks } from '@/lib/tasks';
 import { isWaiting, knownPeople } from '@/lib/waiting';
+import { weeklyReviewId } from '@/lib/weekly-reviews';
 import type { Settings } from '@/lib/settings';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
@@ -199,7 +200,7 @@ describe('task sync', () => {
     // The failed refetch is retried even though nothing is queued.
     const fetch = jest.spyOn(server.api, 'fetchRows');
     await jest.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
-    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'goal', 'project', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan', 'meeting_note', 'time_entry', 'plan_day', 'ready_by_share', 'report_takeaway']); // one retry run
+    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'goal', 'project', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan', 'meeting_note', 'time_entry', 'plan_day', 'ready_by_share', 'report_takeaway', 'weekly_review']); // one retry run
     expect(sync.getState().syncState).toBe('idle');
     sync.stop();
   });
@@ -1389,6 +1390,24 @@ describe('Week plan (S-09)', () => {
       pending: true,
     });
     expect(state.pendingCount).toBe(2);
+    sync.stop();
+  });
+
+  it('stamps a weekly review opened and finished on the week\'s shared id, each once (S-27)', async () => {
+    const { server, sync } = setup();
+    server.setSession(false);
+    await sync.saveWeeklyReview('2027-01-04', { opened_at: '2027-01-10T17:05:00.000Z' });
+    await sync.saveWeeklyReview('2027-01-04', { opened_at: '2027-01-11T08:00:00.000Z' });
+    await sync.saveWeeklyReview('2027-01-04', { finished_at: '2027-01-10T17:20:00.000Z' });
+    const [review] = sync.getState().weeklyReviews;
+    expect(review).toMatchObject({
+      id: weeklyReviewId(OWNER, '2027-01-04'),
+      weekStart: '2027-01-04',
+      openedAt: '2027-01-10T17:05:00.000Z',
+      finishedAt: '2027-01-10T17:20:00.000Z',
+      summarisedAt: null,
+      pending: true,
+    });
     sync.stop();
   });
 });

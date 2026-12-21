@@ -43,6 +43,7 @@ import {
   topRows,
 } from '@/lib/reports';
 import { localDay } from '@/lib/tasks';
+import { reviewedCount, reviewedLine } from '@/lib/weekly-review';
 
 /** The range last chosen, for the rest of the session. */
 let lastRange: ReportRange = 'week';
@@ -212,7 +213,8 @@ export default function ReportsScreen() {
   const theme = useTheme();
   const now = useNow();
   const today = localDay(now);
-  const { planDays, taskHistory, timeEntries, loaded, reportTakeaways, sync } = useTasks();
+  const { planDays, taskHistory, timeEntries, loaded, reportTakeaways, sync, weeklyReviews } = useTasks();
+  const reviewsLine = reviewedLine(reviewedCount(weeklyReviews));
   const [range, setRangeState] = useState<ReportRange>(lastRange);
   const { summary, load, refresh } = useSummary(range, today);
   // Periods follow the server's day when it is known: it counts in the owner's zone, which can
@@ -342,6 +344,13 @@ export default function ReportsScreen() {
             {name(at)}
             {chosen.current ? ' (so far)' : ''} · tap a column to choose another {noun}
           </ThemedText>
+          {reviewsLine ? (
+            <Pressable role="link" onPress={() => router.push('/weekly-review')} accessibilityHint="Opens the weekly review">
+              <ThemedText type="small" themeColor="textSecondary">
+                {reviewsLine} · <ThemedText type="small" style={{ color: theme.accent }}>Weekly review ›</ThemedText>
+              </ThemedText>
+            </Pressable>
+          ) : null}
           <Pressable
             role="button"
             onPress={() => void write(withData)}

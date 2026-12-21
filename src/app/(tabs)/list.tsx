@@ -144,6 +144,7 @@ export default function ListsScreen() {
       <NavRow label="Meetings" count={meetingNotes.length} href="/meeting-notes" />
       <NavRow label="Projects" count={projects.filter(isActive).length} href="/projects" />
       <NavRow label="Reports" href="/reports" />
+      <NavRow label="Weekly review" href="/weekly-review" />
 
       {tree.folders.map(({ folder, lists: inFolder }) => {
         const open = !collapsed.has(folder.id);

@@ -11,7 +11,7 @@ import { hoursProblem, type SettingFields, typedTime, weekdayName, workDaysLabel
 type Hours = { workStart: string; workEnd: string; bestStart: string; bestEnd: string };
 type Draft = Hours & { workDays: number[] };
 
-const FIELDS: { key: keyof Hours; field: Exclude<keyof SettingFields, 'work_days'>; label: string }[] = [
+const FIELDS: { key: keyof Hours; field: 'work_start' | 'work_end' | 'best_start' | 'best_end'; label: string }[] = [
   { key: 'workStart', field: 'work_start', label: 'Work day starts' },
   { key: 'workEnd', field: 'work_end', label: 'Work day ends' },
   { key: 'bestStart', field: 'best_start', label: 'Best hours start' },

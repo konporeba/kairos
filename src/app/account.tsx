@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLockGate } from '@/components/lock-gate';
 import { FollowUpTime } from '@/components/follow-up-time';
 import { ReminderDevices } from '@/components/reminder-devices';
+import { ReviewTime } from '@/components/review-time';
 import { ScheduledJobs } from '@/components/scheduled-jobs';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -117,6 +118,8 @@ export default function AccountScreen() {
         <ReminderDevices />
 
         <FollowUpTime />
+
+        <ReviewTime />
 
         <WisprConnection result={wispr} onResultShown={clearWisprResult} />
 

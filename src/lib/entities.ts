@@ -15,6 +15,7 @@ import { type Tag, tagEntity } from '@/lib/tags';
 import { type Task, taskEntity } from '@/lib/tasks';
 import { type TimeEntry, timeEntryEntity } from '@/lib/time-entries';
 import { type WeekPlan, weekPlanEntity } from '@/lib/week-plans';
+import { type WeeklyReview, weeklyReviewEntity } from '@/lib/weekly-reviews';
 
 /** Rows per entity, as stored on the device. */
 export type EntityRows = {
@@ -35,6 +36,7 @@ export type EntityRows = {
   plan_day: PlanDay[];
   ready_by_share: ReadyByShare[];
   report_takeaway: ReportTakeaway[];
+  weekly_review: WeeklyReview[];
 };
 
 export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } = {
@@ -55,10 +57,11 @@ export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } =
   plan_day: planDayEntity,
   ready_by_share: readyByShareEntity,
   report_takeaway: reportTakeawayEntity,
+  weekly_review: weeklyReviewEntity,
 };
 
 export const ENTITY_NAMES = Object.keys(ENTITIES) as EntityName[];
 
 export function emptyRows(): EntityRows {
-  return { folder: [], list: [], tag: [], goal: [], project: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [], postponement: [], week_plan: [], meeting_note: [], time_entry: [], plan_day: [], ready_by_share: [], report_takeaway: [] };
+  return { folder: [], list: [], tag: [], goal: [], project: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [], postponement: [], week_plan: [], meeting_note: [], time_entry: [], plan_day: [], ready_by_share: [], report_takeaway: [], weekly_review: [] };
 }

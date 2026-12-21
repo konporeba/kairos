@@ -19,14 +19,30 @@ import { FOLLOW_UP_DAYS, type FollowUpAction, followUpFields, followUpLabel, fol
  */
 export function FollowUps({ now }: { now: Date }) {
   const theme = useTheme();
-  const { tasks, update, complete, remove, logTime } = useTasks();
+  const { tasks } = useTasks();
   const today = localDay(now);
   const due = useMemo(() => followUpsDue(tasks, today), [tasks, today]);
 
   if (due.length === 0) return null;
 
+  return (
+    <View style={[styles.box, { borderColor: theme.accent }]} accessibilityLabel="Follow-ups due">
+      <ThemedText type="smallBold">Follow up</ThemedText>
+      {due.map(({ task, daysLate }) => (
+        <FollowUpRow key={task.id} task={task} daysLate={daysLate} now={now} />
+      ))}
+    </View>
+  );
+}
+
+/** One follow-up with its actions (on Today, and under "Follow-ups late" in the weekly review). */
+export function FollowUpRow({ task, daysLate, now }: { task: PendingTask; daysLate: number; now: Date }) {
+  const theme = useTheme();
+  const { update, complete, remove, logTime } = useTasks();
+  const today = localDay(now);
+
   // "Got it": done, with Undo (a repeating task's next copy is removed again).
-  const gotIt = async (task: PendingTask) => {
+  const gotIt = async () => {
     const result = await complete(task.id, true);
     const undo = () =>
       void (async () => {
@@ -41,7 +57,7 @@ export function FollowUps({ now }: { now: Date }) {
     }
   };
 
-  const act = (task: PendingTask, action: FollowUpAction) => {
+  const act = (action: FollowUpAction) => {
     const fields = followUpFields(task, action, today);
     const before: TaskFields = {
       waiting_for: task.waitingFor,
@@ -60,62 +76,49 @@ export function FollowUps({ now }: { now: Date }) {
   };
 
   return (
-    <View style={[styles.box, { borderColor: theme.accent }]} accessibilityLabel="Follow-ups due">
-      <ThemedText type="smallBold">Follow up</ThemedText>
-      {due.map(({ task, daysLate }) => (
-        <View key={task.id} style={styles.item}>
+    <View style={styles.item}>
+      <Pressable
+        role="link"
+        accessibilityHint="Opens the task, to pick another follow-up date"
+        onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}>
+        <ThemedText type="small">
+          ⏳ {task.waitingFor}: {task.title}
+        </ThemedText>
+        <ThemedText
+          type="small"
+          themeColor={daysLate > 0 ? undefined : 'textSecondary'}
+          style={daysLate > 0 ? { color: theme.accent } : undefined}>
+          {followUpLabel(task, today, (d) => formatDay(d, null, now))}
+          {task.followUpCount > 0 ? ` · followed up ${task.followUpCount}×` : ''}
+        </ThemedText>
+      </Pressable>
+      <View style={styles.actions}>
+        <ThemedText type="small" themeColor="textSecondary">
+          Again in
+        </ThemedText>
+        {FOLLOW_UP_DAYS.map((days) => (
           <Pressable
-            role="link"
-            accessibilityHint="Opens the task, to pick another follow-up date"
-            onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}>
-            <ThemedText type="small">
-              ⏳ {task.waitingFor}: {task.title}
-            </ThemedText>
-            <ThemedText
-              type="small"
-              themeColor={daysLate > 0 ? undefined : 'textSecondary'}
-              style={daysLate > 0 ? { color: theme.accent } : undefined}>
-              {followUpLabel(task, today, (d) => formatDay(d, null, now))}
-              {task.followUpCount > 0 ? ` · followed up ${task.followUpCount}×` : ''}
+            key={days}
+            role="button"
+            hitSlop={6}
+            accessibilityLabel={`Followed up: again in ${days} days`}
+            onPress={() => act({ kind: 'again', days })}>
+            <ThemedText type="small" style={{ color: theme.accent }}>
+              {days}d
             </ThemedText>
           </Pressable>
-          <View style={styles.actions}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Again in
-            </ThemedText>
-            {FOLLOW_UP_DAYS.map((days) => (
-              <Pressable
-                key={days}
-                role="button"
-                hitSlop={6}
-                accessibilityLabel={`Followed up: again in ${days} days`}
-                onPress={() => act(task, { kind: 'again', days })}>
-                <ThemedText type="small" style={{ color: theme.accent }}>
-                  {days}d
-                </ThemedText>
-              </Pressable>
-            ))}
-            <Pressable
-              role="button"
-              hitSlop={6}
-              accessibilityLabel={`Got it: ${task.title}`}
-              onPress={() => void gotIt(task)}>
-              <ThemedText type="small" style={{ color: theme.accent }}>
-                Got it
-              </ThemedText>
-            </Pressable>
-            <Pressable
-              role="button"
-              hitSlop={6}
-              accessibilityLabel={`Back to me: ${task.title}`}
-              onPress={() => act(task, { kind: 'back' })}>
-              <ThemedText type="small" style={{ color: theme.accent }}>
-                Back to me
-              </ThemedText>
-            </Pressable>
-          </View>
-        </View>
-      ))}
+        ))}
+        <Pressable role="button" hitSlop={6} accessibilityLabel={`Got it: ${task.title}`} onPress={() => void gotIt()}>
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            Got it
+          </ThemedText>
+        </Pressable>
+        <Pressable role="button" hitSlop={6} accessibilityLabel={`Back to me: ${task.title}`} onPress={() => act({ kind: 'back' })}>
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            Back to me
+          </ThemedText>
+        </Pressable>
+      </View>
     </View>
   );
 }

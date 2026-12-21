@@ -16,6 +16,10 @@ import {
   type SweepDeps,
   sweepReminders,
   testNotification,
+  weeklyHeadline,
+  type WeeklyReviewState,
+  weeklySummaryNotification,
+  weekStartOf,
   type WrapUpState,
   wrapUpNotification,
 } from './send.ts';
@@ -119,6 +123,7 @@ async function sweepDeps(
   devices: DeviceRow[],
   statuses: Record<string, number | PushReply>,
   wrapUp: Record<string, WrapUpState> = {},
+  reviews: Record<string, WeeklyReviewState> = {},
 ) {
   const { deps, sent } = await fakeDeps(devices, statuses);
   const finished: string[] = [];
@@ -129,6 +134,7 @@ async function sweepDeps(
     claimed: () => Promise.resolve(claims),
     tasks: (ids) => (taskReads.push(ids), Promise.resolve(tasks.filter((t) => ids.includes(t.id)))),
     wrapUpState: (owner, date) => Promise.resolve(wrapUp[`${owner} ${date}`] ?? { wrapped: false, dayOff: false }),
+    weeklyReview: (owner, weekStart) => Promise.resolve(reviews[`${owner} ${weekStart}`] ?? null),
     timeZone: () => Promise.resolve('Europe/Warsaw'),
     finish: (id, status, detail) => Promise.resolve(void finished.push(`${id} ${status} ${detail}`)),
     logRun: (owner, status, detail) => Promise.resolve(void runs.push(`${owner} ${status} ${detail}`)),
@@ -315,4 +321,64 @@ Deno.test('sweepReminders: every kind of notification has a 32-character topic o
   const topics = sent.map((r) => r.headers.Topic);
   assert.equal(new Set(topics).size, 4);
   for (const topic of topics) assert.match(topic, /^[A-Za-z0-9_-]{32}$/);
+});
+
+// --- S-27: the weekly summary ------------------------------------------------------------------
+
+// Sunday 10 Jan 2027, 18:00 in Warsaw: the week of Monday 4 Jan.
+const weekClaim = (id: number, owner = 'o1'): Claim => ({ id, owner_id: owner, task_id: null, kind: 'weekly_summary', fire_at: '2027-01-10T17:00:00Z' });
+const FIGURES = { week_start: '2027-01-04', completed: 23, planned: { hit: 4, missed: 1 }, slipped_total: 6 };
+
+Deno.test('weekStartOf: the Monday of the week holding a day', () => {
+  assert.equal(weekStartOf('2027-01-10'), '2027-01-04');
+  assert.equal(weekStartOf('2027-01-04'), '2027-01-04');
+  assert.equal(weekStartOf('2027-01-06'), '2027-01-04');
+});
+
+Deno.test('weeklyHeadline: done, the plan and slipped tasks; parts without data are left out (S-27)', () => {
+  assert.equal(weeklyHeadline(FIGURES), 'Week of 4 Jan: 23 done · plan hit 4/5 days · 6 slipped');
+  assert.equal(weeklyHeadline({ ...FIGURES, planned: { hit: 0, missed: 0 } }), 'Week of 4 Jan: 23 done · 6 slipped');
+  assert.equal(weeklyHeadline({ ...FIGURES, slipped_total: 0 }), 'Week of 4 Jan: 23 done · plan hit 4/5 days');
+  assert.equal(weeklyHeadline({ week_start: '2027-01-04', completed: 0 }), 'Week of 4 Jan: 0 done');
+  assert.equal(weeklyHeadline(null), '0 done');
+});
+
+Deno.test('weeklySummaryNotification: the headline, a link to the review, one per week (S-27)', () => {
+  assert.deepEqual(weeklySummaryNotification('2027-01-04', FIGURES, 'https://app.example'), {
+    title: 'Weekly review',
+    body: 'Week of 4 Jan: 23 done · plan hit 4/5 days · 6 slipped. Review and plan next week.',
+    navigate: 'https://app.example/weekly-review',
+    tag: 'weekly-review-2027-01-04',
+  });
+});
+
+Deno.test('sweepReminders: sends the weekly summary from the week\'s figures, without reading tasks (S-27)', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const { sweep, finished, sent, taskReads, runs } = await sweepDeps([weekClaim(1)], [], [phone], {}, {}, {
+    'o1 2027-01-04': { finished: false, figures: FIGURES },
+  });
+  assert.deepEqual(await sweepReminders(sweep), { sent: 1, skipped: 0, retry: 0 });
+  assert.deepEqual(finished, ['1 sent Delivered to 1 of 1 devices']);
+  assert.deepEqual(sent.map((r) => r.headers.Topic), ['s20270104'.padEnd(32, '-')]);
+  assert.deepEqual(taskReads, []);
+  assert.deepEqual(runs, ['o1 ok Sent 1 reminder']);
+});
+
+Deno.test('sweepReminders: skips the weekly summary when the review is finished or missing (S-27)', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const { sweep, finished, sent } = await sweepDeps([weekClaim(1, 'o1'), weekClaim(2, 'o2')], [], [phone], {}, {}, {
+    'o1 2027-01-04': { finished: true, figures: FIGURES },
+  });
+  assert.deepEqual(await sweepReminders(sweep), { sent: 0, skipped: 2, retry: 0 });
+  assert.deepEqual(finished, ['1 sent Skipped: the review is already finished', '2 sent Skipped: no summary for the week']);
+  assert.equal(sent.length, 0);
+});
+
+Deno.test('sweepReminders: a weekly summary no device took is retried (S-27)', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const { sweep, finished } = await sweepDeps([weekClaim(1)], [], [phone], { 'https://web.push.apple.com/p': 503 }, {}, {
+    'o1 2027-01-04': { finished: false, figures: FIGURES },
+  });
+  assert.deepEqual(await sweepReminders(sweep), { sent: 0, skipped: 0, retry: 1 });
+  assert.deepEqual(finished, ['1 claimed Not delivered (503); will retry']);
 });

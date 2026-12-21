@@ -19,6 +19,7 @@ import { StreakSheet } from '@/components/streak-sheet';
 import { TaskRow } from '@/components/task-row';
 import { TaskScreen } from '@/components/task-screen';
 import { TimeZonePrompt } from '@/components/time-zone-prompt';
+import { WeeklyReviewBanner } from '@/components/weekly-review-banner';
 import { WrapUpCard } from '@/components/wrap-up-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -150,6 +151,7 @@ export default function TodayScreen() {
       {/* The cards scroll with the plan: pinned, several of them would push the capture field off a phone's screen. */}
       <View style={styles.cards}>
         <JobWarning />
+        <WeeklyReviewBanner now={now} />
         <TimeZonePrompt />
         <DueNow now={now} />
         <FollowUps now={now} />

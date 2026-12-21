@@ -137,7 +137,14 @@ function fnv(text: string, seed: number): number {
  * day offline write to one row (uuid-shaped, version 4 and variant bits set).
  */
 export function dayPlanId(ownerId: string, planDate: string): string {
-  const key = `${ownerId}|day_plan|${planDate}`;
+  return stableId(`${ownerId}|day_plan|${planDate}`);
+}
+
+/**
+ * A uuid-shaped id from a key, the same on every device (FNV-1a, four seeds; version 4 and
+ * variant bits set). The server's sync.weekly_review_id computes the same for weekly reviews.
+ */
+export function stableId(key: string): string {
   const hex = [0x811c9dc5, 0x01000193, 0x9e3779b9, 0x85ebca6b]
     .map((seed) => fnv(key, seed).toString(16).padStart(8, '0'))
     .join('');
