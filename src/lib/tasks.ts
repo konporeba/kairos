@@ -15,7 +15,7 @@ export type Task = {
   dueDate: string | null;
   /** HH:mm, only with a dueDate. */
   dueTime: string | null;
-  /** The owner's importance mark; null = not marked (not important). */
+  /** The owner's importance mark; null = not marked (important only in an active project). */
   important: boolean | null;
   /** The owner's urgency override; null = automatic from the due date. */
   urgent: boolean | null;
@@ -58,6 +58,10 @@ export type Task = {
   meetingNoteId: string | null;
   /** The words in the meeting notes it came from, at most 500 characters. Plain text. */
   sourceQuote: string | null;
+  /** The task's project (S-25), owner only; a subtask follows its parent's instead (see projects.ts). */
+  projectId: string | null;
+  /** Derived for screens and planners by the sync engine; never stored or sent. */
+  inActiveProject?: boolean;
   /** Time was logged on it (S-19; set by the server): kept a year after completion, for estimates. */
   hasTime?: boolean;
   /** Device time of capture (ISO). */
@@ -102,6 +106,7 @@ export type TaskFields = Partial<{
   followed_up_on: string | null;
   meeting_note_id: string | null;
   source_quote: string | null;
+  project_id: string | null;
 }>;
 
 export type TaskRow = {
@@ -134,6 +139,7 @@ export type TaskRow = {
   followed_up_on?: string | null;
   meeting_note_id?: string | null;
   source_quote?: string | null;
+  project_id?: string | null;
   has_time?: boolean | null;
   field_edited_at: Record<string, string> | null;
   field_source?: Record<string, Source> | null;
@@ -170,6 +176,7 @@ export function taskFromRow(row: TaskRow): Task {
     followedUpOn: row.followed_up_on ?? null,
     meetingNoteId: row.meeting_note_id ?? null,
     sourceQuote: sourceQuote(row.source_quote),
+    projectId: row.project_id ?? null,
     ...(row.has_time ? { hasTime: true } : {}),
     fieldEditedAt: row.field_edited_at ?? {},
     fieldSource: row.field_source ?? {},
@@ -290,6 +297,7 @@ const FIELD_TO_KEY = {
   followed_up_on: 'followedUpOn',
   meeting_note_id: 'meetingNoteId',
   source_quote: 'sourceQuote',
+  project_id: 'projectId',
 } as const satisfies Record<keyof TaskFields, keyof Task>;
 
 const EMPTY_REMINDERS: Reminder[] = [];
@@ -316,7 +324,7 @@ export const taskEntity: EntityDef<Task> = {
   columns:
     'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, keywords, ' +
     'completed_at, deleted_at, captured_at, board_status, reminders, repeat_rule, repeat_from, repeat_of, ' +
-    'waiting_for, follow_up_on, follow_up_count, followed_up_on, meeting_note_id, source_quote, has_time, field_edited_at, field_source, updated_at',
+    'waiting_for, follow_up_on, follow_up_count, followed_up_on, meeting_note_id, source_quote, project_id, has_time, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
   create(id, fields) {
@@ -352,6 +360,7 @@ export const taskEntity: EntityDef<Task> = {
       followedUpOn: f.followed_up_on ?? null,
       meetingNoteId: f.meeting_note_id ?? null,
       sourceQuote: sourceQuote(f.source_quote),
+      projectId: f.project_id ?? null,
     };
   },
   // Like the server: the AI may correct a title still exactly as captured (and nothing else the
@@ -366,6 +375,8 @@ export const taskEntity: EntityDef<Task> = {
     if (field === 'repeat_of') return false;
     // Waiting-for too (S-11).
     if (WAITING_FIELDS.has(field) && change.source === 'ai') return false;
+    // So is the project (S-25).
+    if (field === 'project_id' && change.source === 'ai') return false;
     const stamp = task.fieldEditedAt[field];
     const source = task.fieldSource[field];
     if (field === 'title' && change.source === 'ai' && source === 'owner' && sameInstant(stamp, task.fieldEditedAt.captured_at)) {
@@ -418,6 +429,8 @@ export const taskEntity: EntityDef<Task> = {
     // Rows stored before S-12 have no meeting link.
     const meetingNoteId = task.meetingNoteId ?? null;
     const sourceQuote = task.sourceQuote ?? null;
+    // Nor, before S-25, a project.
+    const projectId = task.projectId ?? null;
     return dueTime === task.dueTime &&
       startTime === task.startTime &&
       durationMinutes === task.durationMinutes &&
@@ -437,7 +450,8 @@ export const taskEntity: EntityDef<Task> = {
       count === task.followUpCount &&
       followedUpOn === task.followedUpOn &&
       meetingNoteId === task.meetingNoteId &&
-      sourceQuote === task.sourceQuote
+      sourceQuote === task.sourceQuote &&
+      projectId === task.projectId
       ? task
       : {
           ...task,
@@ -459,6 +473,7 @@ export const taskEntity: EntityDef<Task> = {
           followedUpOn,
           meetingNoteId,
           sourceQuote,
+          projectId,
         };
   },
   // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them),

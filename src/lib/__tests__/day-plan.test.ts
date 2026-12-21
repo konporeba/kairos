@@ -44,7 +44,7 @@ function task(over: Partial<Task> = {}): Task {
     reminders: [],
     repeatRule: null,
     repeatFrom: 'due',
-    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null,
+    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null,
     capturedAt: new Date(2026, 11, 17, 9, seq).toISOString(),
     fieldEditedAt: {},
     fieldSource: {},
@@ -293,6 +293,14 @@ describe('approving and adjusting the plan', () => {
       'b 08:10-08:40',
       'c 08:40-09:10',
     ]);
+  });
+
+  it('keeps the approved order when a task in it joins a project (S-25)', () => {
+    const [a, b] = [q3({ title: 'a' }), task({ title: 'b' })];
+    const linked = { ...b, inActiveProject: true };
+    const approved = stored({ taskOrder: [a.id, b.id] });
+    expect(when(plan([a, linked], [], at(8), DEFAULT_HOURS, approved))).toEqual(['a 08:00-08:30', 'b 08:30-09:00']);
+    expect(when(plan([a, linked], [], at(8)))).toEqual(['b 08:00-08:30', 'a 08:30-09:00']);
   });
 
   it('keeps a pinned task at its time and plans the rest around it', () => {

@@ -1,7 +1,7 @@
 import { buildDayPlan, type EstimateLookup } from '@/lib/day-plan';
 import type { DayPlan } from '@/lib/day-plans';
 import type { Estimate } from '@/lib/estimates';
-import { buildForecastContext, type Forecast, forecastFor, type ForecastInput, forecastLookup, type ForecastRange } from '@/lib/forecast';
+import { buildForecastContext, type Forecast, forecastFor, forecastGroup, type ForecastInput, forecastLookup, type ForecastRange } from '@/lib/forecast';
 import type { Meeting } from '@/lib/meetings';
 import type { Task } from '@/lib/tasks';
 import type { TimeEntry } from '@/lib/time-entries';
@@ -54,7 +54,7 @@ function task(over: Partial<Task> = {}): Task {
     followUpCount: 0,
     followedUpOn: null,
     meetingNoteId: null,
-    sourceQuote: null,
+    sourceQuote: null, projectId: null,
     capturedAt: new Date(Date.UTC(2026, 11, 14, 9) + seq * 1000).toISOString(),
     fieldEditedAt: {},
     fieldSource: {},
@@ -408,4 +408,62 @@ it('never puts the bad case before the good case', () => {
       if (f?.kind === 'range') expect(f.late >= f.early).toBe(true);
     }
   }
+});
+
+describe('forecastGroup (S-25)', () => {
+  /** Deadlines by task id, as an active project gives them. */
+  function group(members: Task[], others: Task[] = [], over: Over = {}, deadlines: Record<string, string> = {}) {
+    const tasks = [...members, ...others];
+    const base = { tasks, meetings: KNOWN, settings: SETTINGS, dayPlans: [], timeEntries: [], now: NOW, ...over };
+    const today = buildDayPlan({ tasks, meetings: base.meetings, settings: SETTINGS, plan: null, now: base.now });
+    const ctx = buildForecastContext({ ...base, today });
+    return forecastGroup(members.filter((t) => t.parentId === null), ctx, (t) => {
+      const deadline = deadlines[t.id] ?? null;
+      return deadline !== null && (t.dueDate === null || deadline < t.dueDate) ? deadline : t.dueDate;
+    });
+  }
+  // 08:00–14:00 in meetings: 3 free hours a day.
+  const busy = [...KNOWN, ...[MON, TUE, WED, THU, FRI, NEXT_MON].map((d) => meeting(d, '08:00', '14:00'))];
+
+  it('adds up undated tasks that would each fit alone', () => {
+    const ten = Array.from({ length: 10 }, () => task(Q2));
+    expect(range(ten[9], ten.slice(0, 9), { meetings: busy }).early).toBe(MON);
+    expect(group(ten, [], { meetings: busy }).early).toBe(THU); // 10 h at 3 h a day: day 4
+  });
+
+  it('matches the forecast of a single task', () => {
+    const others = [task({ ...Q1, durationMinutes: 540 }), task({ ...Q2, dueDate: WED, durationMinutes: 200 })];
+    for (const over of [{}, { dueDate: MON }, { startDate: WED }, { durationMinutes: 900 }, { startDate: WED, startTime: '10:00' }]) {
+      const one = task({ ...Q2, ...over });
+      const { early, late } = range(one, others);
+      expect(group([one], others)).toEqual({ early, late });
+    }
+  });
+
+  it('counts work ahead of any member once, and never its members or their subtasks', () => {
+    const before = task({ ...Q1, durationMinutes: 540 });
+    expect(group([task(Q2), task(Q4)], [before]).early).toBe(TUE);
+    const parent = task({ ...Q2, durationMinutes: 300 });
+    const sub = task({ ...Q1, parentId: parent.id, durationMinutes: 300 });
+    expect(group([parent, task({ ...Q2, durationMinutes: 240 })], [sub]).early).toBe(MON);
+  });
+
+  it('puts undated work of a project due sooner first, not the reverse', () => {
+    const soon = task({ ...Q2, durationMinutes: 540 });
+    const far = task({ ...Q2, durationMinutes: 540 });
+    const deadlines = { [soon.id]: '2027-01-15', [far.id]: '2027-01-29' };
+    expect(group([soon], [far], {}, deadlines).early).toBe(MON);
+    expect(group([far], [soon], {}, deadlines).early).toBe(TUE);
+  });
+
+  it('starts each member on its own day, and waits for one set at a time without adding its effort', () => {
+    expect(group([task(Q2), task({ ...Q2, startDate: WED })]).early).toBe(WED);
+    const fixed = task({ ...Q2, startDate: TUE, startTime: '08:00', durationMinutes: 540 });
+    expect(group([task(Q2), fixed])).toEqual({ early: TUE, late: TUE });
+    expect(group([task({ ...Q2, startDate: '2027-06-01', startTime: '08:00' })])).toEqual({ early: null, late: null });
+  });
+
+  it('is null past the horizon', () => {
+    expect(group([task({ ...Q2, durationMinutes: 21_605 })])).toEqual({ early: null, late: null });
+  });
 });

@@ -41,6 +41,15 @@ describe('quadrantOf', () => {
     expect(due('2027-01-30', FRIDAY, { important: false, urgent: true })).toMatchObject({ quadrant: 3 });
   });
 
+  it('an unmarked task in an active project is important; the owner\'s own mark wins', () => {
+    const inProject = { ...open, inActiveProject: true };
+    expect(quadrantOf(open, FRIDAY)).toMatchObject({ quadrant: 4, importantReason: null });
+    expect(quadrantOf(inProject, FRIDAY)).toMatchObject({ quadrant: 2, importantReason: 'project' });
+    expect(quadrantOf({ ...inProject, dueDate: '2026-12-18' }, FRIDAY)).toMatchObject({ quadrant: 1, importantReason: 'project' });
+    expect(quadrantOf({ ...inProject, important: false }, FRIDAY)).toMatchObject({ quadrant: 4, importantReason: null });
+    expect(quadrantOf({ ...inProject, important: true }, FRIDAY)).toMatchObject({ quadrant: 2, importantReason: 'marked' });
+  });
+
   it('a completed task is not urgent by its date', () => {
     expect(due('2026-12-10', FRIDAY, { completedAt: '2026-12-18T09:00:00Z' }).urgent).toBe(false);
   });

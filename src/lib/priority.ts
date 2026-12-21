@@ -1,21 +1,25 @@
 // The single priority model (PRD FR-011): an Eisenhower quadrant derived from importance and
-// urgency. The owner's own marks always win. Without a mark, a task is not important, and it
-// is urgent when it is open and overdue or due within 2 working days (Mon–Fri, counting today).
+// urgency. The owner's own marks always win. Without a mark, a task is important when it is in
+// an active project (S-25), and it is urgent when it is open and overdue or due within 2 working days (Mon–Fri, counting today).
 // Pure: the planner (S-05) ports the same rule to the server.
 
 export type Quadrant = 1 | 2 | 3 | 4;
 export type UrgentReason = 'marked' | 'overdue' | 'due-soon' | null;
+export type ImportantReason = 'marked' | 'project' | null;
 
 export type PriorityInput = {
   important: boolean | null;
   urgent: boolean | null;
   dueDate: string | null;
   completedAt: string | null;
+  /** Its project is active: important unless marked otherwise. */
+  inActiveProject?: boolean;
 };
 
 export type PriorityResult = {
   quadrant: Quadrant;
   important: boolean;
+  importantReason: ImportantReason;
   urgent: boolean;
   urgentReason: UrgentReason;
 };
@@ -41,7 +45,8 @@ export function urgentUntil(now: Date): string {
 }
 
 export function quadrantOf(task: PriorityInput, now: Date): PriorityResult {
-  const important = task.important === true;
+  const important = task.important ?? task.inActiveProject === true;
+  const importantReason: ImportantReason = !important ? null : task.important === true ? 'marked' : 'project';
   let urgent: boolean;
   let urgentReason: UrgentReason = null;
   if (task.urgent === true) {
@@ -57,7 +62,7 @@ export function quadrantOf(task: PriorityInput, now: Date): PriorityResult {
     urgentReason = urgent ? 'due-soon' : null;
   }
   const quadrant: Quadrant = important ? (urgent ? 1 : 2) : urgent ? 3 : 4;
-  return { quadrant, important, urgent, urgentReason };
+  return { quadrant, important, importantReason, urgent, urgentReason };
 }
 
 export const QUADRANT_LABEL: Record<Quadrant, string> = {

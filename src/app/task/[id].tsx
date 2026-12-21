@@ -11,6 +11,7 @@ import { ReminderField } from '@/components/reminder-field';
 import { RepeatField } from '@/components/repeat-field';
 import { type WaitingDraft, WaitingField } from '@/components/waiting-field';
 import { Choice } from '@/components/choice';
+import { type DateDraft, DateFields, resolveDate } from '@/components/date-fields';
 import { TagChip } from '@/components/tag-chip';
 import { TaskChecklist } from '@/components/task-checklist';
 import { TaskEstimate } from '@/components/task-estimate';
@@ -27,6 +28,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { aiFieldsOf } from '@/lib/ai-changes';
 import { parseCapture } from '@/lib/capture-parser';
 import { liveListId, liveListIds, listTree } from '@/lib/lists';
+import { isActive, projectChoices, projectOf } from '@/lib/projects';
 import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
 import {
   draftOf,
@@ -89,89 +91,6 @@ export default function TaskDetailScreen() {
   );
 }
 
-/** A date picked from quick choices or typed as words, plus an optional time. */
-type DateDraft = { date: string | null; phrase: string; time: string };
-
-function resolveDate(draft: DateDraft, now: Date) {
-  const phrase = draft.phrase.trim() ? parseCapture(draft.phrase, now, ['time', 'priority']) : null;
-  const phraseDate = phrase?.dueDate ?? null;
-  const parsedTime = draft.time.trim() ? parseCapture(draft.time, now, ['date', 'priority']).dueTime : null;
-  const date = phraseDate ?? draft.date;
-  return {
-    phraseDate,
-    date,
-    time: date ? parsedTime : null,
-    timeWithoutDate: parsedTime !== null && !date,
-    phraseInvalid: draft.phrase.trim() !== '' && phraseDate === null,
-    timeInvalid: draft.time.trim() !== '' && parsedTime === null,
-  };
-}
-
-function DateFields({
-  label,
-  draft,
-  onChange,
-  now,
-}: {
-  label: string;
-  draft: DateDraft;
-  onChange: (next: DateDraft) => void;
-  now: Date;
-}) {
-  const theme = useTheme();
-  const quick = {
-    Today: parseCapture('today', now).dueDate,
-    Tomorrow: parseCapture('tomorrow', now).dueDate,
-    'Next week': parseCapture('next week', now).dueDate,
-  };
-  const resolved = resolveDate(draft, now);
-  return (
-    <View style={styles.section}>
-      <ThemedText type="smallBold">{label}</ThemedText>
-      <View style={styles.choices} role="radiogroup" accessibilityLabel={label}>
-        {(Object.keys(quick) as (keyof typeof quick)[]).map((name) => (
-          <Choice
-            key={name}
-            label={name}
-            selected={!resolved.phraseDate && draft.date === quick[name]}
-            onPress={() => onChange({ ...draft, date: quick[name], phrase: '' })}
-          />
-        ))}
-        <Choice
-          label="None"
-          selected={!resolved.phraseDate && draft.date === null}
-          onPress={() => onChange({ ...draft, date: null, phrase: '' })}
-        />
-      </View>
-      <ThemedTextInput
-        value={draft.phrase}
-        onChangeText={(phrase) => onChange({ ...draft, phrase })}
-        placeholder="Or type a date — e.g. fri, 20 dec, in 3 days"
-        accessibilityLabel={`${label} as words`}
-      />
-      <ThemedTextInput
-        value={draft.time}
-        onChangeText={(time) => onChange({ ...draft, time })}
-        placeholder="Time (optional) — e.g. 15:00 or 3pm"
-        accessibilityLabel={`${label} time`}
-        autoCapitalize="none"
-      />
-      {resolved.timeInvalid ? (
-        <ThemedText type="small" style={{ color: theme.accent }}>
-          Not a time Kairos understands
-        </ThemedText>
-      ) : resolved.timeWithoutDate ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          A time needs a date; pick one above.
-        </ThemedText>
-      ) : null}
-      <ThemedText type="small" themeColor="textSecondary">
-        {label}: {resolved.date ? formatDay(resolved.date, resolved.time, now) : 'no date'}
-      </ThemedText>
-    </View>
-  );
-}
-
 /** Keywords as the owner types them: separated by commas. */
 function parseKeywords(text: string): string[] {
   const seen = new Set<string>();
@@ -188,15 +107,16 @@ function parseKeywords(text: string): string[] {
 
 function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; focusTimeSpent: boolean; onSorted: () => void }) {
   const theme = useTheme();
-  const { update, remove, restore, folders, lists, tasks, tags, createTag, taskById, aiChanges, sortWithAi, settings } = useTasks();
+  const { update, remove, restore, folders, lists, tasks, tags, createTag, taskById, aiChanges, sortWithAi, settings, projects } = useTasks();
   const aiFields = aiFieldsOf(task, aiChanges);
   const parent = liveParent(task, taskById);
   const now = new Date();
   const tree = listTree(folders, lists, tasks);
   const currentList = liveListId(task, liveListIds(lists));
+  const currentProject = projectOf(task, taskById, new Map(projects.map((p) => [p.id, p])));
   // What the form started from. Save sends only fields the owner changed from these, so an edit
   // that syncs in from another device (or the AI) while the screen is open is not reverted.
-  const [initial, setInitial] = useState(() => ({ task, listId: currentList }));
+  const [initial, setInitial] = useState(() => ({ task, listId: currentList, projectId: currentProject?.id ?? null }));
 
   const [title, setTitle] = useState(task.title);
   const [due, setDue] = useState<DateDraft>({ date: task.dueDate, phrase: '', time: task.dueTime ?? '' });
@@ -205,6 +125,7 @@ function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; foc
   const [urgent, setUrgent] = useState<boolean | null>(task.urgent ?? null);
   const [durationText, setDurationText] = useState(task.durationMinutes ? String(task.durationMinutes) : '');
   const [listId, setListId] = useState<string | null>(currentList);
+  const [projectId, setProjectId] = useState<string | null>(initial.projectId);
   // The whole stored set, so ids of tags not synced yet are kept when others are toggled.
   const [tagIds, setTagIds] = useState<string[]>(task.tagIds ?? []);
   const [newTag, setNewTag] = useState('');
@@ -223,7 +144,7 @@ function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; foc
    */
   function takeAiValue(field: string, value: unknown) {
     const key = taskEntity.fieldToKey[field];
-    if (key) setInitial((was) => ({ task: { ...was.task, [key]: value }, listId: field === 'list_id' ? ((value as string | null) ?? null) : was.listId }));
+    if (key) setInitial((was) => ({ ...was, task: { ...was.task, [key]: value }, listId: field === 'list_id' ? ((value as string | null) ?? null) : was.listId }));
     switch (field) {
       case 'title':
         if (typeof value === 'string') setTitle(value);
@@ -278,6 +199,7 @@ function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; foc
     }
   }
 
+  const choices = projectChoices(projects, initial.projectId);
   const dueResolved = resolveDate(due, now);
   const startResolved = resolveDate(start, now);
   // A task cannot be due before it starts: the due date moves to the start date on save.
@@ -290,8 +212,11 @@ function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; foc
   const duration = durationTrimmed === '' ? null : /^\d{1,4}$/.test(durationTrimmed) ? Number(durationTrimmed) : NaN;
   const durationInvalid = Number.isNaN(duration) || duration === 0;
 
-  const priority = quadrantOf({ important, urgent, dueDate: nextDue, completedAt: task.completedAt }, now);
-  const reason =
+  // The project picked here counts before saving; a subtask has its parent's.
+  const picked = parent ? currentProject : projects.find((p) => p.id === projectId);
+  const activeProject = picked && isActive(picked) ? picked : null;
+  const priority = quadrantOf({ important, urgent, dueDate: nextDue, completedAt: task.completedAt, inActiveProject: activeProject !== null }, now);
+  const urgentReason =
     priority.urgentReason === 'marked'
       ? 'marked urgent'
       : priority.urgentReason === 'overdue'
@@ -299,6 +224,10 @@ function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; foc
         : priority.urgentReason === 'due-soon' && nextDue
           ? `due ${formatDay(nextDue, null, now).toLowerCase()}`
           : null;
+  const reason = [
+    ...(urgentReason ? [urgentReason] : []),
+    ...(priority.importantReason === 'project' && activeProject ? [`in project ${activeProject.name}`] : []),
+  ].join(', ');
 
   /** The fields the owner changed from where the form started, or what stops saving them. */
   function collect(): { fields: TaskFields } | { error: string } {
@@ -323,6 +252,7 @@ function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; foc
     if (urgent !== (was.urgent ?? null)) fields.urgent = urgent;
     if (duration !== (was.durationMinutes ?? null)) fields.duration_minutes = duration;
     if (listId !== initial.listId) fields.list_id = listId;
+    if (projectId !== initial.projectId) fields.project_id = projectId;
     const before = was.tagIds ?? [];
     if (tagIds.length !== before.length || tagIds.some((id) => !before.includes(id))) fields.tag_ids = tagIds;
     const nextKeywords = parseKeywords(keywordsText);
@@ -460,6 +390,29 @@ function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; foc
             </View>
           ))}
       </View>
+
+      {parent ? (
+        currentProject ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Project: {currentProject.name}, from its parent
+          </ThemedText>
+        ) : null
+      ) : choices.length > 0 ? (
+        <View style={styles.section}>
+          <ThemedText type="smallBold">Project</ThemedText>
+          <View style={styles.choices} role="radiogroup" accessibilityLabel="Project">
+            <Choice label="None" selected={!choices.some((p) => p.id === projectId)} onPress={() => setProjectId(null)} />
+            {choices.map((p) => (
+              <Choice
+                key={p.id}
+                label={p.completedAt ? `${p.name} (completed)` : p.name}
+                selected={projectId === p.id}
+                onPress={() => setProjectId(p.id)}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
 
       <View style={styles.section}>
         <View style={styles.labelRow}>

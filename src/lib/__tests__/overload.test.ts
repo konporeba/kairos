@@ -43,7 +43,7 @@ function task(over: Partial<Task> = {}): Task {
     reminders: [],
     repeatRule: null,
     repeatFrom: 'due',
-    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null,
+    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null,
     capturedAt: new Date(2026, 11, 20, 9, seq).toISOString(),
     fieldEditedAt: {},
     fieldSource: {},
@@ -99,6 +99,19 @@ describe('today', () => {
     expect(day?.overMinutes).toBe(90);
     expect(titles(day!.suggestions)).toEqual(['q4', 'q3', 'q2']);
     expect(day!.suggestions.map((s) => s.deleteHint)).toEqual([true, false, false]);
+  });
+
+  it('suggests a task of an active project after Q4 and Q3 ones, without a delete hint (S-25)', () => {
+    const far = { durationMinutes: 30, dueDate: null, startDate: MON };
+    const tasks = [
+      task({ title: 'project', inActiveProject: true, ...far }),
+      task({ title: 'q3', ...far, ...Q[3] }),
+      task({ title: 'plain', ...far }),
+      task({ title: 'q1', durationMinutes: 60, ...Q[1] }),
+    ];
+    // 1 h of work day for 2 h 30m of tasks.
+    const { day } = overloadOf(input(tasks, { settings: { ...HOURS, workEnd: '09:00', workDays: [1, 2, 3, 4, 5] } }));
+    expect(day!.suggestions.map((s) => [s.task.title, s.deleteHint])).toEqual([['plain', true], ['q3', false], ['project', false]]);
   });
 
   it('suggests only as many as needed', () => {

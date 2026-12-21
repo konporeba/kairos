@@ -49,7 +49,7 @@ function task(over: Partial<Task> = {}): Task {
     reminders: [],
     repeatRule: null,
     repeatFrom: 'due',
-    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null,
+    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null,
     // Captured before today, so an undated task is not on Today.
     capturedAt: new Date(2026, 11, 20, 9, seq).toISOString(),
     fieldEditedAt: {},
@@ -338,6 +338,15 @@ describe('buildWeekPlan', () => {
   it('suggests deleting a proposed Q4 task', () => {
     const r = week([q4({ title: 'meh', dueDate: FRI }), q3({ title: 'call', dueDate: FRI })]);
     expect(taskSlots(r).map((s) => s.reason)).toEqual(['Due Fri 25', 'Due Fri 25 · consider deleting']);
+  });
+
+  it('plans an undated task of an active project in best hours, and never suggests deleting one (S-25)', () => {
+    const paper = { title: 'buy printer paper' };
+    expect(where(week([task(paper)]))).toEqual([]);
+    expect(where(week([task({ ...paper, inActiveProject: true })]))).toEqual([`buy printer paper ${THU} 08:00-08:30`]);
+    const later = { ...paper, dueDate: WED };
+    expect(taskSlots(week([task(later)]))[0].reason).toContain('consider deleting');
+    expect(taskSlots(week([task({ ...later, inActiveProject: true })]))[0].reason).not.toContain('consider deleting');
   });
 
   it('needs approval when never approved or anything is proposed or new; not when nothing is left to place', () => {

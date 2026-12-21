@@ -234,61 +234,123 @@ export function buildForecastContext<T extends Task>(input: ForecastInput<T>): F
   return { now, days, capacity, meetingsKnown: loads.length > 0, works, openSubtasks, effort, todayOrder, onToday, later };
 }
 
+/** What a task is ordered by inside its quadrant: the day it is due ("YYYY-MM-DD"), or null. */
+export type DueOf = (task: Task) => string | null;
+
+const ownDue: DueOf = (task) => task.dueDate;
+
 /** The planner's order inside a quadrant: due date, due time (none last), older capture, id. */
-function dueBefore(a: Task, b: Task): boolean {
-  if (a.dueDate !== b.dueDate) return a.dueDate !== null && (b.dueDate === null || a.dueDate < b.dueDate);
-  const at = hhmm(a.dueTime) ?? '99:99';
-  const bt = hhmm(b.dueTime) ?? '99:99';
+function dueBefore(a: Task, b: Task, dueOf: DueOf): boolean {
+  const [ad, bd] = [dueOf(a), dueOf(b)];
+  if (ad !== bd) return ad !== null && (bd === null || ad < bd);
+  // A due time belongs to the task's own due date.
+  const at = (ad === a.dueDate ? hhmm(a.dueTime) : null) ?? '99:99';
+  const bt = (bd === b.dueDate ? hhmm(b.dueTime) : null) ?? '99:99';
   if (at !== bt) return at < bt;
   const captured = Date.parse(a.capturedAt) - Date.parse(b.capturedAt);
   return captured !== 0 ? captured < 0 : a.id < b.id;
 }
 
-/** Work ahead of `task`, by the day index it starts to count from. */
-function workAhead(task: Task, ctx: ForecastContext): { task: Task; from: number }[] {
-  const today = ctx.days[0];
-  const family = new Set([task.id, ...(task.parentId ? [task.parentId] : []), ...ctx.openSubtasks(task.id).map((t) => t.id)]);
-  const isOnToday = ctx.onToday.has(task.id);
-  const ahead: { task: Task; from: number }[] = [];
+/** Work and the day index it starts to count from. */
+type Work = { task: Task; from: number };
 
-  for (const t of ctx.todayOrder) {
-    if (t.id === task.id) break;
+/** Work ahead of any of `targets`, each task once, from its earliest day. */
+function workAhead(targets: readonly Task[], ctx: ForecastContext, dueOf: DueOf = ownDue): Work[] {
+  const today = ctx.days[0];
+  const family = new Set<string>();
+  const own = targets.map((task) => {
+    family.add(task.id);
+    if (task.parentId) family.add(task.parentId);
+    for (const t of ctx.openSubtasks(task.id)) family.add(t.id);
+    return { task, due: dueOf(task), quadrant: quadrantOf(task, ctx.now).quadrant, isOnToday: ctx.onToday.has(task.id) };
+  });
+  const ahead: Work[] = [];
+
+  // Everything on Today is ahead of a task that isn't; otherwise what comes before the last one that is.
+  const last = own.every((o) => o.isOnToday)
+    ? ctx.todayOrder.findLastIndex((t) => own.some((o) => o.task.id === t.id))
+    : ctx.todayOrder.length;
+  for (const t of ctx.todayOrder.slice(0, last)) {
     if (!family.has(t.id)) ahead.push({ task: t, from: 0 });
   }
-  const quadrant = quadrantOf(task, ctx.now).quadrant;
   for (const t of ctx.later) {
     if (family.has(t.id)) continue;
     const given = t.startDate !== null && t.startDate > today;
     const q = quadrantOf(t, ctx.now).quadrant;
-    const first = given || q < quadrant || (q === quadrant && t.dueDate !== null && (task.dueDate === null || dueBefore(t, task)));
-    if (!first) continue;
+    const dated = dueOf(t) !== null;
+    const before = own.filter(
+      (o) => given || q < o.quadrant || (q === o.quadrant && dated && (o.due === null || dueBefore(t, o.task, dueOf))),
+    );
+    if (before.length === 0) continue;
     // Today's plan is settled: other work can only delay a task on Today from tomorrow on.
     const from = given ? daysBetween(today, t.startDate as string) : 0;
-    ahead.push({ task: t, from: isOnToday ? Math.max(1, from) : from });
+    ahead.push({ task: t, from: before.every((o) => o.isOnToday) ? Math.max(1, from) : from });
   }
   // A counted parent's effort already covers its subtasks.
   const counted = new Set(ahead.map((a) => a.task.id));
   return ahead.filter((a) => a.task.parentId == null || a.task.parentId === a.task.id || !counted.has(a.task.parentId));
 }
 
-/** The day index the task is ready on, or null past the horizon. */
-function readyOn(which: 'good' | 'bad', task: Task, ahead: { task: Task; from: number }[], from: number, ctx: ForecastContext): number | null {
-  const arriving = new Map<number, number>();
-  for (const a of ahead) arriving.set(a.from, (arriving.get(a.from) ?? 0) + ctx.effort(a.task)[which]);
+/** Minutes arriving on each day index. */
+function arrivals(work: readonly { from: number; minutes: number }[]): Map<number, number> {
+  const byDay = new Map<number, number>();
+  for (const w of work) byDay.set(w.from, (byDay.get(w.from) ?? 0) + w.minutes);
+  return byDay;
+}
+
+/** The day index all of `own` is ready on, after the work ahead, or null past the horizon. */
+function readyOn(
+  which: 'good' | 'bad',
+  own: readonly { from: number; effort: Pick<Effort, 'good' | 'bad'> }[],
+  ahead: readonly Work[],
+  ctx: ForecastContext,
+): number | null {
+  const others = arrivals(ahead.map((a) => ({ from: a.from, minutes: ctx.effort(a.task)[which] })));
+  const mine = arrivals(own.map((o) => ({ from: o.from, minutes: o.effort[which] })));
+  const last = Math.max(0, ...own.map((o) => o.from));
   let queue = 0;
-  let left = ctx.effort(task)[which];
+  let left = 0;
   for (let i = 0; i < ctx.days.length; i++) {
-    queue += arriving.get(i) ?? 0;
+    queue += others.get(i) ?? 0;
+    left += mine.get(i) ?? 0;
     let free = ctx.capacity(i);
     if (which === 'bad') free = Math.floor(free * (1 - NEW_WORK_SHARE));
     const used = Math.min(queue, free);
     queue -= used;
-    free -= used;
-    if (i < from) continue;
-    left -= free;
-    if (left <= 0) return i;
+    left = Math.max(0, left - (free - used));
+    if (i >= last && left <= 0) return i;
   }
   return null;
+}
+
+/** The day index a task can start on: its own start date or the latest one of its open subtasks. */
+function startOf(task: Task, ctx: ForecastContext): number {
+  const today = ctx.days[0];
+  const starts = [task, ...ctx.openSubtasks(task.id).filter((t) => !isWaiting(t))].map((t) => t.startDate ?? today);
+  return Math.max(0, ...starts.map((d) => daysBetween(today, d)));
+}
+
+/** When a group of tasks is all done, "YYYY-MM-DD"; null past the horizon. */
+export type GroupForecast = { early: string | null; late: string | null };
+
+/**
+ * When all of `members` will be done (a project, S-25). They are open, wait on nobody, and none
+ * is a subtask of another. `dueOf` says what each task is ordered by: with the project's deadline
+ * in it, work of a project due sooner goes first, so two projects never claim the same hours.
+ */
+export function forecastGroup(members: readonly Task[], ctx: ForecastContext, dueOf: DueOf = ownDue): GroupForecast {
+  const today = ctx.days[0];
+  const own = members.map((task) => {
+    // Set at a time on a later day, or today when today has no work time: its slot is its own.
+    const slotted = fixedLater(task, today) || (task.startDate === today && hhmm(task.startTime) !== null && !ctx.works(today));
+    return slotted
+      ? { from: daysBetween(today, task.startDate as string), effort: { good: 0, bad: 0 } }
+      : { from: startOf(task, ctx), effort: ctx.effort(task) };
+  });
+  const ahead = workAhead(members, ctx, dueOf);
+  const early = readyOn('good', own, ahead, ctx);
+  const late = early === null ? null : readyOn('bad', own, ahead, ctx);
+  return { early: early === null ? null : ctx.days[early], late: late === null ? null : ctx.days[late] };
 }
 
 /** When `task` will be ready; null for a completed or deleted task. */
@@ -304,11 +366,10 @@ export function forecastFor(task: Task, ctx: ForecastContext): Forecast | null {
     const at = daysBetween(today, task.startDate);
     early = late = at < HORIZON_DAYS ? at : null;
   } else {
-    const starts = [task, ...ctx.openSubtasks(task.id).filter((t) => !isWaiting(t))].map((t) => t.startDate ?? today);
-    const from = Math.max(0, ...starts.map((d) => daysBetween(today, d)));
-    const ahead = workAhead(task, ctx);
-    early = readyOn('good', task, ahead, from, ctx);
-    late = early === null ? null : readyOn('bad', task, ahead, from, ctx);
+    const own = [{ from: startOf(task, ctx), effort: ctx.effort(task) }];
+    const ahead = workAhead([task], ctx);
+    early = readyOn('good', own, ahead, ctx);
+    late = early === null ? null : readyOn('bad', own, ahead, ctx);
   }
   if (early === null || late === null) return { kind: 'too-far', early: early === null ? null : ctx.days[early] };
   return { kind: 'range', early: ctx.days[early], late: ctx.days[late], ...confidenceOf(task, early, late, ctx) };

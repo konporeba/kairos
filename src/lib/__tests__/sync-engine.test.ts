@@ -1,6 +1,7 @@
 import { type AiChange, pendingSuggestions } from '@/lib/ai-changes';
 import type { EntityRows } from '@/lib/entities';
 import { createLocalStore, type KeyValue } from '@/lib/local-store-core';
+import { quadrantOf } from '@/lib/priority';
 import { activePromise } from '@/lib/ready-by';
 import { type ApiResult, createSyncEngine, type Fetched, RETRY_DELAYS_MS, rereadTaskFields, SEND_BATCH, type SyncApi } from '@/lib/sync-engine';
 import type { Change } from '@/lib/sync-model';
@@ -96,6 +97,7 @@ function fakeApi() {
           followedUpOn: pick('followed_up_on', 'followedUpOn', null),
           meetingNoteId: pick('meeting_note_id', 'meetingNoteId', null),
           sourceQuote: pick('source_quote', 'sourceQuote', null),
+          projectId: pick('project_id', 'projectId', null),
           fieldEditedAt: { ...existing?.fieldEditedAt, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.edited_at])) },
           fieldSource: { ...existing?.fieldSource, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.source])) },
         });
@@ -195,7 +197,7 @@ describe('task sync', () => {
     // The failed refetch is retried even though nothing is queued.
     const fetch = jest.spyOn(server.api, 'fetchRows');
     await jest.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
-    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan', 'meeting_note', 'time_entry', 'plan_day', 'ready_by_share']); // one retry run
+    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'goal', 'project', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan', 'meeting_note', 'time_entry', 'plan_day', 'ready_by_share']); // one retry run
     expect(sync.getState().syncState).toBe('idle');
     sync.stop();
   });
@@ -943,7 +945,7 @@ describe('AI change log (S-04)', () => {
     id: T1, title: 'Call Bob about the invoice', rawInput: 'call bob re invoce', dueDate: null, dueTime: null,
     important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null,
     listId: uuidOf(801), tagIds: [], parentId: null, checklist: [], keywords: ['invoice'], completedAt: null,
-    deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, capturedAt: '2026-12-14T09:00:00.000Z',
+    deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, capturedAt: '2026-12-14T09:00:00.000Z',
     fieldEditedAt: { title: '2026-12-14T09:01:00.000Z', list_id: '2026-12-14T09:01:00.000Z', keywords: '2026-12-14T09:01:00.000Z' },
     fieldSource: { title: 'ai', list_id: 'ai', keywords: 'ai' },
   };
@@ -1049,7 +1051,7 @@ describe('Meeting tasks in the AI log (S-12)', () => {
     important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null, listId: uuidOf(801), tagIds: [],
     parentId: null, checklist: [], keywords: [], completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [],
     repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null,
-    meetingNoteId: NOTE, sourceQuote: 'Tom will check pricing', capturedAt: '2026-12-14T09:00:00.000Z',
+    meetingNoteId: NOTE, sourceQuote: 'Tom will check pricing', projectId: null, capturedAt: '2026-12-14T09:00:00.000Z',
     fieldEditedAt: { title: '2026-12-14T09:00:00.000Z', list_id: '2026-12-14T09:01:00.000Z' }, fieldSource: { title: 'ai', list_id: 'ai' },
   };
   const log = (id: string, field: string, after: unknown, kind: AiChange['kind'] = 'suggested'): AiChange => ({
@@ -1400,7 +1402,7 @@ describe('Repeating tasks (S-10)', () => {
     important: true, urgent: null, startDate: null, startTime: null, durationMinutes: 60,
     listId: LIST, tagIds: [], parentId: null, checklist: [{ id: 'c1', text: 'towel', done: true }],
     keywords: [], completedAt: null, deletedAt: null, boardStatus: 'doing',
-    reminders: [{ minutes: 15 }], repeatRule: RULE, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null,
+    reminders: [{ minutes: 15 }], repeatRule: RULE, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null,
     capturedAt: '2026-12-01T09:00:00.000Z',
     fieldEditedAt: { list_id: '2026-12-01T09:00:05.000Z', important: '2026-12-01T09:00:00.000Z' },
     fieldSource: { list_id: 'ai', important: 'owner', duration_minutes: 'owner', repeat_rule: 'owner' },
@@ -1441,6 +1443,20 @@ describe('Repeating tasks (S-10)', () => {
     const at = (id: string | undefined) => outbox.findIndex((c) => c.row_id === id);
     expect(at(result.subtaskIds![0])).toBeLessThan(at(copy?.id));
     expect(outbox.find((c) => c.row_id === copy?.id && c.source === 'ai')?.fields).toEqual({ list_id: LIST });
+    sync.stop();
+  });
+
+  it('keeps the next copy in the project, as the owner\'s choice (S-25)', async () => {
+    const PROJECT = uuidOf(805);
+    const { sync } = await seeded([
+      row({ projectId: PROJECT }),
+      row({ id: SUB, title: 'stretch', parentId: T, dueDate: null, repeatRule: null }),
+    ]);
+    const { spawnedId, subtaskIds } = await sync.complete(T, true);
+    const tasks = new Map(sync.getState().tasks.map((t) => [t.id, t]));
+    expect(tasks.get(spawnedId as string)).toMatchObject({ projectId: PROJECT, fieldSource: { project_id: 'owner' } });
+    // The subtask copy follows its parent.
+    expect(tasks.get(subtaskIds![0])?.projectId).toBeNull();
     sync.stop();
   });
 
@@ -1738,6 +1754,143 @@ describe('Timers and time answers (S-19)', () => {
     expect(sync.getState().timeEntries).toEqual([
       expect.objectContaining({ taskId: A, kind: 'answer', minutes: 45, endedAt: null, pending: true }),
     ]);
+    sync.stop();
+  });
+});
+
+describe('Projects and goals (S-25)', () => {
+  /** Offline, so every change stays queued and shows as the device applies it. */
+  function offline() {
+    const clock = { at: new Date(2026, 11, 14, 10, 0) };
+    const s = setup(() => clock.at, { uuids: true });
+    s.server.setSession(false);
+    const project = (id: string) => s.sync.getState().projects.find((p) => p.id === id);
+    const task = (id: string) => s.sync.getState().tasks.find((t) => t.id === id);
+    return { ...s, clock, project, task };
+  }
+  const iso = (d: Date) => d.toISOString();
+
+  it('creates a goal and a project in it, and captures a task into the project', async () => {
+    const { sync, clock, project, task } = offline();
+    const goalId = await sync.createGoal({ name: ' New office ', targetOn: '2027-06-30' });
+    clock.at = new Date(2026, 11, 14, 10, 1);
+    const id = await sync.createProject({ name: 'Move', goalId, deadlineOn: '2027-01-29' });
+    expect(sync.getState().goals).toEqual([expect.objectContaining({ id: goalId, name: 'New office', targetOn: '2027-06-30' })]);
+    expect(project(id)).toMatchObject({
+      name: 'Move', goalId, deadlineOn: '2027-01-29', startedAt: iso(clock.at), lastCompletedAt: null, completedAt: null, deletedAt: null,
+    });
+    const taskId = (await sync.capture('pack boxes', [], { projectId: id })) as string;
+    expect(task(taskId)).toMatchObject({ projectId: id, fieldSource: { project_id: 'owner' } });
+    sync.stop();
+  });
+
+  it('completing leaves the tasks open; Undo keeps the stalled clock, reopening restarts it', async () => {
+    const { sync, clock, project, task } = offline();
+    const started = iso(clock.at);
+    const id = await sync.createProject({ name: 'Move' });
+    const taskId = (await sync.capture('pack boxes', [], { projectId: id })) as string;
+
+    clock.at = new Date(2026, 11, 20, 10, 0);
+    await sync.completeProject(id);
+    expect(project(id)).toMatchObject({ completedAt: iso(clock.at), startedAt: started });
+    expect(task(taskId)?.completedAt).toBeNull();
+
+    clock.at = new Date(2026, 11, 20, 10, 1);
+    await sync.undoCompleteProject(id);
+    expect(project(id)).toMatchObject({ completedAt: null, startedAt: started });
+
+    clock.at = new Date(2026, 11, 21, 10, 0);
+    await sync.completeProject(id);
+    clock.at = new Date(2027, 0, 11, 10, 0);
+    await sync.reopenProject(id);
+    expect(project(id)).toMatchObject({ completedAt: null, startedAt: iso(clock.at) });
+    sync.stop();
+  });
+
+  it('deleting a project is one change and keeps its links, so Undo brings all of them back', async () => {
+    const { sync, clock, project, task } = offline();
+    const id = await sync.createProject({ name: 'Move' });
+    const taskId = (await sync.capture('pack boxes', [], { projectId: id })) as string;
+    const before = sync.getState().pendingCount;
+    clock.at = new Date(2026, 11, 14, 10, 1);
+    await sync.removeProject(id);
+    expect(sync.getState().pendingCount).toBe(before + 1);
+    expect(project(id)?.deletedAt).toBe(iso(clock.at));
+    expect(task(taskId)?.projectId).toBe(id);
+    clock.at = new Date(2026, 11, 14, 10, 2);
+    await sync.restoreProject(id);
+    expect(project(id)?.deletedAt).toBeNull();
+    sync.stop();
+  });
+
+  it('links several tasks at once, and puts each back where it was', async () => {
+    const { sync, clock, task } = offline();
+    const [a, b] = [await sync.createProject({ name: 'A' }), await sync.createProject({ name: 'B' })];
+    const first = (await sync.capture('one', [], { projectId: a })) as string;
+    const second = (await sync.capture('two')) as string;
+    clock.at = new Date(2026, 11, 14, 10, 1);
+    await sync.linkTasks([first, second].map((taskId) => ({ taskId, projectId: b })));
+    expect([task(first)?.projectId, task(second)?.projectId]).toEqual([b, b]);
+    clock.at = new Date(2026, 11, 14, 10, 2);
+    await sync.linkTasks([{ taskId: first, projectId: a }, { taskId: second, projectId: null }]);
+    expect([task(first)?.projectId, task(second)?.projectId]).toEqual([a, null]);
+    sync.stop();
+  });
+
+  it('marks tasks of an active project for screens only: nothing stored or sent carries it', async () => {
+    const { sync, clock, store, server, task } = offline();
+    const tick = (minute: number) => (clock.at = new Date(2026, 11, 14, 10, minute));
+    const quadrant = (id: string) => quadrantOf(task(id) as Task, clock.at).quadrant;
+    const id = await sync.createProject({ name: 'Move' });
+    const loose = (await sync.capture('buy printer paper')) as string;
+    const parent = (await sync.capture('pack boxes', [], { projectId: id })) as string;
+    const sub = (await sync.capture('buy tape', [], { parentId: parent })) as string;
+    const quadrants = () => [loose, parent, sub].map(quadrant);
+    expect(quadrants()).toEqual([4, 2, 2]);
+
+    tick(1);
+    await sync.completeProject(id);
+    expect(quadrants()).toEqual([4, 4, 4]);
+    tick(2);
+    await sync.reopenProject(id);
+    expect(quadrants()).toEqual([4, 2, 2]);
+    tick(3);
+    await sync.removeProject(id);
+    expect(quadrants()).toEqual([4, 4, 4]);
+    tick(4);
+    await sync.restoreProject(id);
+    await sync.update(parent, { due_date: '2026-12-14', repeat_rule: 'DTSTART:20261214\nRRULE:FREQ=DAILY;INTERVAL=1' });
+    expect(quadrant(parent)).toBe(1);
+    tick(5);
+    const copy = (await sync.complete(parent, true))?.spawnedId as string;
+    expect(task(copy)).toMatchObject({ projectId: id, important: null, inActiveProject: true });
+
+    expect(JSON.stringify(await store.loadState(OWNER))).not.toContain('inActiveProject');
+    server.setSession(true);
+    await sync.sync();
+    expect(JSON.stringify([await store.loadState(OWNER), [...server.rows.values()]])).not.toContain('inActiveProject');
+    sync.stop();
+  });
+
+  it('completes, reopens, deletes and restores a goal without touching its projects', async () => {
+    const { sync, clock, project } = offline();
+    const goalId = await sync.createGoal({ name: 'New office' });
+    const id = await sync.createProject({ name: 'Move', goalId });
+    const goal = () => sync.getState().goals.find((g) => g.id === goalId);
+    const tick = (minute: number) => (clock.at = new Date(2026, 11, 14, 10, minute));
+    tick(1);
+    await sync.completeGoal(goalId);
+    expect(goal()?.completedAt).toBe(iso(clock.at));
+    tick(2);
+    await sync.reopenGoal(goalId);
+    expect(goal()?.completedAt).toBeNull();
+    tick(3);
+    await sync.removeGoal(goalId);
+    expect(goal()?.deletedAt).toBe(iso(clock.at));
+    tick(4);
+    await sync.restoreGoal(goalId);
+    expect(goal()?.deletedAt).toBeNull();
+    expect(project(id)?.goalId).toBe(goalId);
     sync.stop();
   });
 });

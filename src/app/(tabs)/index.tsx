@@ -10,6 +10,7 @@ import { JobWarning } from '@/components/job-warning';
 import { MeetingEditor } from '@/components/meeting-editor';
 import { OverloadBanner } from '@/components/overload-banner';
 import { PlanSlot } from '@/components/plan-slot';
+import { ProjectCard } from '@/components/project-card';
 import { PromiseCard } from '@/components/promise-card';
 import { RolloverNote } from '@/components/rollover-note';
 import { RunningTimerBar } from '@/components/running-timer-bar';
@@ -168,6 +169,7 @@ export default function TodayScreen() {
           </Pressable>
         )}
         <PromiseCard now={now} plan={plan} />
+        <ProjectCard now={now} plan={plan} />
         <OverloadBanner day={overload.day} week={overload.week} />
         <CalendarImport date={date} />
         {hasTasks ? (

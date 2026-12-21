@@ -11,6 +11,7 @@ import { type MeetingNote, type MeetingNoteFields, pasteStartedAt, type RereadIt
 import type { Meeting, MeetingFields, MeetingSource } from '@/lib/meetings';
 import type { PlanDay } from '@/lib/plan-days';
 import type { Postponement } from '@/lib/postponements';
+import { type Goal, type GoalFields, isActive, type Project, type ProjectFields, projectOf } from '@/lib/projects';
 import { activePromise, type ReadyByShare, type SharedRange } from '@/lib/ready-by';
 import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
 import type { Declined } from '@/lib/ai-preview';
@@ -125,6 +126,9 @@ export type SyncEngineState = {
   folders: Pending<Folder>[];
   lists: Pending<List>[];
   tags: Pending<Tag>[];
+  /** Projects and goals (S-25), completed ones included. */
+  projects: Pending<Project>[];
+  goals: Pending<Goal>[];
   /** The AI change log (S-04): applied changes and suggestions. */
   aiChanges: Pending<AiChange>[];
   /** The owner's hours (S-05), defaults until stored. */
@@ -171,6 +175,8 @@ export type CaptureInto = {
   listId?: string | null;
   tagIds?: string[];
   parentId?: string | null;
+  /** The project it joins (S-25). */
+  projectId?: string | null;
   /** Fields the owner chose by removing AI preview chips (S-04): saved as theirs, so the AI leaves them. */
   declined?: Declined;
 };
@@ -223,15 +229,29 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     return all.every((t) => isCurrentTask(t, at)) ? all : all.filter((t) => isCurrentTask(t, at));
   }
 
+  /** Tasks as screens and planners see them: marked when their project is active. `visible` stays as stored. */
+  function withProjects({ task: all, project: projects }: VisibleRows): PendingTask[] {
+    if (!projects.some(isActive)) return all;
+    const taskById = new Map<string, Task>(all.map((t) => [t.id, t]));
+    const projectById = new Map(projects.map((p) => [p.id, p]));
+    return all.map((task) => {
+      const project = projectOf(task, taskById, projectById);
+      return project && isActive(project) ? { ...task, inActiveProject: true } : task;
+    });
+  }
+
   function compute(): SyncEngineState {
     visible = overlayAll(rows, outbox);
+    const tasks = withProjects(visible);
     return {
       loaded,
-      tasks: currentTasks(visible.task),
-      taskHistory: visible.task,
+      tasks: currentTasks(tasks),
+      taskHistory: tasks,
       folders: visible.folder,
       lists: visible.list,
       tags: visible.tag,
+      projects: visible.project,
+      goals: visible.goal,
       aiChanges: visible.ai_change,
       settings: settingsOf(visible.setting, ownerId),
       meetings: visible.meeting,
@@ -401,6 +421,8 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
         owner.waiting_for = source.waitingFor;
         owner.follow_up_on = defaultFollowUp(today, owner.due_date ?? null);
       }
+      // The next copy stays in the project; its subtasks follow it.
+      if (source.projectId) owner.project_id = source.projectId;
       const ai: TaskFields = {};
       for (const field of SORTED_FIELDS) {
         const value = { list_id: source.listId, tag_ids: source.tagIds, keywords: source.keywords, important: source.important, urgent: source.urgent, duration_minutes: source.durationMinutes }[field];
@@ -667,6 +689,11 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
   const tag = (id: string, fields: TagFields | ((editedAt: string) => TagFields), names?: string[]) =>
     enqueue('tag', id, fields, names);
 
+  const project = (id: string, fields: ProjectFields | ((editedAt: string) => ProjectFields), names?: string[]) =>
+    enqueue('project', id, fields, names);
+  const goal = (id: string, fields: GoalFields | ((editedAt: string) => GoalFields), names?: string[]) =>
+    enqueue('goal', id, fields, names);
+
   const setting = (fields: SettingFields) => enqueue('setting', ownerId, fields);
   const meeting = (id: string, fields: MeetingFields | ((editedAt: string) => MeetingFields), names?: string[]) =>
     enqueue('meeting', id, fields, names);
@@ -732,7 +759,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     async capture(
       text: string,
       ignored: Ignore[] = [],
-      { listId = null, tagIds = [], parentId = null, declined = {} }: CaptureInto = {},
+      { listId = null, tagIds = [], parentId = null, projectId = null, declined = {} }: CaptureInto = {},
     ): Promise<string | null> {
       if (!text.trim()) return null;
       await ready;
@@ -766,6 +793,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
         if (target !== null) fields.list_id = target;
         if (allTags.length > 0) fields.tag_ids = allTags;
         if (parentId !== null) fields.parent_id = parentId;
+        if (projectId !== null) fields.project_id = projectId;
         // What the text sets wins over a removed preview chip.
         for (const [field, value] of Object.entries(declined) as [keyof Declined, Declined[keyof Declined]][]) {
           if (!(field in fields)) (fields as Record<string, unknown>)[field] = value;
@@ -863,6 +891,49 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       await list(id, { deleted_at: null });
       for (const taskId of taskIds) await task(taskId, { list_id: id });
     },
+
+    /** Creates a project (S-25); resolves with its id. */
+    async createProject({ name, goalId, deadlineOn }: { name: string; goalId?: string | null; deadlineOn?: string | null }): Promise<string> {
+      const id = newId();
+      await project(id, (editedAt) => ({
+        name,
+        started_at: editedAt,
+        ...(goalId ? { goal_id: goalId } : {}),
+        ...(deadlineOn ? { deadline_on: deadlineOn } : {}),
+      }));
+      return id;
+    },
+    updateProject: (id: string, fields: Pick<ProjectFields, 'name' | 'goal_id' | 'deadline_on'>) => project(id, fields),
+    /** Completes a project; its tasks stay as they are. */
+    completeProject: (id: string) => project(id, (editedAt) => ({ completed_at: editedAt }), ['completed_at']),
+    /** Undoes `completeProject`, as if it never happened: the stalled clock goes on. */
+    undoCompleteProject: (id: string) => project(id, { completed_at: null }),
+    /** Opens a completed project again; its stalled clock starts over. */
+    reopenProject: (id: string) =>
+      project(id, (editedAt) => ({ completed_at: null, started_at: editedAt }), ['completed_at', 'started_at']),
+    /**
+     * Deletes a project: its tasks show none, but keep the link (as with tags), so Undo is one
+     * change and also covers completed tasks this device no longer holds.
+     */
+    removeProject: (id: string) => project(id, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']),
+    restoreProject: (id: string) => project(id, { deleted_at: null }),
+    /** Puts tasks in projects (null = none), in one step. For Undo, pass where each one was. */
+    linkTasks: (links: { taskId: string; projectId: string | null }[]) =>
+      enqueueMany(links.map(({ taskId, projectId }) => ({ entity: 'task', rowId: taskId, fields: { project_id: projectId } }))),
+
+    /** Creates a goal (S-25); resolves with its id. */
+    async createGoal({ name, targetOn }: { name: string; targetOn?: string | null }): Promise<string> {
+      const id = newId();
+      await goal(id, targetOn ? { name, target_on: targetOn } : { name });
+      return id;
+    },
+    updateGoal: (id: string, fields: Pick<GoalFields, 'name' | 'target_on'>) => goal(id, fields),
+    /** Completes a goal; its projects stay as they are. */
+    completeGoal: (id: string) => goal(id, (editedAt) => ({ completed_at: editedAt }), ['completed_at']),
+    reopenGoal: (id: string) => goal(id, { completed_at: null }),
+    /** Deletes a goal; its projects keep the link, as with `removeProject`. */
+    removeGoal: (id: string) => goal(id, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']),
+    restoreGoal: (id: string) => goal(id, { deleted_at: null }),
 
     /** Sets the owner's work day and best hours (S-05). */
     setHours: (fields: SettingFields) => setting(fields),

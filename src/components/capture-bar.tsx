@@ -20,12 +20,20 @@ const keepFocusOnSubmit = (Platform.OS === 'web' ? { blurOnSubmit: false } : { s
  * One-line capture pinned to the bottom of the task screens. While typing, understood dates,
  * times, priority, `~list` and `#tag` show as chips; tapping a chip's × keeps those words as typed.
  * Enter stores the task on the device (in `listId`, or the Inbox, unless `~list` names
- * another), then clears the field and keeps focus. After a short pause, the AI's guess at the
+ * another; in `projectId`, if any), then clears the field and keeps focus. After a short pause, the AI's guess at the
  * list, tags and priority shows below as chips (S-04); removing one keeps the AI off that field.
  * Saving never waits for the AI. While the field is empty, "From meeting notes" offers pasting a
  * meeting's notes instead (S-12).
  */
-export function CaptureBar({ listId = null, tagIds = [] }: { listId?: string | null; tagIds?: string[] }) {
+export function CaptureBar({
+  listId = null,
+  tagIds = [],
+  projectId = null,
+}: {
+  listId?: string | null;
+  tagIds?: string[];
+  projectId?: string | null;
+}) {
   const theme = useTheme();
   const { capture, lists, tags, syncState } = useTasks();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -55,7 +63,7 @@ export function CaptureBar({ listId = null, tagIds = [] }: { listId?: string | n
     setSaving(true);
     try {
       const declined = declinedFields(ai.preview, removed, request);
-      await capture(text, ignored, { listId, tagIds, declined }); // resolves once stored on the device
+      await capture(text, ignored, { listId, tagIds, projectId, declined }); // resolves once stored on the device
       setText('');
       setIgnored([]);
       setRemoved([]);
