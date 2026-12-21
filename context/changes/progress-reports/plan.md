@@ -465,25 +465,25 @@ One tap writes a takeaway for each section.
 
 #### Automated
 
-- [x] 1.1 Migrations apply cleanly
-- [x] 1.2 Database tests pass
-- [x] 1.3 Unit tests pass
-- [x] 1.4 Type checking passes
-- [x] 1.5 Linting passes
+- [x] 1.1 Migrations apply cleanly — bdedb5e
+- [x] 1.2 Database tests pass — bdedb5e
+- [x] 1.3 Unit tests pass — bdedb5e
+- [x] 1.4 Type checking passes — bdedb5e
+- [x] 1.5 Linting passes — bdedb5e
 
 #### Manual
 
-- [x] 1.6 Completing tasks with your own length, a learned estimate and neither stores the expected minutes and source
+- [x] 1.6 Completing tasks with your own length, a learned estimate and neither stores the expected minutes and source — bdedb5e
 
 ### Phase 2: Report numbers
 
 #### Automated
 
-- [ ] 2.1 Migrations apply cleanly
-- [ ] 2.2 Database tests pass
-- [ ] 2.3 Unit tests pass
-- [ ] 2.4 Type checking passes
-- [ ] 2.5 Linting passes
+- [x] 2.1 Migrations apply cleanly
+- [x] 2.2 Database tests pass
+- [x] 2.3 Unit tests pass
+- [x] 2.4 Type checking passes
+- [x] 2.5 Linting passes
 
 ### Phase 3: Reports screen
 

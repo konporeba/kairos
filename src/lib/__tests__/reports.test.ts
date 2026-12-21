@@ -1,0 +1,223 @@
+import type { PlanDay } from '@/lib/plan-days';
+import {
+  defaultPeriod,
+  estimateAccuracy,
+  parseReportSummary,
+  plannedVsDone,
+  reportPeriods,
+  topRows,
+} from '@/lib/reports';
+import type { Task } from '@/lib/tasks';
+import type { TimeEntry } from '@/lib/time-entries';
+
+let seq = 0;
+function task(over: Partial<Task> = {}): Task {
+  seq += 1;
+  return {
+    id: `t${String(seq).padStart(3, '0')}`,
+    title: `task ${seq}`,
+    rawInput: `task ${seq}`,
+    dueDate: null,
+    dueTime: null,
+    important: null,
+    urgent: null,
+    startDate: null,
+    startTime: null,
+    durationMinutes: null,
+    listId: null,
+    tagIds: [],
+    parentId: null,
+    checklist: [],
+    keywords: [],
+    completedAt: null,
+    deletedAt: null,
+    boardStatus: 'todo',
+    reminders: [],
+    repeatRule: null,
+    repeatFrom: 'due',
+    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null,
+    capturedAt: new Date(2026, 11, 1, 9, seq).toISOString(),
+    fieldEditedAt: {},
+    fieldSource: {},
+    ...over,
+  };
+}
+
+let entrySeq = 0;
+const answer = (taskId: string, minutes: number): TimeEntry => ({
+  id: `e${++entrySeq}`, taskId, kind: 'answer', startedAt: '2026-12-10T12:00:00Z', endedAt: null, minutes,
+  fieldEditedAt: {}, fieldSource: {},
+});
+
+function planDay(day: string, over: Partial<PlanDay> = {}): PlanDay {
+  return {
+    id: `d-${day}`, day, outcome: 'hit', approved: true, planned: 5, done: 4, q1Planned: 1, q1Done: 1,
+    streak: 1, freezes: 0, hitsTowardFreeze: 0, closedAt: `${day}T23:30:00Z`, fieldEditedAt: {}, fieldSource: {},
+    ...over,
+  };
+}
+
+describe('reportPeriods', () => {
+  it('weeks: eight Monday–Sunday weeks ending with this one', () => {
+    // Wednesday 6 Jan 2027: this week starts Mon 4 Jan, after a week that spans two months.
+    const weeks = reportPeriods('week', '2027-01-06');
+    expect(weeks).toHaveLength(8);
+    expect(weeks.at(-1)).toEqual({ start: '2027-01-04', end: '2027-01-10', current: true });
+    expect(weeks.at(-2)).toEqual({ start: '2026-12-28', end: '2027-01-03', current: false });
+    expect(weeks[0].start).toBe('2026-11-16');
+    expect(weeks.filter((w) => w.current)).toHaveLength(1);
+  });
+
+  it('a Monday and a Sunday belong to the week they are in', () => {
+    expect(reportPeriods('week', '2027-01-04').at(-1)?.start).toBe('2027-01-04');
+    expect(reportPeriods('week', '2027-01-10').at(-1)).toMatchObject({ start: '2027-01-04', end: '2027-01-10' });
+  });
+
+  it('months: six calendar months ending with this one, across a year end', () => {
+    const months = reportPeriods('month', '2027-02-15');
+    expect(months.map((m) => [m.start, m.end])).toEqual([
+      ['2026-09-01', '2026-09-30'],
+      ['2026-10-01', '2026-10-31'],
+      ['2026-11-01', '2026-11-30'],
+      ['2026-12-01', '2026-12-31'],
+      ['2027-01-01', '2027-01-31'],
+      ['2027-02-01', '2027-02-28'],
+    ]);
+    expect(months.at(-1)?.current).toBe(true);
+  });
+
+  it('chooses the last full period by default', () => {
+    expect(defaultPeriod(reportPeriods('week', '2027-01-06'))).toBe(6);
+  });
+});
+
+describe('plannedVsDone', () => {
+  // Week of Mon 28 Dec 2026; today is Mon 4 Jan, so the whole week is closed.
+  const week = [{ start: '2026-12-28', end: '2027-01-03', current: false }];
+
+  it('counts done over planned on approved hit or missed days, and lists the rest', () => {
+    const days = [
+      planDay('2026-12-28', { planned: 10, done: 9 }),
+      planDay('2026-12-29', { outcome: 'miss', planned: 10, done: 4 }),
+      planDay('2026-12-30', { outcome: 'freeze', planned: 10, done: 0 }),
+      planDay('2026-12-31', { outcome: 'off', planned: 0, done: 0, approved: false }),
+      // A missed day without an approved plan: unplanned, not in the share.
+      planDay('2027-01-01', { outcome: 'miss', approved: false, planned: 0, done: 0 }),
+      planDay('2027-01-02', { outcome: 'rest', approved: false }),
+      // 3 Jan has no closed row: unplanned.
+    ];
+    expect(plannedVsDone(week, days, '2027-01-04')).toEqual([
+      { planned: 20, done: 13, share: 0.65, hit: 1, missed: 1, rest: 1, freeze: 1, off: 1, unplanned: 2 },
+    ]);
+  });
+
+  it('a week of rest days has no share, not a bad one', () => {
+    const days = ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'].map((d) =>
+      planDay(d, { outcome: 'rest', approved: false }),
+    );
+    expect(plannedVsDone(week, days, '2027-01-04')[0]).toMatchObject({ share: null, rest: 7, planned: 0 });
+  });
+
+  it('leaves out today and the days before the first closed day', () => {
+    const days = [planDay('2026-12-30', { planned: 4, done: 4 }), planDay('2026-12-31', { planned: 2, done: 1 })];
+    // Today is 31 Dec: it is not closed yet, so only the 30th counts; 28th and 29th predate the app.
+    expect(plannedVsDone(week, days, '2026-12-31')[0]).toEqual({
+      planned: 4, done: 4, share: 1, hit: 1, missed: 0, rest: 0, freeze: 0, off: 0, unplanned: 0,
+    });
+    expect(plannedVsDone(week, [], '2027-01-04')[0]).toMatchObject({ share: null, unplanned: 0 });
+  });
+});
+
+describe('estimateAccuracy', () => {
+  // Two weeks of December 2026, device-local.
+  const periods = [
+    { start: '2026-12-07', end: '2026-12-13', current: false },
+    { start: '2026-12-14', end: '2026-12-20', current: true },
+  ];
+  const doneOn = (day: number, estimate: number, source: 'owner' | 'learned' | 'default', over: Partial<Task> = {}) =>
+    task({
+      completedAt: new Date(2026, 11, day, 15, 0).toISOString(),
+      completedEstimateMinutes: estimate,
+      completedEstimateSource: source,
+      ...over,
+    });
+
+  it('counts within 25% (exactly 25% over included), the median ratio and the split by source', () => {
+    const a = doneOn(8, 40, 'owner'); // 50: exactly 25% over, within
+    const b = doneOn(9, 60, 'learned'); // 90: 1.5×, not within
+    const c = doneOn(15, 30, 'default'); // 30: within
+    const d = doneOn(16, 20, 'owner'); // 20: within
+    const e = doneOn(17, 100, 'owner'); // 70: 30% under, not within
+    const tasks = [a, b, c, d, e];
+    const entries = [answer(a.id, 50), answer(b.id, 90), answer(c.id, 30), answer(d.id, 20), answer(e.id, 70)];
+    const r = estimateAccuracy(periods, tasks, entries);
+    expect(r.periods).toEqual([
+      { samples: 2, within: 1, ratio: 1.375 }, // even count: the mean of 1.25 and 1.5
+      { samples: 3, within: 2, ratio: 1 },
+    ]);
+    expect(r.total).toMatchObject({ samples: 5, within: 3, ratio: 1, enough: true });
+    expect(r.total.bySource).toEqual({
+      owner: { samples: 3, within: 2 },
+      learned: { samples: 1, within: 0 },
+      default: { samples: 1, within: 1 },
+    });
+  });
+
+  it('needs 5 samples, and leaves out tasks without a snapshot, time, or a live parent', () => {
+    const parent = task();
+    const timed = [doneOn(15, 30, 'owner'), doneOn(15, 30, 'owner')];
+    const noSnapshot = task({ completedAt: new Date(2026, 11, 15, 15).toISOString() });
+    const noTime = doneOn(15, 30, 'owner');
+    const sub = doneOn(15, 30, 'owner', { parentId: parent.id });
+    const reopened = doneOn(15, 30, 'owner', { completedAt: null });
+    const outside = doneOn(2, 30, 'owner');
+    const tasks = [parent, ...timed, noSnapshot, noTime, sub, reopened, outside];
+    const entries = [...timed, noSnapshot, sub, reopened, outside].map((t) => answer(t.id, 30));
+    const r = estimateAccuracy(periods, tasks, entries);
+    expect(r.total).toMatchObject({ samples: 2, within: 2, enough: false });
+    expect(r.periods[0]).toEqual({ samples: 0, within: 0, ratio: null });
+  });
+});
+
+describe('topRows', () => {
+  const row = (name: string, completed: number, postponed: number) => ({ id: name, name, completed, postponed });
+
+  it('shows the top 5 by done, then postponed, ties in the given order, and sums the rest', () => {
+    const rows = [row('a', 1, 0), row('b', 3, 0), row('c', 3, 2), row('d', 1, 0), row('e', 0, 4), row('f', 1, 1), row('g', 0, 1)];
+    const { shown, other } = topRows(rows);
+    expect(shown.map((r) => r.name)).toEqual(['c', 'b', 'f', 'a', 'd']);
+    expect(other).toEqual({ count: 2, completed: 0, postponed: 5 });
+  });
+
+  it('has no "Other" with five rows or fewer', () => {
+    expect(topRows([row('a', 1, 0)]).other).toEqual({ count: 0, completed: 0, postponed: 0 });
+  });
+});
+
+describe('parseReportSummary', () => {
+  it('reads the server\'s answer, filling gaps with zeros', () => {
+    const parsed = parseReportSummary({
+      range: 'week',
+      today: '2027-01-06',
+      periods: [
+        {
+          start: '2027-01-04', end: '2027-01-10', current: true, completed: 3,
+          postpones: { count: 2, days: 3, owner: 1, auto: 1, top: [{ taskId: 't1', title: 'Report', count: 2, days: 3 }] },
+          promises: { due: 1, kept: 1 },
+          lists: [{ id: null, name: 'Inbox', completed: 3, postponed: 2 }],
+        },
+      ],
+    });
+    expect(parsed?.periods[0]).toMatchObject({
+      completed: 3,
+      postpones: { count: 2, top: [{ title: 'Report' }] },
+      lists: [{ id: null, name: 'Inbox' }],
+      projects: [],
+    });
+  });
+
+  it('is null for anything else', () => {
+    expect(parseReportSummary(null)).toBeNull();
+    expect(parseReportSummary({ range: 'day', today: '2027-01-06', periods: [] })).toBeNull();
+  });
+});
