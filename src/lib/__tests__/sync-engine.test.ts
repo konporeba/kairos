@@ -194,7 +194,7 @@ describe('task sync', () => {
     // The failed refetch is retried even though nothing is queued.
     const fetch = jest.spyOn(server.api, 'fetchRows');
     await jest.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
-    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan', 'meeting_note']); // one retry run
+    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan', 'meeting_note', 'time_entry']); // one retry run
     expect(sync.getState().syncState).toBe('idle');
     sync.stop();
   });
@@ -1567,6 +1567,69 @@ describe('rows stored before a release', () => {
     expect(todayTasks(tasks, now).map((t) => t.id)).toEqual(['t-old']);
     expect(knownPeople(tasks)).toEqual([]);
     expect(settings.followUpTime).toBe('09:00');
+    sync.stop();
+  });
+});
+
+describe('Timers and time answers (S-19)', () => {
+  const A = uuidOf(1901);
+  const B = uuidOf(1902);
+  const at = (h: number, m = 0) => new Date(Date.UTC(2026, 11, 21, h, m));
+
+  async function engine(clock: { now: Date }) {
+    const store = createLocalStore(memoryKeyValue());
+    const server = fakeApi();
+    server.setSession(false);
+    let n = 0;
+    const sync = createSyncEngine({ ownerId: OWNER, store, api: server.api, now: () => clock.now, newId: () => uuidOf(1950 + ++n) });
+    await sync.ready;
+    return { sync, store };
+  }
+
+  it('starting a timer on another task stops the running one in the same step', async () => {
+    const clock = { now: at(9) };
+    const { sync, store } = await engine(clock);
+    expect(await sync.startTimer(A)).toEqual({});
+    clock.now = at(9, 25);
+    expect(await sync.startTimer(B)).toEqual({ stopped: { taskId: A, minutes: 25 } });
+    const entries = sync.getState().timeEntries;
+    expect(entries.map((e) => [e.taskId, e.endedAt])).toEqual([
+      [A, at(9, 25).toISOString()],
+      [B, null],
+    ]);
+    // Starting the running task's timer again does nothing.
+    expect(await sync.startTimer(B)).toEqual({});
+    const { outbox } = await store.loadState(OWNER);
+    expect(outbox.map((c) => [c.entity, Object.keys(c.fields).sort()])).toEqual([
+      ['time_entry', ['kind', 'started_at', 'task_id']],
+      ['time_entry', ['ended_at']],
+      ['time_entry', ['kind', 'started_at', 'task_id']],
+    ]);
+    sync.stop();
+  });
+
+  it('stopping a long run counts 4 hours, or the real time the owner enters', async () => {
+    const clock = { now: at(8) };
+    const { sync } = await engine(clock);
+    await sync.startTimer(A);
+    clock.now = at(22);
+    expect(await sync.stopTimer()).toEqual({ taskId: A, minutes: 240 });
+    await sync.startTimer(B);
+    clock.now = at(23, 30);
+    expect(await sync.stopTimer({ realMinutes: 50 })).toEqual({ taskId: B, minutes: 50 });
+    expect(sync.getState().timeEntries.find((e) => e.taskId === B)?.minutes).toBe(50);
+    expect(await sync.stopTimer()).toBeNull();
+    sync.stop();
+  });
+
+  it('logs an answer; minutes outside 1–1440 are refused', async () => {
+    const { sync } = await engine({ now: at(10) });
+    expect(await sync.logTime(A, 45)).toBe(true);
+    expect(await sync.logTime(A, 0)).toBe(false);
+    expect(await sync.logTime(A, 2000)).toBe(false);
+    expect(sync.getState().timeEntries).toEqual([
+      expect.objectContaining({ taskId: A, kind: 'answer', minutes: 45, endedAt: null, pending: true }),
+    ]);
     sync.stop();
   });
 });

@@ -9,6 +9,7 @@ import { type Settings, settingEntity } from '@/lib/settings';
 import type { EntityDef, EntityName } from '@/lib/sync-model';
 import { type Tag, tagEntity } from '@/lib/tags';
 import { type Task, taskEntity } from '@/lib/tasks';
+import { type TimeEntry, timeEntryEntity } from '@/lib/time-entries';
 import { type WeekPlan, weekPlanEntity } from '@/lib/week-plans';
 
 /** Rows per entity, as stored on the device. */
@@ -24,6 +25,7 @@ export type EntityRows = {
   postponement: Postponement[];
   week_plan: WeekPlan[];
   meeting_note: MeetingNote[];
+  time_entry: TimeEntry[];
 };
 
 export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } = {
@@ -38,10 +40,11 @@ export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } =
   postponement: postponementEntity,
   week_plan: weekPlanEntity,
   meeting_note: meetingNoteEntity,
+  time_entry: timeEntryEntity,
 };
 
 export const ENTITY_NAMES = Object.keys(ENTITIES) as EntityName[];
 
 export function emptyRows(): EntityRows {
-  return { folder: [], list: [], tag: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [], postponement: [], week_plan: [], meeting_note: [] };
+  return { folder: [], list: [], tag: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [], postponement: [], week_plan: [], meeting_note: [], time_entry: [] };
 }

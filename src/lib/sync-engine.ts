@@ -31,6 +31,7 @@ import type { Tag, TagFields } from '@/lib/tags';
 import { keepGap, nextDue, parseRepeat } from '@/lib/recurrence';
 import { idSet, localDay, type PendingTask, type Task, type TaskFields, waitingName } from '@/lib/tasks';
 import { type WeekPlan, type WeekPlanFields, weekPlanOf } from '@/lib/week-plans';
+import { entryMinutes, openTimer, runMinutes, type TimeEntry } from '@/lib/time-entries';
 import { randomUuid } from '@/lib/uuid';
 import { defaultFollowUp, waitingFields } from '@/lib/waiting';
 
@@ -127,6 +128,8 @@ export type SyncEngineState = {
   weekPlan: Pending<WeekPlan> | null;
   /** Meetings read from Wispr or pasted (S-12). */
   meetingNotes: Pending<MeetingNote>[];
+  /** Timer runs and "how long did this take?" answers (S-19). */
+  timeEntries: Pending<TimeEntry>[];
   pendingCount: number;
   /** Edit time of the oldest unsynced change. */
   oldestPendingAt: string | null;
@@ -216,6 +219,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       postponements: visible.postponement,
       weekPlan: weekPlanOf(visible.week_plan),
       meetingNotes: visible.meeting_note,
+      timeEntries: visible.time_entry,
       pendingCount: outbox.length,
       oldestPendingAt: outbox[0]?.edited_at ?? null,
       syncState,
@@ -864,6 +868,48 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
         await task(id, (editedAt) => rereadTaskFields(item, noteId, editedAt, localDay(new Date(editedAt))));
       }
       return ids;
+    },
+
+    /**
+     * Starts a timer on a task (S-19). One timer at a time: a timer running on another task is
+     * stopped first, in the same step. Nothing happens when this task's timer already runs.
+     * Resolves with the stopped run, for the "Stopped <title> · 25m" toast.
+     */
+    async startTimer(taskId: string): Promise<{ stopped?: { taskId: string; minutes: number } }> {
+      await ready;
+      const open = openTimer(visible.time_entry);
+      if (open?.taskId === taskId) return {};
+      const at = now().toISOString();
+      const specs: EditSpec[] = [];
+      let stopped: { taskId: string; minutes: number } | undefined;
+      if (open) {
+        specs.push({ entity: 'time_entry', rowId: open.id, fields: { ended_at: at } });
+        stopped = { taskId: open.taskId, minutes: runMinutes({ ...open, endedAt: at }) };
+      }
+      specs.push({ entity: 'time_entry', rowId: newId(), fields: { task_id: taskId, kind: 'timer', started_at: at } });
+      await enqueueMany(specs);
+      return stopped ? { stopped } : {};
+    },
+    /**
+     * Stops the running timer. `realMinutes`: the real time the owner entered for a run over
+     * the 4-hour cap. Resolves with what was stopped, or null when no timer runs.
+     */
+    async stopTimer(opts: { realMinutes?: number } = {}): Promise<{ taskId: string; minutes: number } | null> {
+      await ready;
+      const open = openTimer(visible.time_entry);
+      if (!open) return null;
+      const at = now().toISOString();
+      const real = opts.realMinutes === undefined ? null : entryMinutes(opts.realMinutes);
+      await enqueue('time_entry', open.id, real === null ? { ended_at: at } : { ended_at: at, minutes: real });
+      return { taskId: open.taskId, minutes: runMinutes({ ...open, endedAt: at, minutes: real }) };
+    },
+    /** Records how long a task took (an answer). False when the minutes are not 1–1440. */
+    async logTime(taskId: string, minutes: number): Promise<boolean> {
+      await ready;
+      const value = entryMinutes(minutes);
+      if (value === null) return false;
+      await enqueue('time_entry', newId(), { task_id: taskId, kind: 'answer', started_at: now().toISOString(), minutes: value });
+      return true;
     },
 
     /** Stores the owner's choices for a day's plan (one row per day, the same id on every device). */
