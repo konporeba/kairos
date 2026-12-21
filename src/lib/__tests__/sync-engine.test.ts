@@ -1,6 +1,7 @@
 import { type AiChange, pendingSuggestions } from '@/lib/ai-changes';
 import type { EntityRows } from '@/lib/entities';
 import { createLocalStore, type KeyValue } from '@/lib/local-store-core';
+import { activePromise } from '@/lib/ready-by';
 import { type ApiResult, createSyncEngine, type Fetched, RETRY_DELAYS_MS, rereadTaskFields, SEND_BATCH, type SyncApi } from '@/lib/sync-engine';
 import type { Change } from '@/lib/sync-model';
 import { type Task, todayTasks } from '@/lib/tasks';
@@ -194,7 +195,7 @@ describe('task sync', () => {
     // The failed refetch is retried even though nothing is queued.
     const fetch = jest.spyOn(server.api, 'fetchRows');
     await jest.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
-    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan', 'meeting_note', 'time_entry', 'plan_day']); // one retry run
+    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan', 'meeting_note', 'time_entry', 'plan_day', 'ready_by_share']); // one retry run
     expect(sync.getState().syncState).toBe('idle');
     sync.stop();
   });
@@ -1567,6 +1568,40 @@ describe('rows stored before a release', () => {
     expect(todayTasks(tasks, now).map((t) => t.id)).toEqual(['t-old']);
     expect(knownPeople(tasks)).toEqual([]);
     expect(settings.followUpTime).toBe('09:00');
+    sync.stop();
+  });
+});
+
+describe('Shared ready-by dates (S-20)', () => {
+  const A = uuidOf(2001);
+  const range = { early: '2026-12-29', late: '2026-12-31', confidence: 'medium' as const };
+
+  it('records a promise once per range, and withdrawing brings the earlier one back', async () => {
+    const clock = { now: new Date(Date.UTC(2026, 11, 21, 9)) };
+    const store = createLocalStore(memoryKeyValue());
+    const server = fakeApi();
+    server.setSession(false);
+    let n = 0;
+    const sync = createSyncEngine({ ownerId: OWNER, store, api: server.api, now: () => clock.now, newId: () => uuidOf(2050 + ++n) });
+    await sync.ready;
+    const promise = () => activePromise(A, sync.getState().readyByShares);
+
+    const first = await sync.shareReadyBy(A, range);
+    expect(first.created).toBe(true);
+    expect(promise()).toMatchObject({ id: first.id, taskId: A, earlyOn: '2026-12-29', lateOn: '2026-12-31', confidence: 'medium' });
+    // Copying the same range in the other language is the same promise.
+    expect(await sync.shareReadyBy(A, range)).toEqual({ id: first.id, created: false });
+    expect((await store.loadState(OWNER)).outbox).toHaveLength(1);
+
+    clock.now = new Date(Date.UTC(2026, 11, 22, 9));
+    const second = await sync.shareReadyBy(A, { ...range, late: '2027-01-04' });
+    expect(promise()?.id).toBe(second.id);
+    await sync.withdrawShare(second.id);
+    expect(promise()?.id).toBe(first.id);
+    await sync.withdrawShare(first.id);
+    expect(promise()).toBeNull();
+    // A withdrawn range can be shared again.
+    expect((await sync.shareReadyBy(A, range)).created).toBe(true);
     sync.stop();
   });
 });

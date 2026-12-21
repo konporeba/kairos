@@ -415,19 +415,19 @@ Today recomputes every minute. Build the context once per change of inputs and f
 
 #### Automated
 
-- [x] 1.1 Forecast unit tests pass
-- [x] 1.2 Type checking passes
-- [x] 1.3 Linting passes
+- [x] 1.1 Forecast unit tests pass — d67d12c
+- [x] 1.2 Type checking passes — d67d12c
+- [x] 1.3 Linting passes — d67d12c
 
 ### Phase 2: Shared dates
 
 #### Automated
 
-- [ ] 2.1 Migrations apply cleanly
-- [ ] 2.2 Database tests pass
-- [ ] 2.3 Unit tests pass, sync tests included
-- [ ] 2.4 Type checking passes
-- [ ] 2.5 Linting passes
+- [x] 2.1 Migrations apply cleanly
+- [x] 2.2 Database tests pass
+- [x] 2.3 Unit tests pass, sync tests included
+- [x] 2.4 Type checking passes
+- [x] 2.5 Linting passes
 
 ### Phase 3: Task screen
 

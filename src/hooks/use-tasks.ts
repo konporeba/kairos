@@ -120,6 +120,8 @@ export function useTasks() {
     startTimer: engine.startTimer,
     stopTimer: engine.stopTimer,
     logTime: engine.logTime,
+    shareReadyBy: engine.shareReadyBy,
+    withdrawShare: engine.withdrawShare,
     saveWeekPlan: engine.saveWeekPlan,
     retry: engine.retry,
     discard: engine.discard,

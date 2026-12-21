@@ -11,6 +11,7 @@ import { type MeetingNote, type MeetingNoteFields, pasteStartedAt, type RereadIt
 import type { Meeting, MeetingFields, MeetingSource } from '@/lib/meetings';
 import type { PlanDay } from '@/lib/plan-days';
 import type { Postponement } from '@/lib/postponements';
+import { activePromise, type ReadyByShare, type SharedRange } from '@/lib/ready-by';
 import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
 import type { Declined } from '@/lib/ai-preview';
 import { acceptedValue, type AiChange, canUndo, isCreated, KEEP_FIELD, suggestionFresh } from '@/lib/ai-changes';
@@ -140,6 +141,8 @@ export type SyncEngineState = {
   timeEntries: Pending<TimeEntry>[];
   /** Closed days with the streak (S-22), server-written. */
   planDays: Pending<PlanDay>[];
+  /** Ready-by dates the owner shared (S-20). */
+  readyByShares: Pending<ReadyByShare>[];
   pendingCount: number;
   /** Edit time of the oldest unsynced change. */
   oldestPendingAt: string | null;
@@ -238,6 +241,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       meetingNotes: visible.meeting_note,
       timeEntries: visible.time_entry,
       planDays: visible.plan_day,
+      readyByShares: visible.ready_by_share,
       pendingCount: outbox.length,
       oldestPendingAt: outbox[0]?.edited_at ?? null,
       syncState,
@@ -950,6 +954,28 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       await enqueue('time_entry', newId(), { task_id: taskId, kind: 'answer', started_at: now().toISOString(), minutes: value });
       return true;
     },
+
+    /**
+     * Records a ready-by range as shared (S-20): its late end becomes the task's promise. Copying
+     * the same dates again (e.g. in the other language) is the same promise, so nothing is written
+     * and `created` is false.
+     */
+    async shareReadyBy(taskId: string, range: SharedRange): Promise<{ id: string; created: boolean }> {
+      await ready;
+      const current = activePromise(taskId, visible.ready_by_share);
+      if (current && current.earlyOn === range.early && current.lateOn === range.late) return { id: current.id, created: false };
+      const id = newId();
+      await enqueue('ready_by_share', id, {
+        task_id: taskId,
+        early_on: range.early,
+        late_on: range.late,
+        confidence: range.confidence,
+        shared_at: now().toISOString(),
+      });
+      return { id, created: true };
+    },
+    /** "Not shared": the promise no longer counts; the one shared before it, if any, does again. */
+    withdrawShare: (id: string) => enqueue('ready_by_share', id, { withdrawn_at: now().toISOString() }),
 
     /** Stores the owner's choices for a day's plan (one row per day, the same id on every device). */
     saveDayPlan: (planDate: string, fields: DayPlanFields) =>
