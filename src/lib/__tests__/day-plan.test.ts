@@ -4,12 +4,15 @@ import {
   dayIsOver,
   DEFAULT_TASK_MINUTES,
   type DayPlanResult,
+  estimateInForce,
   movedOrder,
   needsApproval,
   plannedOrder,
   type TaskSlot,
+  taskLength,
   usableHours,
 } from '@/lib/day-plan';
+import type { Estimate } from '@/lib/estimates';
 import type { DayPlan } from '@/lib/day-plans';
 import type { Meeting } from '@/lib/meetings';
 import { DEFAULT_HOURS } from '@/lib/settings';
@@ -44,7 +47,7 @@ function task(over: Partial<Task> = {}): Task {
     reminders: [],
     repeatRule: null,
     repeatFrom: 'due',
-    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null,
+    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null,
     capturedAt: new Date(2026, 11, 17, 9, seq).toISOString(),
     fieldEditedAt: {},
     fieldSource: {},
@@ -88,6 +91,23 @@ const q4 = (over: Partial<Task> = {}) => task({ important: false, urgent: false,
 
 beforeEach(() => {
   seq = 0;
+});
+
+describe('estimateInForce (S-26)', () => {
+  const learned: Estimate = { minutes: 50, low: 40, high: 60, count: 3, basis: { kind: 'list', label: 'l1' } };
+
+  it('is the owner\'s length, else the learned estimate, else the default', () => {
+    expect(estimateInForce(task({ durationMinutes: 45 }), learned)).toEqual({ minutes: 45, source: 'owner' });
+    expect(estimateInForce(task(), learned)).toEqual({ minutes: 50, source: 'learned' });
+    expect(estimateInForce(task(), null)).toEqual({ minutes: DEFAULT_TASK_MINUTES, source: 'default' });
+    expect(estimateInForce(task({ durationMinutes: 0 }))).toEqual({ minutes: 30, source: 'default' });
+  });
+
+  it('taskLength answers as before', () => {
+    expect(taskLength(task({ durationMinutes: 45 }), learned)).toEqual({ minutes: 45, estimated: false, learned: false });
+    expect(taskLength(task(), learned)).toEqual({ minutes: 50, estimated: true, learned: true });
+    expect(taskLength(task())).toEqual({ minutes: 30, estimated: true, learned: false });
+  });
 });
 
 describe('buildDayPlan', () => {

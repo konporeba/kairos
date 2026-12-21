@@ -98,6 +98,8 @@ function fakeApi() {
           meetingNoteId: pick('meeting_note_id', 'meetingNoteId', null),
           sourceQuote: pick('source_quote', 'sourceQuote', null),
           projectId: pick('project_id', 'projectId', null),
+          completedEstimateMinutes: pick('completed_estimate_minutes', 'completedEstimateMinutes', null),
+          completedEstimateSource: pick('completed_estimate_source', 'completedEstimateSource', null),
           fieldEditedAt: { ...existing?.fieldEditedAt, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.edited_at])) },
           fieldSource: { ...existing?.fieldSource, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.source])) },
         });
@@ -945,7 +947,7 @@ describe('AI change log (S-04)', () => {
     id: T1, title: 'Call Bob about the invoice', rawInput: 'call bob re invoce', dueDate: null, dueTime: null,
     important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null,
     listId: uuidOf(801), tagIds: [], parentId: null, checklist: [], keywords: ['invoice'], completedAt: null,
-    deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, capturedAt: '2026-12-14T09:00:00.000Z',
+    deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, capturedAt: '2026-12-14T09:00:00.000Z',
     fieldEditedAt: { title: '2026-12-14T09:01:00.000Z', list_id: '2026-12-14T09:01:00.000Z', keywords: '2026-12-14T09:01:00.000Z' },
     fieldSource: { title: 'ai', list_id: 'ai', keywords: 'ai' },
   };
@@ -1051,7 +1053,7 @@ describe('Meeting tasks in the AI log (S-12)', () => {
     important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null, listId: uuidOf(801), tagIds: [],
     parentId: null, checklist: [], keywords: [], completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [],
     repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null,
-    meetingNoteId: NOTE, sourceQuote: 'Tom will check pricing', projectId: null, capturedAt: '2026-12-14T09:00:00.000Z',
+    meetingNoteId: NOTE, sourceQuote: 'Tom will check pricing', projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, capturedAt: '2026-12-14T09:00:00.000Z',
     fieldEditedAt: { title: '2026-12-14T09:00:00.000Z', list_id: '2026-12-14T09:01:00.000Z' }, fieldSource: { title: 'ai', list_id: 'ai' },
   };
   const log = (id: string, field: string, after: unknown, kind: AiChange['kind'] = 'suggested'): AiChange => ({
@@ -1402,7 +1404,7 @@ describe('Repeating tasks (S-10)', () => {
     important: true, urgent: null, startDate: null, startTime: null, durationMinutes: 60,
     listId: LIST, tagIds: [], parentId: null, checklist: [{ id: 'c1', text: 'towel', done: true }],
     keywords: [], completedAt: null, deletedAt: null, boardStatus: 'doing',
-    reminders: [{ minutes: 15 }], repeatRule: RULE, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null,
+    reminders: [{ minutes: 15 }], repeatRule: RULE, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null,
     capturedAt: '2026-12-01T09:00:00.000Z',
     fieldEditedAt: { list_id: '2026-12-01T09:00:05.000Z', important: '2026-12-01T09:00:00.000Z' },
     fieldSource: { list_id: 'ai', important: 'owner', duration_minutes: 'owner', repeat_rule: 'owner' },
@@ -1458,6 +1460,15 @@ describe('Repeating tasks (S-10)', () => {
     expect(tasks.get(spawnedId as string)).toMatchObject({ projectId: PROJECT, fieldSource: { project_id: 'owner' } });
     // The subtask copy follows its parent.
     expect(tasks.get(subtaskIds![0])?.projectId).toBeNull();
+    sync.stop();
+  });
+
+  it('stores the estimate in force on the completed task, never on the next copy (S-26)', async () => {
+    const { sync } = await seeded([row({})]);
+    const { spawnedId } = await sync.complete(T, true);
+    const tasks = new Map(sync.getState().tasks.map((t) => [t.id, t]));
+    expect(tasks.get(T)).toMatchObject({ completedEstimateMinutes: 60, completedEstimateSource: 'owner' });
+    expect(tasks.get(spawnedId as string)).toMatchObject({ completedEstimateMinutes: null, completedEstimateSource: null });
     sync.stop();
   });
 
@@ -1729,6 +1740,59 @@ describe('Timers and time answers (S-19)', () => {
     // No timer time: nothing extra.
     const plain = (await sync.capture('Call Anna')) as string;
     expect(await sync.complete(plain, true)).toEqual({});
+    sync.stop();
+  });
+
+  it('completing stores the estimate it would have been planned with (S-26)', async () => {
+    const clock = { now: at(9) };
+    const { sync, store } = await engine(clock);
+    const LIST_ID = uuidOf(1990);
+    const snapshot = (id: string) => {
+      const t = sync.getState().tasks.find((x) => x.id === id);
+      return [t?.completedEstimateMinutes, t?.completedEstimateSource];
+    };
+
+    // The owner's length.
+    const own = (await sync.capture('Write the brief')) as string;
+    await sync.update(own, { duration_minutes: 45 });
+    await sync.complete(own, true);
+    expect(snapshot(own)).toEqual([45, 'owner']);
+    const { outbox } = await store.loadState(OWNER);
+    expect(outbox.at(-1)?.fields).toEqual({
+      completed_at: expect.any(String),
+      completed_estimate_minutes: 45,
+      completed_estimate_source: 'owner',
+    });
+
+    // Neither a length nor history: the default.
+    const plain = (await sync.capture('Call Anna', [], { listId: LIST_ID })) as string;
+    await sync.complete(plain, true);
+    expect(snapshot(plain)).toEqual([30, 'default']);
+
+    // Three similar timed tasks in the list: their estimate (median of 40, 50, 60).
+    for (const minutes of [40, 50, 60]) {
+      const done = (await sync.capture(`Invoice ${minutes}`, [], { listId: LIST_ID })) as string;
+      await sync.logTime(done, minutes);
+      await sync.complete(done, true);
+    }
+    const learned = (await sync.capture('Invoice Kowalski', [], { listId: LIST_ID })) as string;
+    // Its own timer does not change its snapshot.
+    await sync.startTimer(learned);
+    clock.now = at(11);
+    expect(await sync.complete(learned, true)).toEqual({ timerMinutes: 120 });
+    expect(snapshot(learned)).toEqual([50, 'learned']);
+
+    // Reopening leaves the snapshot alone; completing again writes it afresh.
+    await sync.complete(own, false);
+    expect((await store.loadState(OWNER)).outbox.at(-1)?.fields).toEqual({ completed_at: null, board_status: 'todo' });
+    expect(snapshot(own)).toEqual([45, 'owner']);
+    await sync.update(own, { duration_minutes: 20 });
+    await sync.complete(own, true);
+    expect(snapshot(own)).toEqual([20, 'owner']);
+
+    // Completing a task that is already done sends no new snapshot.
+    await sync.complete(own, true);
+    expect(Object.keys((await store.loadState(OWNER)).outbox.at(-1)?.fields ?? {})).toEqual(['completed_at']);
     sync.stop();
   });
 

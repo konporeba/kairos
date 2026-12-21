@@ -6,7 +6,9 @@
 // its data is moved to a quarantine the owner sees (never dropped), so it cannot block the
 // rest of the queue. No network or storage code here: both are injected, so the guarantees
 // are unit-tested.
+import { estimateInForce } from '@/lib/day-plan';
 import { type DayPlan, type DayPlanFields, dayPlanId } from '@/lib/day-plans';
+import { buildEstimateIndex, estimateFor } from '@/lib/estimates';
 import { type MeetingNote, type MeetingNoteFields, pasteStartedAt, type RereadItem } from '@/lib/meeting-notes';
 import type { Meeting, MeetingFields, MeetingSource } from '@/lib/meetings';
 import type { PlanDay } from '@/lib/plan-days';
@@ -832,9 +834,22 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
         const minutes = timeSpent(id, entries);
         if (minutes > 0) result.timerMinutes = minutes;
       }
+      // The length it would have been planned with (S-26), from the history before this completion;
+      // a task's own timer never counts towards its own estimate.
+      const snapshot: TaskFields = {};
+      if (completing) {
+        const { minutes, source } = estimateInForce(original, estimateFor(original, buildEstimateIndex(visible.task, visible.time_entry)));
+        snapshot.completed_estimate_minutes = minutes;
+        snapshot.completed_estimate_source = source;
+      }
       await enqueueMany([
         ...specs,
-        { entity: 'task', rowId: id, fields: (editedAt) => ({ completed_at: editedAt }), names: ['completed_at'] },
+        {
+          entity: 'task',
+          rowId: id,
+          fields: (editedAt) => ({ completed_at: editedAt, ...snapshot }),
+          names: ['completed_at', ...Object.keys(snapshot)],
+        },
       ]);
       return result;
     },

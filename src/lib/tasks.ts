@@ -60,6 +60,13 @@ export type Task = {
   sourceQuote: string | null;
   /** The task's project (S-25), owner only; a subtask follows its parent's instead (see projects.ts). */
   projectId: string | null;
+  /**
+   * Minutes the task would have been planned for when it was completed (S-26), sent by the
+   * owner's device with the completion; read only while `completedAt` is set.
+   */
+  completedEstimateMinutes: number | null;
+  /** Where those minutes came from (see `estimateInForce` in day-plan.ts). */
+  completedEstimateSource: EstimateSource | null;
   /** Derived for screens and planners by the sync engine; never stored or sent. */
   inActiveProject?: boolean;
   /** Time was logged on it (S-19; set by the server): kept a year after completion, for estimates. */
@@ -75,6 +82,14 @@ export type Task = {
 export type PendingTask = Pending<Task>;
 
 export type BoardStatus = 'todo' | 'doing';
+
+/** Where a planned length came from: the owner's, a learned estimate (S-19) or the 30-minute default. */
+export type EstimateSource = 'owner' | 'learned' | 'default';
+
+/** Like the server's sync.estimate_source: one of the three, else none. */
+export function estimateSource(value: unknown): EstimateSource | null {
+  return value === 'owner' || value === 'learned' || value === 'default' ? value : null;
+}
 
 /** Task field names as the server's apply_changes accepts them. */
 export type TaskFields = Partial<{
@@ -107,6 +122,8 @@ export type TaskFields = Partial<{
   meeting_note_id: string | null;
   source_quote: string | null;
   project_id: string | null;
+  completed_estimate_minutes: number | null;
+  completed_estimate_source: EstimateSource | null;
 }>;
 
 export type TaskRow = {
@@ -140,6 +157,8 @@ export type TaskRow = {
   meeting_note_id?: string | null;
   source_quote?: string | null;
   project_id?: string | null;
+  completed_estimate_minutes?: number | null;
+  completed_estimate_source?: string | null;
   has_time?: boolean | null;
   field_edited_at: Record<string, string> | null;
   field_source?: Record<string, Source> | null;
@@ -177,6 +196,8 @@ export function taskFromRow(row: TaskRow): Task {
     meetingNoteId: row.meeting_note_id ?? null,
     sourceQuote: sourceQuote(row.source_quote),
     projectId: row.project_id ?? null,
+    completedEstimateMinutes: wholeMinutes(row.completed_estimate_minutes),
+    completedEstimateSource: estimateSource(row.completed_estimate_source),
     ...(row.has_time ? { hasTime: true } : {}),
     fieldEditedAt: row.field_edited_at ?? {},
     fieldSource: row.field_source ?? {},
@@ -298,6 +319,8 @@ const FIELD_TO_KEY = {
   meeting_note_id: 'meetingNoteId',
   source_quote: 'sourceQuote',
   project_id: 'projectId',
+  completed_estimate_minutes: 'completedEstimateMinutes',
+  completed_estimate_source: 'completedEstimateSource',
 } as const satisfies Record<keyof TaskFields, keyof Task>;
 
 const EMPTY_REMINDERS: Reminder[] = [];
@@ -324,7 +347,8 @@ export const taskEntity: EntityDef<Task> = {
   columns:
     'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, keywords, ' +
     'completed_at, deleted_at, captured_at, board_status, reminders, repeat_rule, repeat_from, repeat_of, ' +
-    'waiting_for, follow_up_on, follow_up_count, followed_up_on, meeting_note_id, source_quote, project_id, has_time, field_edited_at, field_source, updated_at',
+    'waiting_for, follow_up_on, follow_up_count, followed_up_on, meeting_note_id, source_quote, project_id, ' +
+    'completed_estimate_minutes, completed_estimate_source, has_time, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
   create(id, fields) {
@@ -361,6 +385,8 @@ export const taskEntity: EntityDef<Task> = {
       meetingNoteId: f.meeting_note_id ?? null,
       sourceQuote: sourceQuote(f.source_quote),
       projectId: f.project_id ?? null,
+      completedEstimateMinutes: wholeMinutes(f.completed_estimate_minutes),
+      completedEstimateSource: estimateSource(f.completed_estimate_source),
     };
   },
   // Like the server: the AI may correct a title still exactly as captured (and nothing else the
@@ -377,6 +403,8 @@ export const taskEntity: EntityDef<Task> = {
     if (WAITING_FIELDS.has(field) && change.source === 'ai') return false;
     // So is the project (S-25).
     if (field === 'project_id' && change.source === 'ai') return false;
+    // And the completion estimate (S-26).
+    if ((field === 'completed_estimate_minutes' || field === 'completed_estimate_source') && change.source === 'ai') return false;
     const stamp = task.fieldEditedAt[field];
     const source = task.fieldSource[field];
     if (field === 'title' && change.source === 'ai' && source === 'owner' && sameInstant(stamp, task.fieldEditedAt.captured_at)) {
@@ -431,6 +459,9 @@ export const taskEntity: EntityDef<Task> = {
     const sourceQuote = task.sourceQuote ?? null;
     // Nor, before S-25, a project.
     const projectId = task.projectId ?? null;
+    // Like the server: clean minutes and source; none on rows stored before S-26.
+    const completedEstimateMinutes = wholeMinutes(task.completedEstimateMinutes);
+    const completedEstimateSource = estimateSource(task.completedEstimateSource);
     return dueTime === task.dueTime &&
       startTime === task.startTime &&
       durationMinutes === task.durationMinutes &&
@@ -451,7 +482,9 @@ export const taskEntity: EntityDef<Task> = {
       followedUpOn === task.followedUpOn &&
       meetingNoteId === task.meetingNoteId &&
       sourceQuote === task.sourceQuote &&
-      projectId === task.projectId
+      projectId === task.projectId &&
+      completedEstimateMinutes === task.completedEstimateMinutes &&
+      completedEstimateSource === task.completedEstimateSource
       ? task
       : {
           ...task,
@@ -474,6 +507,8 @@ export const taskEntity: EntityDef<Task> = {
           meetingNoteId,
           sourceQuote,
           projectId,
+          completedEstimateMinutes,
+          completedEstimateSource,
         };
   },
   // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them),
