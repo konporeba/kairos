@@ -8,7 +8,7 @@
 // task deleted after it was done still counts.
 import type { PlanDay } from '@/lib/plan-days';
 import { addDays } from '@/lib/postponements';
-import { type EstimateSource, liveParent, localDay, type Task } from '@/lib/tasks';
+import { type EstimateSource, localDay, type Task } from '@/lib/tasks';
 import { actualMinutes, type TimeEntry } from '@/lib/time-entries';
 
 export type ReportRange = 'week' | 'month';
@@ -226,9 +226,16 @@ function median(values: number[]): number | null {
   return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-/** Whether a task counts as done in reports (see the header). */
+/**
+ * Whether a task counts as done in reports (see the header). Top-level: no parent, itself, or a
+ * parent known to be deleted. A parent the device no longer holds (completed tasks leave after 7
+ * days) counts as live, as on the server: deleting a task deletes its subtasks too.
+ */
 export function isReportDone(task: Task, byId: Map<string, Task>): boolean {
-  return task.completedAt !== null && liveParent(task, byId) === null;
+  if (task.completedAt === null) return false;
+  if (task.parentId === null || task.parentId === task.id) return true;
+  const parent = byId.get(task.parentId);
+  return parent !== undefined && parent.deletedAt !== null;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { Choice, choiceStyles } from '@/components/choice';
@@ -55,30 +55,38 @@ function goBack() {
 type Load = 'loading' | 'ok' | 'failed';
 
 /**
- * The server's summary for a range: from memory at once, then fetched. A failed fetch keeps the
- * numbers already shown; Retry and refresh fetch again.
+ * The server's summary for a range: from memory at once when it was made today, then fetched (and
+ * again when the day changes, so the periods move on). A failed fetch keeps today's numbers
+ * already shown; Retry and refresh fetch again.
  */
-function useSummary(range: ReportRange) {
-  const [state, setState] = useState<{ range: ReportRange; summary: ReportSummary | null; load: Load } | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+function useSummary(range: ReportRange, today: string) {
+  const [state, setState] = useState<{ range: ReportRange; today: string; summary: ReportSummary | null; load: Load } | null>(null);
+  // The range and day a refresh is running for: another range never shows "Refreshing…".
+  const [refreshing, setRefreshing] = useState<string | null>(null);
+  // What is shown now: a refresh that resolves after a switch must not overwrite it.
+  const shown = useRef(`${range}:${today}`);
   useEffect(() => {
+    shown.current = `${range}:${today}`;
     let live = true;
-    void fetchReportSummary(range).then((next) => {
-      if (live) setState({ range, summary: next ?? cachedReportSummary(range), load: next ? 'ok' : 'failed' });
+    void fetchReportSummary(range, { today }).then((next) => {
+      if (live) setState({ range, today, summary: next ?? cachedReportSummary(range, today), load: next ? 'ok' : 'failed' });
     });
     return () => {
       live = false;
     };
-  }, [range]);
-  const cached = cachedReportSummary(range);
-  const current = state?.range === range ? state : { summary: cached, load: (cached ? 'ok' : 'loading') as Load };
+  }, [range, today]);
+  const cached = cachedReportSummary(range, today);
+  const current =
+    state?.range === range && state.today === today ? state : { summary: cached, load: (cached ? 'ok' : 'loading') as Load };
+  const key = `${range}:${today}`;
   const refresh = useCallback(async () => {
-    setRefreshing(true);
-    const next = await fetchReportSummary(range, { refresh: true });
-    setState({ range, summary: next ?? cachedReportSummary(range), load: next ? 'ok' : 'failed' });
-    setRefreshing(false);
-  }, [range]);
-  return { summary: current.summary, load: refreshing ? ('loading' as Load) : current.load, refresh };
+    setRefreshing(key);
+    const next = await fetchReportSummary(range, { refresh: true, today });
+    // Switched away meanwhile: the reply is in the cache for when this range is shown again.
+    if (shown.current === key) setState({ range, today, summary: next ?? cachedReportSummary(range, today), load: next ? 'ok' : 'failed' });
+    setRefreshing((r) => (r === key ? null : r));
+  }, [key, range, today]);
+  return { summary: current.summary, load: refreshing === key ? ('loading' as Load) : current.load, refresh };
 }
 
 /**
@@ -206,9 +214,12 @@ export default function ReportsScreen() {
   const today = localDay(now);
   const { planDays, taskHistory, timeEntries, loaded, reportTakeaways, sync } = useTasks();
   const [range, setRangeState] = useState<ReportRange>(lastRange);
-  const periods = useMemo(() => reportPeriods(range, today), [range, today]);
+  const { summary, load, refresh } = useSummary(range, today);
+  // Periods follow the server's day when it is known: it counts in the owner's zone, which can
+  // differ from this device's (travel), and its periods are matched by their first day.
+  const periodDay = summary?.range === range ? summary.today : today;
+  const periods = useMemo(() => reportPeriods(range, periodDay), [range, periodDay]);
   const [selected, setSelected] = useState(() => defaultPeriod(periods));
-  const { summary, load, refresh } = useSummary(range);
   const [pulling, setPulling] = useState(false);
 
   const setRange = (next: ReportRange) => {

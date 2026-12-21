@@ -17,9 +17,6 @@ import type { EntityDef, ServerRow } from '@/lib/sync-model';
 export type TakeawaySection = 'completion' | 'planned' | 'postpones' | 'estimates' | 'breakdown';
 export const TAKEAWAY_SECTIONS: readonly TakeawaySection[] = ['completion', 'planned', 'postpones', 'estimates', 'breakdown'];
 
-/** Sections whose figures come from the server (unknown offline). */
-export const SERVER_SECTIONS: ReadonlySet<TakeawaySection> = new Set(['completion', 'postpones', 'estimates', 'breakdown']);
-
 export type ReportTakeaway = {
   id: string;
   range: ReportRange;

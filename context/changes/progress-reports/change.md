@@ -1,7 +1,7 @@
 ---
 change_id: progress-reports
 title: Progress reports
-status: implemented
+status: impl_reviewed
 created: 2026-12-21
 updated: 2026-12-21
 archived_at: null

@@ -1,5 +1,5 @@
-// The server's half of Reports (S-26): one read-only call per range, kept in memory until the
-// app reloads or the page is pulled to refresh. Online only: offline or on failure it answers
+// The server's half of Reports (S-26): one read-only call per range, kept in memory for the day
+// it was made on (until the app reloads, the page is refreshed, or the day changes). Online only: offline or on failure it answers
 // null, and the page shows what the device works out itself (reports.ts).
 import { type ReportTakeaway, takeawayFromRow, type TakeawaySection } from '@/lib/report-takeaways';
 import { parseReportSummary, type ReportRange, type ReportSummary } from '@/lib/reports';
@@ -13,9 +13,15 @@ const TAKEAWAY_TIMEOUT_MS = 30_000;
 const cache = new Map<ReportRange, ReportSummary>();
 const inFlight = new Map<ReportRange, Promise<ReportSummary | null>>();
 
-/** The summary for a range, from memory unless `refresh`; null when offline or on failure. */
-export function fetchReportSummary(range: ReportRange, { refresh = false }: { refresh?: boolean } = {}): Promise<ReportSummary | null> {
-  const cached = cache.get(range);
+/**
+ * The summary for a range, from memory unless `refresh` or it was made on another day than
+ * `today` (its periods would be off by one); null when offline or on failure.
+ */
+export function fetchReportSummary(
+  range: ReportRange,
+  { refresh = false, today }: { refresh?: boolean; today?: string } = {},
+): Promise<ReportSummary | null> {
+  const cached = cachedReportSummary(range, today);
   if (cached && !refresh) return Promise.resolve(cached);
   const running = inFlight.get(range);
   if (running) return running;
@@ -38,9 +44,10 @@ export function fetchReportSummary(range: ReportRange, { refresh = false }: { re
   return request;
 }
 
-/** The summary already in memory, if any (to draw the page at once). */
-export function cachedReportSummary(range: ReportRange): ReportSummary | null {
-  return cache.get(range) ?? null;
+/** The summary already in memory, if any and (given `today`) made today (to draw the page at once). */
+export function cachedReportSummary(range: ReportRange, today?: string): ReportSummary | null {
+  const cached = cache.get(range) ?? null;
+  return cached && (today === undefined || cached.today === today) ? cached : null;
 }
 
 /**

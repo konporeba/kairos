@@ -181,11 +181,18 @@ describe('estimateAccuracy', () => {
     const noTime = doneOn(15, 30, 'owner');
     const sub = doneOn(15, 30, 'owner', { parentId: parent.id });
     const reopened = doneOn(15, 30, 'owner', { completedAt: null });
+    // A parent the device no longer holds still counts as live; a deleted one does not; nor itself.
+    const orphanOfPruned = doneOn(15, 30, 'owner', { parentId: 'not-on-device' });
+    const goneParent = task({ deletedAt: '2026-12-10T10:00:00Z' });
+    const ofDeleted = doneOn(16, 30, 'owner', { parentId: goneParent.id });
+    const selfParent = doneOn(16, 30, 'owner');
+    selfParent.parentId = selfParent.id;
     const outside = doneOn(2, 30, 'owner');
-    const tasks = [parent, ...timed, noSnapshot, noTime, sub, reopened, outside];
-    const entries = [...timed, noSnapshot, sub, reopened, outside].map((t) => answer(t.id, 30));
+    const tasks = [parent, ...timed, noSnapshot, noTime, sub, reopened, outside, orphanOfPruned, goneParent, ofDeleted, selfParent];
+    const entries = [...timed, noSnapshot, sub, reopened, outside, orphanOfPruned, ofDeleted, selfParent].map((t) => answer(t.id, 30));
     const r = estimateAccuracy(periods, tasks, entries);
-    expect(r.total).toMatchObject({ samples: 2, within: 2, enough: false });
+    // The two timed tasks, the subtask of a deleted parent and the self-parent.
+    expect(r.total).toMatchObject({ samples: 4, within: 4, enough: false });
     expect(r.periods[0]).toEqual({ samples: 0, within: 0, ratio: null });
   });
 });
