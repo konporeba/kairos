@@ -1,6 +1,7 @@
 // The owner's preferences that sync (S-05): the work day and the best hours for important,
 // not urgent work; the work days (S-07), the weekdays that count as working time; and the time
-// zone (S-10) reminders fire in; and when follow-up nudges arrive (S-11). One row per owner, its id is the owner id. Rules mirror the server's
+// zone (S-10) reminders fire in; when follow-up nudges arrive (S-11); and when the weekly summary
+// is made (S-27). One row per owner, its id is the owner id. Rules mirror the server's
 // sync.apply_setting_change.
 import type { EntityDef, ServerRow, Source } from '@/lib/sync-model';
 
@@ -17,16 +18,30 @@ export type Settings = {
   timeZone: string;
   /** "HH:MM": when follow-up nudges arrive, in the owner's time zone (S-11). */
   followUpTime: string;
+  /** ISO weekday (Monday = 1 … Sunday = 7) the weekly summary is made on (S-27). */
+  reviewDay: number;
+  /** "HH:MM": when the weekly summary is made and pushed, in the owner's time zone (S-27). */
+  reviewTime: string;
   fieldEditedAt: Record<string, string>;
   fieldSource: Record<string, Source>;
 };
 
-export type SettingFields = Partial<{ work_start: string; work_end: string; best_start: string; best_end: string; work_days: number[]; time_zone: string; follow_up_time: string }>;
+export type SettingFields = Partial<{ work_start: string; work_end: string; best_start: string; best_end: string; work_days: number[]; time_zone: string; follow_up_time: string; review_day: number; review_time: string }>;
 
 export const DEFAULT_HOURS = { workStart: '08:00', workEnd: '17:00', bestStart: '08:00', bestEnd: '11:00' } as const;
 
 /** The server's default follow-up time (owner_settings.follow_up_time). */
 export const DEFAULT_FOLLOW_UP_TIME = '09:00';
+
+/** The server's default weekly review day and time (owner_settings.review_day / review_time). */
+export const DEFAULT_REVIEW_DAY = 7;
+export const DEFAULT_REVIEW_TIME = '18:00';
+
+/** A stored or typed review day (1–7), else Sunday. */
+export function reviewDayOf(value: unknown): number {
+  const day = Number(value);
+  return Number.isInteger(day) && day >= 1 && day <= 7 ? day : DEFAULT_REVIEW_DAY;
+}
 
 /** The server's default zone (owner_settings.time_zone). */
 export const DEFAULT_TIME_ZONE = 'Europe/Warsaw';
@@ -112,7 +127,7 @@ const timeOr = (value: unknown, fallback: string) => hhmm(value) ?? fallback;
 export const settingEntity: EntityDef<Settings> = {
   name: 'setting',
   table: 'owner_settings',
-  columns: 'id, work_start, work_end, best_start, best_end, work_days, time_zone, follow_up_time, field_edited_at, field_source, updated_at',
+  columns: 'id, work_start, work_end, best_start, best_end, work_days, time_zone, follow_up_time, review_day, review_time, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => ({
     id: row.id as string,
     workStart: timeOr(row.work_start, DEFAULT_HOURS.workStart),
@@ -122,10 +137,12 @@ export const settingEntity: EntityDef<Settings> = {
     workDays: workDaysOf(row.work_days),
     timeZone: timeZoneOf(row.time_zone),
     followUpTime: timeOr(row.follow_up_time, DEFAULT_FOLLOW_UP_TIME),
+    reviewDay: reviewDayOf(row.review_day),
+    reviewTime: timeOr(row.review_time, DEFAULT_REVIEW_TIME),
     fieldEditedAt: (row.field_edited_at as Record<string, string> | null) ?? {},
     fieldSource: (row.field_source as Record<string, Source> | null) ?? {},
   }),
-  fieldToKey: { work_start: 'workStart', work_end: 'workEnd', best_start: 'bestStart', best_end: 'bestEnd', work_days: 'workDays', time_zone: 'timeZone', follow_up_time: 'followUpTime' },
+  fieldToKey: { work_start: 'workStart', work_end: 'workEnd', best_start: 'bestStart', best_end: 'bestEnd', work_days: 'workDays', time_zone: 'timeZone', follow_up_time: 'followUpTime', review_day: 'reviewDay', review_time: 'reviewTime' },
   create: (id, fields) => ({
     id,
     workStart: timeOr(fields.work_start, DEFAULT_HOURS.workStart),
@@ -135,15 +152,19 @@ export const settingEntity: EntityDef<Settings> = {
     workDays: workDaysOf(fields.work_days),
     timeZone: timeZoneOf(fields.time_zone),
     followUpTime: timeOr(fields.follow_up_time, DEFAULT_FOLLOW_UP_TIME),
+    reviewDay: reviewDayOf(fields.review_day),
+    reviewTime: timeOr(fields.review_time, DEFAULT_REVIEW_TIME),
   }),
   // A merged change may carry the server's unsorted or invalid form: store the clean set.
   // Rows stored on a device before S-10 have no time zone, before S-11 no follow-up time: the
-  // server defaults.
+  // server defaults (and before S-27, no review day or time).
   normalise: (row) => ({
     ...row,
     workDays: workDaysOf(row.workDays),
     timeZone: timeZoneOf(row.timeZone),
     followUpTime: timeOr(row.followUpTime, DEFAULT_FOLLOW_UP_TIME),
+    reviewDay: reviewDayOf(row.reviewDay),
+    reviewTime: timeOr(row.reviewTime, DEFAULT_REVIEW_TIME),
   }),
   keep: () => true,
   fullFetchFilters: () => [],
@@ -152,7 +173,7 @@ export const settingEntity: EntityDef<Settings> = {
 /** The owner's settings, or the defaults before any are stored. */
 export function settingsOf(rows: Settings[], ownerId: string): Settings {
   return (
-    rows.find((r) => r.id === ownerId) ?? { id: ownerId, ...DEFAULT_HOURS, workDays: [...DEFAULT_WORK_DAYS], timeZone: DEFAULT_TIME_ZONE, followUpTime: DEFAULT_FOLLOW_UP_TIME, fieldEditedAt: {}, fieldSource: {} }
+    rows.find((r) => r.id === ownerId) ?? { id: ownerId, ...DEFAULT_HOURS, workDays: [...DEFAULT_WORK_DAYS], timeZone: DEFAULT_TIME_ZONE, followUpTime: DEFAULT_FOLLOW_UP_TIME, reviewDay: DEFAULT_REVIEW_DAY, reviewTime: DEFAULT_REVIEW_TIME, fieldEditedAt: {}, fieldSource: {} }
   );
 }
 

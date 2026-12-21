@@ -513,28 +513,28 @@ Ship it and see a real summary arrive on the iPhone.
 
 #### Automated
 
-- [x] 2.1 Function tests pass
-- [x] 2.2 Database tests pass
-- [x] 2.3 Type checking passes
-- [x] 2.4 Linting passes
+- [x] 2.1 Function tests pass — 5f9ab97
+- [x] 2.2 Database tests pass — 5f9ab97
+- [x] 2.3 Type checking passes — 5f9ab97
+- [x] 2.4 Linting passes — 5f9ab97
 
 #### Manual
 
-- [x] 2.5 Sweep writes summary text matching the figures
-- [x] 2.6 Invalid key ends failed after 3 sweeps with a failed run
+- [x] 2.5 Sweep writes summary text matching the figures — 5f9ab97
+- [x] 2.6 Invalid key ends failed after 3 sweeps with a failed run — 5f9ab97
 
 ### Phase 3: Device rules and data
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass
-- [ ] 3.2 Type checking passes
-- [ ] 3.3 Linting passes
-- [ ] 3.4 Database tests still pass
+- [x] 3.1 Unit tests pass
+- [x] 3.2 Type checking passes
+- [x] 3.3 Linting passes
+- [x] 3.4 Database tests still pass
 
 #### Manual
 
-- [ ] 3.5 Review row and settings fields synced to the web store
+- [x] 3.5 Review row and settings fields synced to the web store
 
 ### Phase 4: Review screen and entry points
 

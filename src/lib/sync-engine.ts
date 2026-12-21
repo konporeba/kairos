@@ -16,6 +16,7 @@ import type { Postponement } from '@/lib/postponements';
 import { type Goal, type GoalFields, isActive, type Project, type ProjectFields, projectOf } from '@/lib/projects';
 import { activePromise, type ReadyByShare, type SharedRange } from '@/lib/ready-by';
 import type { ReportTakeaway } from '@/lib/report-takeaways';
+import type { WeeklyReview } from '@/lib/weekly-reviews';
 import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
 import type { Declined } from '@/lib/ai-preview';
 import { acceptedValue, type AiChange, canUndo, isCreated, KEEP_FIELD, suggestionFresh } from '@/lib/ai-changes';
@@ -152,6 +153,8 @@ export type SyncEngineState = {
   readyByShares: Pending<ReadyByShare>[];
   /** AI takeaways on Reports (S-26), written by the server. */
   reportTakeaways: Pending<ReportTakeaway>[];
+  /** Weekly reviews (S-27): the server's summaries, and when the owner opened and finished each. */
+  weeklyReviews: Pending<WeeklyReview>[];
   pendingCount: number;
   /** Edit time of the oldest unsynced change. */
   oldestPendingAt: string | null;
@@ -268,6 +271,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       planDays: visible.plan_day,
       readyByShares: visible.ready_by_share,
       reportTakeaways: visible.report_takeaway,
+      weeklyReviews: visible.weekly_review,
       pendingCount: outbox.length,
       oldestPendingAt: outbox[0]?.edited_at ?? null,
       syncState,
