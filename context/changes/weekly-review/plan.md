@@ -558,13 +558,13 @@ Ship it and see a real summary arrive on the iPhone.
 
 #### Automated
 
-- [x] 5.1 CI passes on the PR
-- [x] 5.2 New web version deployed
+- [x] 5.1 CI passes on the PR — ab6fed5
+- [x] 5.2 New web version deployed — ab6fed5
 
 #### Manual
 
-- [x] 5.3 iPhone receives one summary push that opens the review
-- [x] 5.4 Summary text appears and reads correctly
-- [x] 5.5 Approval shows on iPhone and web
-- [x] 5.6 Weekly summary job ok on Account
+- [x] 5.3 iPhone receives one summary push that opens the review — ab6fed5
+- [x] 5.4 Summary text appears and reads correctly — ab6fed5
+- [x] 5.5 Approval shows on iPhone and web — ab6fed5
+- [x] 5.6 Weekly summary job ok on Account — ab6fed5
 - [ ] 5.7 First real Sunday summary arrived
