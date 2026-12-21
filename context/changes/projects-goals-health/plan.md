@@ -515,6 +515,23 @@ Today recomputes every minute. Only projects with a deadline and open work are f
 - Prior slice: `context/archive/2026-12-21-ready-by-forecast/plan.md`
 - Similar implementation: `src/lib/lists.ts`, `src/components/promise-card.tsx`, `src/hooks/use-forecast.ts`
 
+## As built (implementation review, 2026-12-21)
+
+These are the places where the code differs from the text above. All are intended. See `reviews/impl-review.md`.
+
+- `forecastGroup(members, ctx, dueOf)` takes no deadline. `projectHealth` compares the good and bad cases with the deadline itself.
+- `linkTasks` takes `{ taskId, projectId }[]`, not `(taskIds, projectId)`. It is still one `enqueueMany` step, and Undo can give each task back its own earlier project.
+- `nextCopy` copies `project_id` onto the top-level copy only. Subtask copies follow their parent (review F1, fixed).
+- Two reason texts were added to the table:
+  - `Deadline Fri 30 Jan`: all open work waits on someone and the last work day before the deadline hasn't come.
+  - `Tight: could take more than 8 weeks, deadline …`: the bad case is past the horizon and the deadline is within it.
+- A member set at a time today, when today has no work time left, holds the group like one set on a later day.
+- The Projects and Goal screens also have the capture bar. Captures there go to the Inbox with no project.
+- The task screen hides the Project section when there are no projects to choose from.
+- Copy the plan didn't spell out: the goal-completion question ("N projects are still active. They stay active."), "Goal not found", "No projects yet", and "(completed)" after a completed project in the picker.
+- `tasks_parent_idx` was added beside `tasks_project_idx`, for the last-completion trigger.
+- **Locking (review F2):** the migration comment says the id-ordered locks mean the project refreshes "can't deadlock". That holds only between `sync.refresh_projects` calls. The task trigger locks a task and then its projects, while `sync.apply_project_change` locks the project first. So two batches syncing the same task and project at the same moment could deadlock. Postgres then aborts one batch. PostgREST answers with a 5xx, which the sync engine retries instead of quarantining. Narrow the comment in the next migration that redefines these functions.
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.

@@ -176,6 +176,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Unknowns:** —
 - **Risk:** Brings in years of real commitments, so it waits for backups (F-03); completed history is deliberately not imported. Free plan: the larger task count makes full refetches costly against the 5 GB/month egress, so sync moves to incremental fetch (changes since the last sync) before or with this slice.
 - **Deferred (owner, 2026-12-15):** import last, once the rest of the app is built (recurrence, notes, AI sorting), so TickTick data lands in its final shape. Decided already: task notes are kept as notes text with `- [ ]` lines as checklists; TickTick "note" items (some hold credentials) and the 💼WORK MEETINGS list (calendar copies; meetings come from screenshots, FR-035) are not imported. Still open when planned: the import source (backup file vs API vs one-off). Sizing on 2026-12-15: ~135 open items in 4 lists, 10 tags, no folders; ~40% recurring. Sync is ready for it: incremental keyset fetch and batched sends (review fixes F2/F4).
+- **Re-check after import (S-25 review F3):** Today recomputes every project's health each minute, at about open tasks × project tasks, and the project's Add tasks filter re-normalises every title on each keystroke. With the imported tasks, check that Today and Add tasks stay smooth. If not, work out each task's quadrant once per forecast context and memoise the filter.
 - **Status:** proposed
 
 ### S-04: AI auto-sort with confidence
