@@ -64,7 +64,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-19 | learned-estimates            | time a task and see estimates improve from real durations              | S-05           | FR-016, FR-026                   | done        |
 | S-20 | ready-by-forecast            | get a ready-by date range with confidence and copy it for a client     | S-19           | FR-025                           | proposed |
 | S-21 | stuck-task-decisions         | decide on a repeatedly postponed task, including an AI breakdown       | S-06           | FR-029, FR-009                   | proposed |
-| S-22 | wrap-up-and-streaks          | close the day in one tap and keep a plan streak with rest days         | S-06           | FR-030, FR-031                   | proposed |
+| S-22 | wrap-up-and-streaks          | close the day in one tap and keep a plan streak with rest days         | S-06           | FR-030, FR-031                   | in-progress |
 | S-23 | task-search                  | search all tasks                                                       | S-02           | FR-014                           | proposed |
 | S-24 | habits                       | track habits with check-ins and streaks                                | F-01, F-02     | FR-015                           | proposed |
 | S-25 | projects-goals-health        | link projects to goals and see each project's health                   | S-20           | FR-017                           | proposed |
@@ -409,7 +409,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Streak definition (all Q1 + ≥ 80% of plan) depends on the plan and postpone data from S-05/S-06.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-23: Task search
 

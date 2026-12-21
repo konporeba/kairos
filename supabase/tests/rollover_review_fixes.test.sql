@@ -20,6 +20,10 @@ values ('d7000000-0000-4000-8000-000000000001', '17000000-0000-4000-8000-0000000
         now() - interval '2 days', (select d from today_) - 1,
         jsonb_build_object('captured_at', now() - interval '2 days', 'due_date', now() - interval '2 days'),
         jsonb_build_object('captured_at', 'owner', 'due_date', 'owner'));
+-- S-22: the roll-over moves to the next work day; every day is a work day here, so these
+-- expectations (moved to today) hold on any weekday.
+insert into public.owner_settings (owner_id, work_days) select u.id, '{1,2,3,4,5,6,7}' from auth.users u
+on conflict (owner_id) do update set work_days = excluded.work_days;
 select jobs.rollover_owner('17000000-0000-4000-8000-000000000001');
 select jobs.rollover_overdue();
 select ok(

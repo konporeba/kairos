@@ -128,6 +128,10 @@ reset role;
 select is(sync.owner_follow_up_time('19000000-0000-4000-8000-000000000001'), time '07:30', 'the job reads the owner''s follow-up time');
 
 -- The roll-over leaves the overdue waiting task (Cleo, due 5 days ago) alone.
+-- S-22: the roll-over moves to the next work day; every day is a work day here, so these
+-- expectations (moved to today) hold on any weekday.
+insert into public.owner_settings (owner_id, work_days) select u.id, '{1,2,3,4,5,6,7}' from auth.users u
+on conflict (owner_id) do update set work_days = excluded.work_days;
 select jobs.rollover_owner('19000000-0000-4000-8000-000000000001');
 select is((select due_date from public.tasks where id = 'e9000000-0000-4000-8000-000000000003'),
           (select today - 5 from d), 'the roll-over skips a waiting task');

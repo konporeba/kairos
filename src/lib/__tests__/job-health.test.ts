@@ -24,6 +24,10 @@ describe('JOBS', () => {
     expect(JOBS).toContainEqual({ name: 'meeting-notes', label: 'Meeting notes', intervalMs: 10 * 60_000, graceMs: 30 * 60_000 });
   });
 
+  it('lists the close-day job (S-22): hourly with 2 h grace', () => {
+    expect(JOBS).toContainEqual({ name: 'close-day', label: 'Plan streak', intervalMs: HOUR_MS, graceMs: 2 * HOUR_MS });
+  });
+
   it('lists the reminders job (S-10)', () => {
     expect(JOBS).toContainEqual({ name: 'reminders', label: 'Reminders', intervalMs: 10 * 60_000, graceMs: 20 * 60_000 });
   });

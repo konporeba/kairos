@@ -117,6 +117,10 @@ select is((select repeat_rule from public.tasks where id = 'eb000000-0000-4000-8
 reset role;
 
 -- The roll-over moves the overdue copy (31, due two days ago) and keeps its rule.
+-- S-22: the roll-over moves to the next work day; every day is a work day here, so these
+-- expectations (moved to today) hold on any weekday.
+insert into public.owner_settings (owner_id, work_days) select u.id, '{1,2,3,4,5,6,7}' from auth.users u
+on conflict (owner_id) do update set work_days = excluded.work_days;
 select lives_ok($$ select jobs.rollover_overdue() $$, 'the roll-over runs');
 select results_eq(
   $$ select t.due_date, t.repeat_rule, p.kind from public.tasks t join public.postponements p on p.task_id = t.id

@@ -5,7 +5,7 @@ Kairos is a single-user, AI-governed task manager (spec: @context/foundation/prd
 ## Hard rules (from the PRD)
 
 - Save a capture before any AI step; an AI failure never drops or hides a task.
-- AI never overwrites a date, list or priority the owner set by hand — except the nightly overdue roll-over (FR-024), which moves an overdue due date to today, logs it in `ai_changes` with before/after, and counts it as a postponement; the owner picks another date with Move to….
+- AI never overwrites a date, list or priority the owner set by hand — except the nightly overdue roll-over (FR-024), which moves an overdue due date to today (the next work day on a rest day), logs it in `ai_changes` with before/after, and counts it as a postponement; the owner picks another date with Move to…. Closing a day (S-22) likewise gives open undated tasks captured that day the next work day as their start date, logged in `ai_changes`.
 - Log every AI change with before/after values so it can be undone.
 - The app never sends messages, places orders or pays; it only prepares them.
 - AI provider keys never ship in the app bundle; AI calls go through backend functions.

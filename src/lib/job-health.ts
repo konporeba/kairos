@@ -29,6 +29,9 @@ export const JOBS: readonly JobDefinition[] = [
   { name: 'reminders', label: 'Reminders', intervalMs: 10 * MINUTE_MS, graceMs: 20 * MINUTE_MS },
   // S-12: reads new Wispr Flow meetings and pasted notes, and turns their action items into tasks.
   { name: 'meeting-notes', label: 'Meeting notes', intervalMs: 10 * MINUTE_MS, graceMs: 30 * MINUTE_MS },
+  // S-22: closes each day after the owner's midnight (plan result, streak, freezes) and carries
+  // undated tasks captured that day to the next work day.
+  { name: 'close-day', label: 'Plan streak', intervalMs: HOUR_MS, graceMs: 2 * HOUR_MS },
 ];
 
 export type JobRun = {
