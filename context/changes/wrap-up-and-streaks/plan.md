@@ -481,6 +481,20 @@ Not destructive. Existing `day_plans` rows get empty sets, so days before launch
 - Push: `supabase/migrations/20261225110000_reminder_job.sql`, `20261228100000_follow_up_push.sql`, `supabase/functions/send-reminders/`
 - Prior plans: `context/archive/2026-12-18-ai-day-plan/`, `context/archive/2026-12-19-overdue-replan-and-postpones/`, `context/archive/2026-12-20-waiting-for-follow-ups/`
 
+## Review Addenda (2026-12-21)
+
+Changes decided while triaging `reviews/impl-review.md`. Where they differ from a phase above, they replace it.
+
+- **F1 — Move to… after a weekend roll-over.** The roll-over now runs on rest days too (Saturday moves Friday's task to Monday), so "Move to…" replaces the roll-over whose target is the task's due date when that date is today, whenever it ran. This is the rule the device already used (`todaysRollover`). Migration `20270102090000_wrap_up_review_fixes.sql`; the S-06 case in `postponements.test.sql` that expected a new postponement now expects the replacement.
+- **F2 — Opening the wrap-up.** The link or the push (`?wrapup=1`) opens the card for that day only; it closes after approval and does not carry into the next day. Once approved, the "✓ Wrapped up" line stays on Today for the day.
+- **F3 — The wrapped-up line.** "N moved to Mon" is counted from data every device has: the tasks this device still waits on, plus the tasks whose due or start date carries the wrap-up's edit stamp (the day plan's `wrapped_at` stamp). It replaces "Today shows the listed tasks under that line until sync confirms": the moved tasks just leave the plan.
+- **F4 — Q1 set.** A task's quadrant counts at the approval that first adds it to the planned set; a planned task that becomes Q1 later doesn't join the Q1 set.
+- **F5 — Owner-cleared start dates.** The wrap-up (server and device) leaves an undated task whose start date the owner cleared, as the overnight carry does; the card lists it as staying.
+- **F7 — Days off.** Today's day off uses the toggle; "Days off…" ranges start tomorrow.
+- **F9 — Device day vs settings time zone (accepted).** If the device's date differs from the time zone in settings, a wrap-up for the device's "today" can be a future day on the server; `wrapped_at` is stored but no tasks move. The overnight roll-over and carry still move them. This is the time-zone risk already accepted in S-06 (`TimeZonePrompt`).
+- **F6 — First close after deploy.** The first close scores yesterday only when its approved plan recorded planned tasks; a plan approved before this release (empty sets) is skipped, so the streak starts on the first measured day. This tightens the rule in Migration Notes.
+- **F8 — Test gap.** `wrap_up_review_fixes.test.sql` covers a never-approved work day with a freeze banked (→ freeze, streak kept).
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.
@@ -528,15 +542,15 @@ Not destructive. Existing `day_plans` rows get empty sets, so days before launch
 
 #### Automated
 
-- [x] 4.1 Migration applies: `npm run db:reset`
-- [x] 4.2 pgTAP passes: `npm run test:db`
-- [x] 4.3 Edge function tests pass: `npm run test:functions`
-- [x] 4.4 `npm test`, `npm run typecheck`, `npx expo lint` pass
+- [x] 4.1 Migration applies: `npm run db:reset` — dea71ff
+- [x] 4.2 pgTAP passes: `npm run test:db` — dea71ff
+- [x] 4.3 Edge function tests pass: `npm run test:functions` — dea71ff
+- [x] 4.4 `npm test`, `npm run typecheck`, `npx expo lint` pass — dea71ff
 
 #### Manual
 
-- [x] 4.5 With work end a few minutes ahead, the push arrives on web and opens the wrap-up card
-- [x] 4.6 After wrapping up, no push for that day
+- [x] 4.5 With work end a few minutes ahead, the push arrives on web and opens the wrap-up card — dea71ff
+- [x] 4.6 After wrapping up, no push for that day — dea71ff
 
 ### Phase 5: Production
 

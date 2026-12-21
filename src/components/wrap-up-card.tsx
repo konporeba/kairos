@@ -9,7 +9,7 @@ import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { dayLabel } from '@/lib/calendar-import';
 import type { DayPlan } from '@/lib/day-plans';
-import { ifClosedLabel, type StreakNow, wrapUpLists } from '@/lib/streak';
+import { ifClosedLabel, type StreakNow, wrappedUp, wrapUpLists } from '@/lib/streak';
 import { localDay } from '@/lib/tasks';
 
 /**
@@ -24,12 +24,15 @@ export function WrapUpCard({
   streak,
   stored,
   onClose,
+  onApproved,
 }: {
   now: Date;
   streak: StreakNow;
   stored: DayPlan | null;
   /** Shown when the card was opened on purpose (link or push) and can be put away. */
   onClose?: () => void;
+  /** After a successful approve. */
+  onApproved?: () => void;
 }) {
   const theme = useTheme();
   const { tasks, settings, saveDayPlan } = useTasks();
@@ -39,10 +42,10 @@ export function WrapUpCard({
   const to = dayLabel(lists.to);
 
   if (stored?.wrappedAt) {
-    const moved = stored.wrapMoves.length;
+    const moved = wrappedUp(stored, tasks);
     return (
       <ThemedText type="small" themeColor="textSecondary">
-        ✓ Wrapped up{moved > 0 ? ` · ${moved} moved to ${to}` : ''}
+        ✓ Wrapped up{moved.count > 0 ? ` · ${moved.count} moved to ${moved.to ? dayLabel(moved.to) : to}` : ''}
       </ThemedText>
     );
   }
@@ -51,6 +54,7 @@ export function WrapUpCard({
     try {
       await saveDayPlan(date, { wrapped_at: new Date().toISOString(), wrap_moves: lists.moves.map((m) => m.task.id) });
       setProblem(null);
+      onApproved?.();
     } catch {
       setProblem("Couldn't save on this device. Try again.");
     }

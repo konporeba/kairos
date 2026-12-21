@@ -13,6 +13,7 @@ import {
   START,
   type StreakState,
   streakNow,
+  wrappedUp,
   wrapUpDue,
   wrapUpLists,
 } from '@/lib/streak';
@@ -258,6 +259,36 @@ describe('wrapUpLists', () => {
   it('moves to tomorrow mid-week', () => {
     expect(wrapUpLists([], new Date(2027, 0, 6, 18), MON_FRI).to).toBe('2027-01-07');
   });
+
+  it('leaves an undated task whose start date the owner cleared (like the carry)', () => {
+    const cleared = task({ title: 'start cleared', capturedAt: capturedToday, fieldSource: { start_date: 'owner' } });
+    const got = wrapUpLists([cleared], now, MON_FRI);
+    expect(got.moves).toEqual([]);
+    expect(got.stays.map((t) => t.title)).toEqual(['start cleared']);
+  });
+});
+
+describe('wrappedUp', () => {
+  const stamp = new Date(2027, 0, 8, 18).toISOString();
+  const wrapped = (over: Partial<DayPlan> = {}) =>
+    plan('2027-01-08', { wrappedAt: stamp, fieldEditedAt: { wrapped_at: stamp }, ...over });
+
+  it('counts the tasks still on their way from this device', () => {
+    expect(wrappedUp(wrapped({ wrapMoves: ['a', 'b'] }), [])).toEqual({ count: 2, to: null });
+  });
+
+  it("counts synced moves by the wrap-up's own edit stamp, on any device", () => {
+    const due = task({ dueDate: '2027-01-11', fieldEditedAt: { due_date: stamp } });
+    const start = task({ startDate: '2027-01-11', fieldEditedAt: { start_date: stamp } });
+    const movedSince = task({ dueDate: '2027-01-13', fieldEditedAt: { due_date: new Date(2027, 0, 8, 19).toISOString() } });
+    const other = task({ dueDate: '2027-01-11' });
+    expect(wrappedUp(wrapped(), [due, start, movedSince, other])).toEqual({ count: 2, to: '2027-01-11' });
+  });
+
+  it('does not count a task twice while the echo and the refetch cross', () => {
+    const due = task({ dueDate: '2027-01-11', fieldEditedAt: { due_date: stamp } });
+    expect(wrappedUp(wrapped({ wrapMoves: [due.id] }), [due]).count).toBe(1);
+  });
 });
 
 describe('approvalSets', () => {
@@ -273,8 +304,17 @@ describe('approvalSets', () => {
     const filler = task({ important: true });
     const movedOut = 'gone-to-tomorrow';
     const result: Pick<DayPlanResult, 'date' | 'slots'> = { date: '2027-01-08', slots: [slot(q1), slot(plain), slot(filler, true)] };
-    const stored = plan('2027-01-08', { plannedIds: [movedOut, q1.id], q1Ids: [] });
+    const stored = plan('2027-01-08', { plannedIds: [movedOut], q1Ids: [] });
     expect(approvalSets(result, now, stored)).toEqual({ planned_ids: [movedOut, q1.id, plain.id], q1_ids: [q1.id] });
+  });
+
+  it('keeps the quadrant a task was approved in: one that became Q1 later does not join the Q1 set', () => {
+    const nowQ1 = task({ important: true, urgent: true, dueDate: '2027-01-08' });
+    const stored = plan('2027-01-08', { plannedIds: [nowQ1.id], q1Ids: [] });
+    expect(approvalSets({ date: '2027-01-08', slots: [slot(nowQ1)] }, now, stored)).toEqual({
+      planned_ids: [nowQ1.id],
+      q1_ids: [],
+    });
   });
 
   it("ignores another day's stored plan", () => {

@@ -1,5 +1,5 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BuildVersion } from '@/components/build-version';
@@ -74,15 +74,17 @@ export default function TodayScreen() {
   );
   const streak = useStreak(now);
   const [streakOpen, setStreakOpen] = useState(false);
-  // The wrap-up shows by itself from an hour before work end; the link or its push (?wrapup=1) opens it any time.
+  // The wrap-up shows by itself from an hour before work end; the link or its push (?wrapup=1)
+  // opens it for that day only. Once approved, its one-line summary stays for the day.
   const { wrapup } = useLocalSearchParams<{ wrapup?: string }>();
-  const [wrapAsked, setWrapAsked] = useState(false);
-  const wrapForced = wrapAsked || wrapup === '1';
-  const wrapShown = wrapForced || wrapUpDue(now, plan.hours.workEnd, streak);
-  const closeWrap = () => {
-    setWrapAsked(false);
-    if (wrapup) router.setParams({ wrapup: undefined });
-  };
+  const [wrapAskedOn, setWrapAskedOn] = useState<string | null>(null);
+  if (wrapup === '1' && wrapAskedOn !== date) setWrapAskedOn(date);
+  useEffect(() => {
+    if (wrapup === '1') router.setParams({ wrapup: undefined });
+  }, [wrapup]);
+  const wrapForced = wrapAskedOn === date;
+  const wrapShown = wrapForced || !!stored?.wrappedAt || wrapUpDue(now, plan.hours.workEnd, streak);
+  const closeWrap = () => setWrapAskedOn(null);
   const week = useWeekPlan(now, undefined, plan);
   const weekNew = weekPlan?.approvedAt ? week.newTaskIds.length : 0;
   const over = dayIsOver(plan, now);
@@ -144,7 +146,13 @@ export default function TodayScreen() {
           <DueNow now={now} />
           <FollowUps now={now} />
           {wrapShown ? (
-            <WrapUpCard now={now} streak={streak} stored={stored} onClose={wrapForced ? closeWrap : undefined} />
+            <WrapUpCard
+              now={now}
+              streak={streak}
+              stored={stored}
+              onClose={wrapForced ? closeWrap : undefined}
+              onApproved={closeWrap}
+            />
           ) : null}
           <OverloadBanner day={overload.day} week={overload.week} />
           <CalendarImport date={date} />
@@ -171,7 +179,7 @@ export default function TodayScreen() {
             </ThemedText>
           </Link>
           {!wrapShown ? (
-            <Pressable role="button" accessibilityHint="Close the day: what's done, what moves to the next work day" onPress={() => setWrapAsked(true)}>
+            <Pressable role="button" accessibilityHint="Close the day: what's done, what moves to the next work day" onPress={() => setWrapAskedOn(date)}>
               <ThemedText type="small" style={{ color: theme.accent }}>
                 {stored?.wrappedAt ? '✓ Wrapped up' : 'Wrap up'}
               </ThemedText>

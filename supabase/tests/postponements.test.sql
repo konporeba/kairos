@@ -193,7 +193,8 @@ select is(
 
 reset role;
 
--- A roll-over from an earlier day: moving the task later now is a new postponement.
+-- A roll-over from an earlier day (a weekend, S-22) that still sits on today: Move to… replaces it,
+-- as the device offers (todaysRollover matches on the target date, not on when it ran).
 update public.postponements set created_at = now() - interval '1 day' where task_id = 'd6000000-0000-4000-8000-000000000002';
 
 set local role authenticated;
@@ -203,9 +204,9 @@ select public.apply_changes(jsonb_build_array(
     'edited_at', now() + interval '1 hour', 'source', 'owner', 'fields', jsonb_build_object('due_date', (select d from today_) + 2))
 ));
 select results_eq(
-  $$ select kind, to_date - from_date from public.postponements where task_id = 'd6000000-0000-4000-8000-000000000002' order by created_at $$,
-  $$ values ('auto', 3), ('owner', 2) $$,
-  'moving a task rolled over on an earlier day adds an owner postponement'
+  $$ select kind, to_date - from_date, rescheduled_at is not null from public.postponements where task_id = 'd6000000-0000-4000-8000-000000000002' order by created_at $$,
+  $$ values ('auto', 5, true) $$,
+  'Move to… on a task rolled over on an earlier day to today replaces that roll-over'
 );
 
 -- Move to… only applies while the task sits on the roll-over's date: a second move later is new.

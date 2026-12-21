@@ -12,7 +12,8 @@
 //   - Streak: hit +1, miss → 0, the others keep it. Freezes start at 2, max 2; every 5 hits earn
 //     one back.
 // The wrap-up's lists mirror sync.wrap_up: open tasks due on or before today, and undated tasks
-// captured today, move to the next work day; tasks with a start date stay on Today.
+// captured today (unless the owner cleared their start date), move to the next work day; the
+// others stay on Today.
 import type { DayPlan } from '@/lib/day-plans';
 import type { DayPlanResult } from '@/lib/day-plan';
 import { newestFirst, type Outcome, type PlanDay } from '@/lib/plan-days';
@@ -152,7 +153,7 @@ export type WrapUpMove<T extends Task> = { task: T; kind: 'due' | 'start' };
 export type WrapUpLists<T extends Task> = {
   /** Completed today. */
   done: T[];
-  /** Move to `to`: dated tasks due today or before (due date), undated ones captured today (start date). */
+  /** Move to `to`: dated tasks due today or before (due date), undated ones captured today (start date), except a start date the owner cleared. */
   moves: WrapUpMove<T>[];
   /** Open tasks that stay on Today on their own (a start date, no due date on or before today). */
   stays: T[];
@@ -174,7 +175,13 @@ export function wrapUpLists<T extends Task>(tasks: T[], now: Date, workDays: rea
     }
     if (task.waitingFor !== null) continue;
     if (task.dueDate != null && task.dueDate <= date) moves.push({ task, kind: 'due' });
-    else if (task.dueDate == null && task.startDate == null && dayOf(task.capturedAt) === date) moves.push({ task, kind: 'start' });
+    else if (
+      task.dueDate == null &&
+      task.startDate == null &&
+      task.fieldSource.start_date !== 'owner' &&
+      dayOf(task.capturedAt) === date
+    )
+      moves.push({ task, kind: 'start' });
     else stays.push(task);
   }
   return { done, moves, stays, to: nextWorkDay(addDays(date, 1), workDays) };
@@ -183,7 +190,8 @@ export function wrapUpLists<T extends Task>(tasks: T[], now: Date, workDays: rea
 /**
  * What an approval adds to the day's commitments: the stored sets plus every task with a time
  * slot now (fixed, pinned or by rule; not fillers, not "Doesn't fit today"), and the Q1 ones
- * among them. Never removes a task.
+ * among the tasks this approval adds: a task already planned keeps the quadrant it was approved
+ * in. Never removes a task.
  */
 export function approvalSets(
   result: Pick<DayPlanResult, 'date' | 'slots'>,
@@ -195,10 +203,37 @@ export function approvalSets(
   const planned = [...(own?.plannedIds ?? [])];
   const q1 = [...(own?.q1Ids ?? [])];
   for (const task of slotted) {
-    if (!planned.includes(task.id)) planned.push(task.id);
+    if (planned.includes(task.id)) continue;
+    planned.push(task.id);
     if (quadrantOf(task, now).quadrant === 1 && !q1.includes(task.id)) q1.push(task.id);
   }
   return { planned_ids: planned, q1_ids: q1 };
+}
+
+/**
+ * What an approved wrap-up moved, from data every device has: the tasks still waiting for the
+ * server (wrapMoves, this device only) and the tasks whose due or start date carries the wrap-up's
+ * own edit stamp (sync.wrap_up stamps its moves with the change's time, which is also the day
+ * plan's wrapped_at stamp). `to` is the day they went to, when known. A task moved again since
+ * drops out.
+ */
+export function wrappedUp<T extends Task>(stored: DayPlan, tasks: T[]): { count: number; to: string | null } {
+  const stamp = stored.fieldEditedAt.wrapped_at;
+  const at = stamp ? Date.parse(stamp) : NaN;
+  const ids = new Set(stored.wrapMoves);
+  let to: string | null = null;
+  for (const task of tasks) {
+    const due = task.fieldEditedAt.due_date;
+    const start = task.fieldEditedAt.start_date;
+    if (due && Date.parse(due) === at && task.dueDate) {
+      ids.add(task.id);
+      to ??= task.dueDate;
+    } else if (start && Date.parse(start) === at && task.startDate) {
+      ids.add(task.id);
+      to ??= task.startDate;
+    }
+  }
+  return { count: ids.size, to };
 }
 
 /** Minutes before the work day ends that the wrap-up card appears on Today. */

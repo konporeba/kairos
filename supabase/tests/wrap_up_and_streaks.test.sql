@@ -294,10 +294,11 @@ select results_eq(
   'the 5th hit earns a freeze back'
 );
 
--- Owner 4: five hits with a full bank stay at 2 freezes.
-insert into public.day_plans (id, owner_id, plan_date, approved_at)
+-- Owner 4: five hits with a full bank stay at 2 freezes. (Each plan records a planned task, as
+-- the first close needs one; it doesn't exist, so nothing counts as planned: a hit.)
+insert into public.day_plans (id, owner_id, plan_date, approved_at, planned_ids)
 select ('a2f00000-0000-4000-8000-00000000000' || g)::uuid, '22000000-0000-4000-8000-000000000004',
-       ('2027-02-0' || g)::date, now()
+       ('2027-02-0' || g)::date, now(), array['2f400000-0000-4000-8000-000000000000']::uuid[]
 from generate_series(1, 5) g;
 select jobs.close_owner_days('22000000-0000-4000-8000-000000000004', '2027-02-02');
 select jobs.close_owner_days('22000000-0000-4000-8000-000000000004', '2027-02-06');
