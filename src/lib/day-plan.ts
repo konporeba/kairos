@@ -21,7 +21,7 @@ import type { Estimate } from '@/lib/estimates';
 import { type Meeting, meetingsOn } from '@/lib/meetings';
 import { type Quadrant, quadrantOf } from '@/lib/priority';
 import { DEFAULT_HOURS, hhmm, minutesOf, type Settings } from '@/lib/settings';
-import { localDay, type Task, todayTasks } from '@/lib/tasks';
+import { type EstimateSource, localDay, type Task, todayTasks } from '@/lib/tasks';
 import { isWaiting } from '@/lib/waiting';
 
 /** Minutes a task without a duration is planned for. */
@@ -124,9 +124,22 @@ export function taskLength(
   task: Task,
   estimate?: Estimate | null,
 ): { minutes: number; estimated: boolean; learned: boolean } {
-  if (task.durationMinutes && task.durationMinutes > 0) return { minutes: task.durationMinutes, estimated: false, learned: false };
-  if (estimate) return { minutes: estimate.minutes, estimated: true, learned: true };
-  return { minutes: DEFAULT_TASK_MINUTES, estimated: true, learned: false };
+  const { minutes, source } = estimateInForce(task, estimate);
+  return { minutes, estimated: source !== 'owner', learned: source === 'learned' };
+}
+
+/**
+ * The length a task is planned with and where it came from: the owner's duration, else the
+ * learned estimate (S-19), else the 30-minute default. Stored with a completion (S-26), so
+ * reports compare the time taken with what was planned.
+ */
+export function estimateInForce(
+  task: Pick<Task, 'durationMinutes'>,
+  estimate?: Estimate | null,
+): { minutes: number; source: EstimateSource } {
+  if (task.durationMinutes && task.durationMinutes > 0) return { minutes: task.durationMinutes, source: 'owner' };
+  if (estimate) return { minutes: estimate.minutes, source: 'learned' };
+  return { minutes: DEFAULT_TASK_MINUTES, source: 'default' };
 }
 
 /** `taskLength` with a planner's estimates. */

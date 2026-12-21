@@ -42,7 +42,7 @@ function task(over: Partial<Task> = {}): Task {
     reminders: [],
     repeatRule: null,
     repeatFrom: 'due',
-    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null,
+    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null,
     capturedAt: at(14, 9),
     fieldEditedAt: {},
     fieldSource: {},
@@ -406,6 +406,37 @@ describe('project (S-25)', () => {
     });
     expect(taskEntity.mayApply?.(task(), 'project_id', link('ai'), {})).toBe(false);
     expect(taskEntity.mayApply?.(task(), 'project_id', link('owner'), {})).toBe(true);
+  });
+});
+
+describe('completion estimate (S-26)', () => {
+  it('is read cleaned from the server, and older device rows have none', () => {
+    const base = { id: 't', title: 'T', raw_input: 'T', due_date: null, due_time: null, completed_at: null, deleted_at: null, captured_at: at(15, 9), field_edited_at: {} };
+    expect(taskFromRow({ ...base, completed_estimate_minutes: 45, completed_estimate_source: 'learned' })).toMatchObject({
+      completedEstimateMinutes: 45,
+      completedEstimateSource: 'learned',
+    });
+    expect(taskFromRow({ ...base, completed_estimate_source: 'guess' })).toMatchObject({
+      completedEstimateMinutes: null,
+      completedEstimateSource: null,
+    });
+    const old = { ...task() } as Partial<Task>;
+    delete old.completedEstimateMinutes;
+    delete old.completedEstimateSource;
+    expect(taskEntity.normalise(old as Task)).toMatchObject({ completedEstimateMinutes: null, completedEstimateSource: null });
+    const stored = task({ completedEstimateMinutes: 30, completedEstimateSource: 'default' });
+    expect(taskEntity.normalise(stored)).toBe(stored);
+  });
+
+  it('only the owner\'s device sets it', () => {
+    const snap = (source: 'owner' | 'ai') => ({
+      id: 'c', entity: 'task' as const, row_id: 't', edited_at: at(15, 9), source,
+      fields: { completed_estimate_minutes: 45, completed_estimate_source: 'owner' },
+    });
+    for (const field of ['completed_estimate_minutes', 'completed_estimate_source']) {
+      expect(taskEntity.mayApply?.(task(), field, snap('ai'), {})).toBe(false);
+      expect(taskEntity.mayApply?.(task(), field, snap('owner'), {})).toBe(true);
+    }
   });
 });
 

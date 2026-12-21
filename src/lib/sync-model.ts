@@ -8,7 +8,7 @@
 export type Source = 'owner' | 'ai';
 
 /** Kinds of data that sync. */
-export type EntityName = 'task' | 'folder' | 'list' | 'tag' | 'ai_change' | 'setting' | 'meeting' | 'day_plan' | 'postponement' | 'week_plan' | 'meeting_note' | 'time_entry' | 'plan_day' | 'ready_by_share' | 'goal' | 'project';
+export type EntityName = 'task' | 'folder' | 'list' | 'tag' | 'ai_change' | 'setting' | 'meeting' | 'day_plan' | 'postponement' | 'week_plan' | 'meeting_note' | 'time_entry' | 'plan_day' | 'ready_by_share' | 'goal' | 'project' | 'report_takeaway';
 
 /** One queued change; mirrors the apply_changes change shape. `id` identifies the change itself. */
 export type Change = {
