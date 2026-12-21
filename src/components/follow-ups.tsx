@@ -2,10 +2,10 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { showUndo } from '@/components/undo-toast';
+import { PICK_MS, showActions, showUndo } from '@/components/undo-toast';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { doneMessage } from '@/hooks/use-complete-task';
+import { doneMessage, timePicks } from '@/hooks/use-complete-task';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDay, localDay, type PendingTask, type TaskFields } from '@/lib/tasks';
@@ -19,7 +19,7 @@ import { FOLLOW_UP_DAYS, type FollowUpAction, followUpFields, followUpLabel, fol
  */
 export function FollowUps({ now }: { now: Date }) {
   const theme = useTheme();
-  const { tasks, update, complete, remove } = useTasks();
+  const { tasks, update, complete, remove, logTime } = useTasks();
   const today = localDay(now);
   const due = useMemo(() => followUpsDue(tasks, today), [tasks, today]);
 
@@ -28,12 +28,17 @@ export function FollowUps({ now }: { now: Date }) {
   // "Got it": done, with Undo (a repeating task's next copy is removed again).
   const gotIt = async (task: PendingTask) => {
     const result = await complete(task.id, true);
-    showUndo(`Got it · ${doneMessage(result)}`, () =>
+    const undo = () =>
       void (async () => {
         if (result.spawnedId) await remove(result.spawnedId);
         await update(task.id, { completed_at: null, board_status: task.boardStatus });
-      })(),
-    );
+      })();
+    const picks = timePicks(task.id, result, logTime);
+    if (picks.length > 0) {
+      showActions(`Got it · ${doneMessage(result)} · how long did it take?`, [...picks, { label: 'Undo', run: undo }], PICK_MS);
+    } else {
+      showUndo(`Got it · ${doneMessage(result)}`, undo);
+    }
   };
 
   const act = (task: PendingTask, action: FollowUpAction) => {

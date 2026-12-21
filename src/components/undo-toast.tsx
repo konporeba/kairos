@@ -5,12 +5,14 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-type ToastAction = { label: string; run: () => void };
+export type ToastAction = { label: string; run: () => void };
 type UndoOffer = { key: number; message: string; actions: ToastAction[] };
 
 const UNDO_MS = 5_000;
 /** A question stays a little longer than a plain Undo. */
 const ASK_MS = 8_000;
+/** Quick picks ("How long did this take?") need time to read. */
+export const PICK_MS = 15_000;
 
 // One offer at a time for the whole app, so every screen shows the same toast.
 let offer: UndoOffer | null = null;
@@ -44,9 +46,9 @@ export function showUndo(message: string, undo: () => void) {
   show(message, [{ label: 'Undo', run: undo }], UNDO_MS);
 }
 
-/** Shows a message with its own buttons (e.g. "Complete all", "Undo") for 8 s. */
-export function showActions(message: string, actions: ToastAction[]) {
-  show(message, actions, ASK_MS);
+/** Shows a message with its own buttons (e.g. "Complete all", "Undo"), for 8 s unless `ms` says otherwise. */
+export function showActions(message: string, actions: ToastAction[], ms = ASK_MS) {
+  show(message, actions, ms);
 }
 
 /** The current offer (Undo or other buttons), if any; rendered above the capture field. */
@@ -54,29 +56,37 @@ export function UndoToast() {
   const theme = useTheme();
   const current = useSyncExternalStore(subscribe, () => offer, () => offer);
   if (!current) return null;
+  // Many buttons (quick picks) wrap below the message instead of squeezing it.
+  const many = current.actions.length > 2;
 
   return (
     <View
       role="alert"
-      style={[styles.toast, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
-      <ThemedText type="small" style={styles.text}>
+      style={[
+        styles.toast,
+        many && styles.stacked,
+        { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected },
+      ]}>
+      <ThemedText type="small" style={many ? undefined : styles.text}>
         {current.message}
       </ThemedText>
-      {current.actions.map((action) => (
-        <Pressable
-          key={action.label}
-          role="button"
-          hitSlop={8}
-          onPress={() => {
-            if (timer) clearTimeout(timer);
-            set(null);
-            action.run();
-          }}>
-          <ThemedText type="smallBold" style={{ color: theme.accent }}>
-            {action.label}
-          </ThemedText>
-        </Pressable>
-      ))}
+      <View style={[styles.actions, many && styles.wrap]}>
+        {current.actions.map((action) => (
+          <Pressable
+            key={action.label}
+            role="button"
+            hitSlop={8}
+            onPress={() => {
+              if (timer) clearTimeout(timer);
+              set(null);
+              action.run();
+            }}>
+            <ThemedText type="smallBold" style={{ color: theme.accent }}>
+              {action.label}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
@@ -95,5 +105,19 @@ const styles = StyleSheet.create({
   },
   text: {
     flex: 1,
+  },
+  stacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: Spacing.two,
+  },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  wrap: {
+    flexWrap: 'wrap',
+    rowGap: Spacing.two,
   },
 });

@@ -31,7 +31,7 @@ import type { Tag, TagFields } from '@/lib/tags';
 import { keepGap, nextDue, parseRepeat } from '@/lib/recurrence';
 import { idSet, localDay, type PendingTask, type Task, type TaskFields, waitingName } from '@/lib/tasks';
 import { type WeekPlan, type WeekPlanFields, weekPlanOf } from '@/lib/week-plans';
-import { entryMinutes, openTimer, runMinutes, type TimeEntry } from '@/lib/time-entries';
+import { elapsedMinutes, entryMinutes, openTimer, runMinutes, TIMER_CAP_MINUTES, type TimeEntry, timeSpent } from '@/lib/time-entries';
 import { randomUuid } from '@/lib/uuid';
 import { defaultFollowUp, waitingFields } from '@/lib/waiting';
 
@@ -45,6 +45,10 @@ export type CompleteResult = {
   subtaskIds?: string[];
   /** The task repeated, but its series has ended (past "Ends on"). */
   ended?: boolean;
+  /** Minutes on the task's stopped timer runs, after this completion stopped its timer (S-19); set when > 0. */
+  timerMinutes?: number;
+  /** The run this completion stopped had passed 4 hours, so it counts as 4 hours. */
+  timerCapped?: boolean;
 };
 
 /** Fields a repeat copy takes over with the source that set them (the AI's sorting stays the AI's). */
@@ -760,8 +764,26 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       }
       await ready;
       const original = visible.task.find((t) => t.id === id);
-      const { specs, result } =
-        original && !original.completedAt && !original.deletedAt ? nextCopy(original) : { specs: [], result: {} };
+      const completing = original !== undefined && !original.completedAt && !original.deletedAt;
+      const { specs, result } = completing ? nextCopy(original) : { specs: [], result: {} as CompleteResult };
+      // Completing stops a timer running on the task or one of its subtasks (S-19), in the same
+      // step, so the toast can offer the timer total. A run past 4 hours ends at the 4-hour mark.
+      const open = completing ? openTimer(visible.time_entry) : null;
+      const openTask = open ? visible.task.find((t) => t.id === open.taskId) : undefined;
+      let closed: TimeEntry | null = null;
+      if (open && (open.taskId === id || openTask?.parentId === id)) {
+        const at = now();
+        const capped = elapsedMinutes(open, at) > TIMER_CAP_MINUTES;
+        const end = capped ? new Date(Date.parse(open.startedAt) + TIMER_CAP_MINUTES * 60_000) : at;
+        closed = { ...open, endedAt: end.toISOString() };
+        specs.push({ entity: 'time_entry', rowId: open.id, fields: { ended_at: closed.endedAt } });
+        if (capped && open.taskId === id) result.timerCapped = true;
+      }
+      if (completing) {
+        const entries = closed ? visible.time_entry.map((e) => (e.id === closed.id ? closed : e)) : visible.time_entry;
+        const minutes = timeSpent(id, entries);
+        if (minutes > 0) result.timerMinutes = minutes;
+      }
       await enqueueMany([
         ...specs,
         { entity: 'task', rowId: id, fields: (editedAt) => ({ completed_at: editedAt }), names: ['completed_at'] },

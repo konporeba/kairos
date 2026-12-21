@@ -440,33 +440,33 @@ Compute estimates from actual times. Plans use them for tasks you haven't sized,
 
 #### Automated
 
-- [x] 2.1 Unit tests pass, including formatting helpers and the long-run decision
-- [x] 2.2 Type checking passes
-- [x] 2.3 Linting passes
-- [x] 2.4 Web build succeeds
+- [x] 2.1 Unit tests pass, including formatting helpers and the long-run decision — d4d92af
+- [x] 2.2 Type checking passes — d4d92af
+- [x] 2.3 Linting passes — d4d92af
+- [x] 2.4 Web build succeeds — d4d92af
 
 #### Manual
 
-- [x] 2.5 A timer survives closing and reopening the app
-- [x] 2.6 Starting a second timer stops the first, with the toast
-- [x] 2.7 Today bar shows, stops and opens the task
-- [x] 2.8 Long-run prompt records the expected minutes
+- [x] 2.5 A timer survives closing and reopening the app — d4d92af
+- [x] 2.6 Starting a second timer stops the first, with the toast — d4d92af
+- [x] 2.7 Today bar shows, stops and opens the task — d4d92af
+- [x] 2.8 Long-run prompt records the expected minutes — d4d92af
 
 ### Phase 3: "How long did this take?"
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass, including completion stops the timer and newest-answer-wins
-- [ ] 3.2 Type checking passes
-- [ ] 3.3 Linting passes
-- [ ] 3.4 Web build succeeds
+- [x] 3.1 Unit tests pass, including completion stops the timer and newest-answer-wins
+- [x] 3.2 Type checking passes
+- [x] 3.3 Linting passes
+- [x] 3.4 Web build succeeds
 
 #### Manual
 
-- [ ] 3.5 Timed completion offers the timer total, stops the timer and records a picked answer
-- [ ] 3.6 Stopping then completing still shows the picks; untimed completion shows none
-- [ ] 3.7 Ignoring the toast writes nothing; Undo still works
-- [ ] 3.8 "Other" opens Time spent ready to type
+- [x] 3.5 Timed completion offers the timer total, stops the timer and records a picked answer
+- [x] 3.6 Stopping then completing still shows the picks; untimed completion shows none
+- [x] 3.7 Ignoring the toast writes nothing; Undo still works
+- [x] 3.8 "Other" opens Time spent ready to type
 
 ### Phase 4: Learned estimates
 

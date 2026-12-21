@@ -51,7 +51,8 @@ function goBack() {
 
 export default function TaskDetailScreen() {
   const theme = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // focus=time: opened from the completion toast's "Other", to type how long it took (S-19).
+  const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
   const { tasks, loaded } = useTasks();
   const task = tasks.find((t) => t.id === id && !t.deletedAt);
   // Bumped after "Sort with AI" so the form starts again from the sorted task.
@@ -66,7 +67,12 @@ export default function TaskDetailScreen() {
           </ThemedText>
         </Pressable>
         {!loaded ? null : task ? (
-          <TaskEditor key={`${task.id}:${version}`} task={task} onSorted={() => setVersion((v) => v + 1)} />
+          <TaskEditor
+            key={`${task.id}:${version}`}
+            task={task}
+            focusTimeSpent={focus === 'time'}
+            onSorted={() => setVersion((v) => v + 1)}
+          />
         ) : (
           <ThemedView style={styles.section}>
             <ThemedText type="subtitle">Task not found</ThemedText>
@@ -178,7 +184,7 @@ function parseKeywords(text: string): string[] {
   return out;
 }
 
-function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => void }) {
+function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; focusTimeSpent: boolean; onSorted: () => void }) {
   const theme = useTheme();
   const { update, remove, restore, folders, lists, tasks, tags, createTag, taskById, aiChanges, sortWithAi, settings } = useTasks();
   const aiFields = aiFieldsOf(task, aiChanges);
@@ -574,7 +580,7 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
         ) : null}
       </View>
 
-      <TaskTimer task={task} />
+      <TaskTimer task={task} focusTimeSpent={focusTimeSpent} />
 
       {error ? (
         <ThemedText type="small" role="alert" style={{ color: theme.accent }}>

@@ -1622,6 +1622,39 @@ describe('Timers and time answers (S-19)', () => {
     sync.stop();
   });
 
+  it('completing a task stops its timer (or a subtask\'s) and reports the timer total', async () => {
+    const clock = { now: at(9) };
+    const { sync } = await engine(clock);
+    const id = (await sync.capture('Fix the boiler')) as string;
+    await sync.logTime(id, 99); // An answer is not timer time.
+    await sync.startTimer(id);
+    clock.now = at(9, 25);
+    expect(await sync.complete(id, true)).toEqual({ timerMinutes: 25 });
+    expect(sync.getState().timeEntries.find((e) => e.kind === 'timer')?.endedAt).toBe(at(9, 25).toISOString());
+    // Undo leaves the stopped run; completing again adds nothing.
+    await sync.complete(id, false);
+    expect(await sync.complete(id, true)).toEqual({ timerMinutes: 25 });
+
+    const parent = (await sync.capture('Move house')) as string;
+    const child = (await sync.capture('Pack books', [], { parentId: parent })) as string;
+    await sync.startTimer(child);
+    clock.now = at(10);
+    expect(await sync.complete(parent, true)).toEqual({});
+    expect(sync.getState().timeEntries.filter((e) => e.kind === 'timer' && e.endedAt === null)).toEqual([]);
+
+    // A forgotten timer ends at the 4-hour mark.
+    const other = (await sync.capture('Write report')) as string;
+    await sync.startTimer(other);
+    clock.now = at(23);
+    expect(await sync.complete(other, true)).toEqual({ timerMinutes: 240, timerCapped: true });
+    expect(sync.getState().timeEntries.find((e) => e.taskId === other)?.endedAt).toBe(at(14).toISOString());
+
+    // No timer time: nothing extra.
+    const plain = (await sync.capture('Call Anna')) as string;
+    expect(await sync.complete(plain, true)).toEqual({});
+    sync.stop();
+  });
+
   it('logs an answer; minutes outside 1–1440 are refused', async () => {
     const { sync } = await engine({ now: at(10) });
     expect(await sync.logTime(A, 45)).toBe(true);
