@@ -69,8 +69,14 @@ const failure = (r: DeviceResult) => (r.status ? [r.status, r.reason].filter(Boo
 
 // --- Sweep: deliver what the reminders job claimed --------------------------------------------
 
-/** kind: a task reminder (S-10), a waiting task's follow-up (S-11) or the end-of-day wrap-up (S-22, no task). */
-export type Claim = { id: number; owner_id: string; task_id: string | null; kind: 'reminder' | 'follow_up' | 'wrap_up'; fire_at: string };
+/**
+ * kind: a task reminder (S-10), a waiting task's follow-up (S-11), the end-of-day wrap-up (S-22,
+ * no task) or the weekly summary (S-27, no task).
+ */
+export type Claim = { id: number; owner_id: string; task_id: string | null; kind: 'reminder' | 'follow_up' | 'wrap_up' | 'weekly_summary'; fire_at: string };
+
+/** The week's review row as the weekly-summary push needs it (S-27). */
+export type WeeklyReviewState = { finished: boolean; figures: unknown };
 
 /** A day's wrap-up state (S-22): already wrapped up, or a day off. */
 export type WrapUpState = { wrapped: boolean; dayOff: boolean };
@@ -91,6 +97,8 @@ export type SweepDeps = SendDeps & {
   tasks(ids: string[]): Promise<ReminderTask[]>;
   /** The owner's day plan for a date: whether it was wrapped up or marked off (S-22). */
   wrapUpState(owner: string, date: string): Promise<WrapUpState>;
+  /** The owner's weekly review row for a week (Monday "YYYY-MM-DD"), or null when there is none (S-27). */
+  weeklyReview(owner: string, weekStart: string): Promise<WeeklyReviewState | null>;
   timeZone(owner: string): Promise<string | undefined>;
   /** 'claimed' leaves it for the job to retry (it gives up after 3 attempts). */
   finish(id: number, status: 'sent' | 'claimed', detail: string): Promise<void>;
@@ -139,6 +147,44 @@ export function wrapUpNotification(day: string, appUrl: string): Notification {
     body: "See what's done and move the rest to your next work day.",
     navigate: `${appUrl}/?wrapup=1`,
     tag: `wrap-up-${day}`,
+  };
+}
+
+/** The Monday of the Mon–Sun week holding a day ("YYYY-MM-DD"). */
+export function weekStartOf(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const iso = new Date(Date.UTC(y, m - 1, d)).getUTCDay() || 7;
+  return addDay(day, 1 - iso);
+}
+
+const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+
+/**
+ * The weekly summary's headline from its figures (S-27), the same words as `headline` on the
+ * device (src/lib/weekly-review.ts): "Week of 4 Jan: 23 done · plan hit 4/5 days · 6 slipped".
+ * The plan part needs a closed day with an approved plan, the slipped part a slipped task.
+ */
+export function weeklyHeadline(figures: unknown): string {
+  const f = (figures ?? {}) as Record<string, unknown>;
+  const planned = (f.planned ?? {}) as Record<string, unknown>;
+  const start = typeof f.week_start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f.week_start) ? f.week_start : null;
+  const parts = [`${count(f.completed)} done`];
+  const judged = count(planned.hit) + count(planned.missed);
+  if (judged > 0) parts.push(`plan hit ${count(planned.hit)}/${judged} days`);
+  if (count(f.slipped_total) > 0) parts.push(`${count(f.slipped_total)} slipped`);
+  if (!start) return parts.join(' · ');
+  const [y, m, d] = start.split('-').map(Number);
+  const label = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return `Week of ${label}: ${parts.join(' · ')}`;
+}
+
+/** "Weekly review" (S-27): the week's headline; opens the review. One per week (its tag). */
+export function weeklySummaryNotification(weekStart: string, figures: unknown, appUrl: string): Notification {
+  return {
+    title: 'Weekly review',
+    body: `${weeklyHeadline(figures)}. Review and plan next week.`,
+    navigate: `${appUrl}/weekly-review`,
+    tag: `weekly-review-${weekStart}`,
   };
 }
 
@@ -193,20 +239,33 @@ export async function sweepReminders(deps: SweepDeps): Promise<SweepReport> {
     const tally = owners.get(claim.owner_id) ?? { sent: 0, retry: 0, partial: 0 };
     owners.set(claim.owner_id, tally);
     try {
-      if (claim.kind === 'wrap_up') {
-        // The owner's day, not a task's: skipped when it was wrapped up or marked off since.
+      if (claim.kind === 'wrap_up' || claim.kind === 'weekly_summary') {
+        // The owner's day or week, not a task's: skipped when it was wrapped up or marked off
+        // since (wrap-up), or when the week's review is already finished (weekly summary).
         const day = dayIn(claim.fire_at, await deps.timeZone(claim.owner_id));
-        const state = await deps.wrapUpState(claim.owner_id, day);
-        if (state.wrapped || state.dayOff) {
-          await deps.finish(claim.id, 'sent', 'Skipped: the day is already wrapped up or off');
-          report.skipped++;
-          continue;
+        let n: Notification;
+        let topic: string;
+        if (claim.kind === 'wrap_up') {
+          const state = await deps.wrapUpState(claim.owner_id, day);
+          if (state.wrapped || state.dayOff) {
+            await deps.finish(claim.id, 'sent', 'Skipped: the day is already wrapped up or off');
+            report.skipped++;
+            continue;
+          }
+          n = wrapUpNotification(day, deps.appUrl);
+          topic = `w${day.replace(/-/g, '')}`;
+        } else {
+          const week = weekStartOf(day);
+          const review = await deps.weeklyReview(claim.owner_id, week);
+          if (!review || review.finished) {
+            await deps.finish(claim.id, 'sent', review ? 'Skipped: the review is already finished' : 'Skipped: no summary for the week');
+            report.skipped++;
+            continue;
+          }
+          n = weeklySummaryNotification(week, review.figures, deps.appUrl);
+          topic = `s${week.replace(/-/g, '')}`;
         }
-        const results = await sendToOwner(deps, claim.owner_id, wrapUpNotification(day, deps.appUrl), {
-          ttl: 3600,
-          urgency: 'normal',
-          topic: `w${day.replace(/-/g, '')}`,
-        });
+        const results = await sendToOwner(deps, claim.owner_id, n, { ttl: 3600, urgency: 'normal', topic });
         const delivered = results.filter((r) => r.ok).length;
         if (delivered > 0 || results.every((r) => r.gone)) {
           await deps.finish(claim.id, 'sent', delivered > 0 ? `Delivered to ${delivered} of ${results.length} devices` : 'No devices: shown on Today only');

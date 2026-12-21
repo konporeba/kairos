@@ -32,6 +32,9 @@ export const JOBS: readonly JobDefinition[] = [
   // S-22: closes each day after the owner's midnight (plan result, streak, freezes) and carries
   // undated tasks captured that day to the next work day.
   { name: 'close-day', label: 'Plan streak', intervalMs: HOUR_MS, graceMs: 2 * HOUR_MS },
+  // S-27: makes the weekly summary at the owner's review day and time and pushes it; checks every
+  // 5 minutes, writes a heartbeat on the hour.
+  { name: 'weekly-summary', label: 'Weekly summary', intervalMs: HOUR_MS, graceMs: 2 * HOUR_MS },
 ];
 
 export type JobRun = {
