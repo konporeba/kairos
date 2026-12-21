@@ -83,6 +83,13 @@ export function activePromise<T extends ReadyByShare>(taskId: string, shares: re
  */
 export type PromiseStatus = 'on-track' | 'tight' | 'at-risk' | 'missed';
 
+/** The last work day before `day`: when to warn that someone else still holds the work up. */
+export function lastWorkDayBefore(day: string, settings: Pick<Settings, 'workDays'>): string {
+  let date = addDays(day, -1);
+  while (!isWorkDay(date, settings)) date = addDays(date, -1);
+  return date;
+}
+
 /** `today`: "YYYY-MM-DD". `forecast` is null only for a task that is done or deleted. */
 export function promiseStatus(
   promise: Pick<ReadyByShare, 'lateOn'>,
@@ -95,9 +102,7 @@ export function promiseStatus(
   if (today > day) return 'missed';
   if (forecast.kind === 'waiting') {
     // Someone else holds it up: warn from the last work day before the promised day.
-    let warnFrom = addDays(day, -1);
-    while (!isWorkDay(warnFrom, settings)) warnFrom = addDays(warnFrom, -1);
-    return today >= warnFrom ? 'at-risk' : 'on-track';
+    return today >= lastWorkDayBefore(day, settings) ? 'at-risk' : 'on-track';
   }
   if (forecast.early === null || forecast.early > day) return 'at-risk';
   if (forecast.kind === 'too-far' || forecast.late > day) return 'tight';

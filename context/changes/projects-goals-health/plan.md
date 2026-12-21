@@ -523,19 +523,19 @@ Today recomputes every minute. Only projects with a deadline and open work are f
 
 #### Automated
 
-- [x] 1.1 Migrations apply cleanly
-- [x] 1.2 Database tests pass
-- [x] 1.3 Unit tests pass, sync tests included
-- [x] 1.4 Type checking passes
-- [x] 1.5 Linting passes
+- [x] 1.1 Migrations apply cleanly — 41a5a17
+- [x] 1.2 Database tests pass — 41a5a17
+- [x] 1.3 Unit tests pass, sync tests included — 41a5a17
+- [x] 1.4 Type checking passes — 41a5a17
+- [x] 1.5 Linting passes — 41a5a17
 
 ### Phase 2: Health rules
 
 #### Automated
 
-- [ ] 2.1 Forecast and health unit tests pass
-- [ ] 2.2 Type checking passes
-- [ ] 2.3 Linting passes
+- [x] 2.1 Forecast and health unit tests pass
+- [x] 2.2 Type checking passes
+- [x] 2.3 Linting passes
 
 ### Phase 3: Screens and linking
 

@@ -2,9 +2,14 @@
 // an unknown (not synced yet) or deleted target reads as none. A subtask belongs to its parent's
 // project. Both sync like lists; the rules mirror the server's sync.apply_project_change and
 // sync.apply_goal_change: the owner alone changes them.
+import { buildForecastContext, type ForecastContext, type ForecastInput, forecastGroup, type GroupForecast, HORIZON_DAYS } from '@/lib/forecast';
 import { expandName } from '@/lib/lists';
+import { addDays, daysBetween } from '@/lib/postponements';
+import { lastWorkDayBefore, promisedDay } from '@/lib/ready-by';
+import type { Settings } from '@/lib/settings';
 import { type Change, type EntityDef, type ServerRow, type Source, wins } from '@/lib/sync-model';
-import { liveParent, type Task } from '@/lib/tasks';
+import { liveParent, localDay, type Task } from '@/lib/tasks';
+import { isWaiting } from '@/lib/waiting';
 
 export type Goal = {
   id: string;
@@ -152,4 +157,159 @@ export function projectOf<P extends Project>(
   const { projectId } = liveParent(task, taskById) ?? task;
   const project = projectId == null ? undefined : projectById.get(projectId);
   return project && project.deletedAt === null ? project : null;
+}
+
+// --- Health ------------------------------------------------------------------------------------
+
+/** Days without a completion after which a project is stalled. */
+export const STALLED_DAYS = 14;
+
+export type HealthLabel = 'on-track' | 'at-risk' | 'stalled';
+
+export type ProjectHealth = {
+  label: HealthLabel;
+  /** On track, but the bad case misses the deadline. */
+  tight: boolean;
+  /** Days since the last completion, or since it was created or reopened. */
+  idleDays: number;
+  /** Open tasks, without the subtasks of an open one. */
+  openCount: number;
+  /** Who its waiting tasks wait on, "Anna" or "Anna and 2 others"; null when none waits. */
+  waitingOn: string | null;
+  /** One line saying why, shown as it is. */
+  reason: string;
+};
+
+/** Every project's tasks that are not deleted, subtasks included. */
+export function tasksByProject<T extends Task>(tasks: readonly T[], projects: readonly Project[]): Map<string, T[]> {
+  const taskById = new Map<string, Task>(tasks.map((t) => [t.id, t]));
+  const projectById = new Map(projects.map((p) => [p.id, p]));
+  const found = new Map<string, T[]>();
+  for (const task of tasks) {
+    const id = task.deletedAt ? undefined : projectOf(task, taskById, projectById)?.id;
+    if (id === undefined) continue;
+    const own = found.get(id);
+    if (own) own.push(task);
+    else found.set(id, [task]);
+  }
+  return found;
+}
+
+/** The tasks without those whose parent is among them. */
+function withoutCovered(tasks: Task[]): Task[] {
+  const ids = new Set(tasks.map((t) => t.id));
+  return tasks.filter((t) => t.parentId == null || t.parentId === t.id || !ids.has(t.parentId));
+}
+
+function namesOf(waiting: Task[]): string | null {
+  const people = new Map<string, string>();
+  for (const t of [...waiting].sort((a, b) => a.capturedAt.localeCompare(b.capturedAt) || a.id.localeCompare(b.id))) {
+    const name = t.waitingFor as string;
+    if (!people.has(name.toLocaleLowerCase())) people.set(name.toLocaleLowerCase(), name);
+  }
+  const [first, ...others] = people.values();
+  if (first === undefined) return null;
+  return others.length === 0 ? first : `${first} and ${others.length} ${others.length === 1 ? 'other' : 'others'}`;
+}
+
+/**
+ * How a project stands (FR-017); null once it is completed or deleted. `tasks` are its own (see
+ * `tasksByProject`). `finish` says when its open work is done; only asked when there is a deadline
+ * and work that waits on nobody. Finishing on the deadline day is on time.
+ */
+export function projectHealth(
+  project: Project,
+  tasks: readonly Task[],
+  finish: (members: Task[]) => GroupForecast,
+  now: Date,
+  settings: Pick<Settings, 'workDays'>,
+): ProjectHealth | null {
+  if (!isActive(project)) return null;
+  const today = localDay(now);
+
+  const completions = tasks.flatMap((t) => (t.completedAt && !t.deletedAt ? [t.completedAt] : []));
+  const since = [project.startedAt, ...(project.lastCompletedAt ? [project.lastCompletedAt] : []), ...completions];
+  const lastMove = localDay(new Date(Math.max(...since.map((at) => Date.parse(at)))));
+  const idleDays = Math.max(0, daysBetween(lastMove, today));
+  const idle = idleDays >= STALLED_DAYS;
+  const nothingDone = `nothing done for ${idleDays} days`;
+
+  const open = tasks.filter((t) => !t.completedAt && !t.deletedAt);
+  const waiting = open.filter(isWaiting);
+  const members = withoutCovered(open.filter((t) => !isWaiting(t)));
+  const openCount = withoutCovered(open).length;
+  const waitingOn = namesOf(waiting);
+  const health = (label: HealthLabel, reason: string, tight = false): ProjectHealth => ({
+    label, tight, idleDays, openCount, waitingOn, reason,
+  });
+
+  if (openCount === 0) {
+    return idle ? health('stalled', `No open tasks · ${nothingDone}`) : health('on-track', 'No open tasks');
+  }
+
+  const deadline = project.deadlineOn;
+  let onTrack = `${openCount} open ${openCount === 1 ? 'task' : 'tasks'}`;
+  let tight = false;
+  if (deadline !== null) {
+    const by = `deadline ${promisedDay(deadline)}`;
+    const done = today <= deadline && members.length > 0 ? finish(members) : null;
+    const checkable = deadline <= addDays(today, HORIZON_DAYS - 1);
+    let risk: string | null = null;
+    if (today > deadline) risk = `Deadline ${promisedDay(deadline)} has passed`;
+    else if (done?.early && done.early > deadline) risk = `Finishes ${promisedDay(done.early)}, ${by}`;
+    else if (done && done.early === null && checkable) risk = `More than 8 weeks of work, ${by}`;
+    else if (waitingOn && today >= lastWorkDayBefore(deadline, settings)) risk = `Waits on ${waitingOn}, ${by}`;
+    if (risk) return health('at-risk', idle ? `${risk} · ${nothingDone}` : risk);
+
+    if (!done) onTrack = `Deadline ${promisedDay(deadline)}`;
+    else if (done.early === null) onTrack = 'Too far ahead to check';
+    else if (done.late !== null && done.late > deadline) {
+      tight = true;
+      onTrack = `Tight: could finish ${promisedDay(done.late)}, ${by}`;
+    } else if (done.late === null && checkable) {
+      tight = true;
+      onTrack = `Tight: could take more than 8 weeks, ${by}`;
+    } else onTrack = `Finishes ${promisedDay(done.early)}, ${by}`;
+  }
+  if (idle) return health('stalled', `Nothing done for ${idleDays} days`);
+  if (waitingOn) onTrack += ` · ${waiting.length} ${waiting.length === 1 ? 'task waits' : 'tasks wait'} on ${waitingOn}`;
+  return health('on-track', onTrack, tight);
+}
+
+/** What orders a task inside its quadrant: its due date, or its active project's deadline when sooner. */
+function dueWithProject(tasks: readonly Task[], projects: readonly Project[]): (task: Task) => string | null {
+  const taskById = new Map(tasks.map((t) => [t.id, t]));
+  const projectById = new Map(projects.map((p) => [p.id, p]));
+  return (task) => {
+    const project = projectOf(task, taskById, projectById);
+    const deadline = project && isActive(project) ? project.deadlineOn : null;
+    if (deadline === null || task.dueDate === null) return deadline ?? task.dueDate;
+    return deadline < task.dueDate ? deadline : task.dueDate;
+  };
+}
+
+/**
+ * A per-project health lookup that remembers each answer. `input` is only called, and the
+ * forecast only prepared, for the first project with a deadline and open work.
+ */
+export function projectHealthLookup<T extends Task>(
+  { tasks, projects, now, settings }: { tasks: readonly T[]; projects: readonly Project[]; now: Date; settings: Pick<Settings, 'workDays'> },
+  input: () => ForecastInput<T>,
+): (project: Project) => ProjectHealth | null {
+  let own: Map<string, T[]> | null = null;
+  let forecast: { context: ForecastContext; dueOf: (task: Task) => string | null } | null = null;
+  const finish = (members: Task[]) => {
+    forecast ??= { context: buildForecastContext(input()), dueOf: dueWithProject(tasks, projects) };
+    return forecastGroup(members, forecast.context, forecast.dueOf);
+  };
+  const answers = new Map<Project, ProjectHealth | null>();
+  return (project) => {
+    let answer = answers.get(project);
+    if (answer === undefined) {
+      own ??= tasksByProject(tasks, projects);
+      answer = projectHealth(project, own.get(project.id) ?? [], finish, now, settings);
+      answers.set(project, answer);
+    }
+    return answer;
+  };
 }
