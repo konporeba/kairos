@@ -506,17 +506,17 @@ One tap writes a takeaway for each section.
 
 #### Automated
 
-- [x] 4.1 Migrations apply cleanly
-- [x] 4.2 Database tests pass
-- [x] 4.3 Function tests pass
-- [x] 4.4 Unit tests pass
-- [x] 4.5 Type checking passes
-- [x] 4.6 Linting passes
-- [x] 4.7 Web build succeeds
+- [x] 4.1 Migrations apply cleanly — 0918582
+- [x] 4.2 Database tests pass — 0918582
+- [x] 4.3 Function tests pass — 0918582
+- [x] 4.4 Unit tests pass — 0918582
+- [x] 4.5 Type checking passes — 0918582
+- [x] 4.6 Linting passes — 0918582
+- [x] 4.7 Web build succeeds — 0918582
 
 #### Manual
 
-- [x] 4.8 One tap writes a concrete line for each section that has data
-- [x] 4.9 Completing a task marks the Completion line as changed, and Update refreshes it
-- [x] 4.10 With the function failing, the older line shows its date and the numbers are unaffected
-- [x] 4.11 A takeaway written on the web shows on the iPhone Home Screen app
+- [x] 4.8 One tap writes a concrete line for each section that has data — 0918582
+- [x] 4.9 Completing a task marks the Completion line as changed, and Update refreshes it — 0918582
+- [x] 4.10 With the function failing, the older line shows its date and the numbers are unaffected — 0918582
+- [x] 4.11 A takeaway written on the web shows on the iPhone Home Screen app — 0918582
