@@ -1,4 +1,4 @@
--- S-27 phase 1: the weekly review (migrations 20270109090000–20270109110000). The review day and
+-- S-27 phases 1 and 4: the weekly review (migrations 20270109090000–20270109120000). The review day and
 -- time sync as settings; weekly_reviews rows sync with first-write-wins opened/finished, on a
 -- shared id; sync.week_review_figures agrees with report_summary and orders wins and slipped
 -- tasks by the stated rules; the weekly-summary job makes one summary and at most one push per
@@ -6,7 +6,7 @@
 -- Monday of last week.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(32);
 
 insert into auth.users (id, aud, role, email) values
   ('27000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'wr-owner@example.com'),
@@ -172,8 +172,15 @@ select results_eq(
   $$ values (1, 'Website') $$,
   'one late follow-up (not the one due today); the project finished in the week');
 select throws_ok($$ select public.weekly_review(pg_temp.l() + 1) $$, '22023', 'week must start on a Monday', 'a week starts on a Monday');
+-- Phase 4 (20270109120000_weekly_review_wins.sql): every win, in the same order, for "and N more".
+select is(
+  (select array_agg(w ->> 'title' order by n) from jsonb_array_elements(public.weekly_review_wins(pg_temp.l())) with ordinality as e(w, n)),
+  array['Q1 win', 'Q2 win', 'Q2 project', 'Due later', 'Promised', 'D done', 'Alpha', 'Zeta'],
+  'weekly_review_wins: every win of the week in the figures'' order (the rest newest first, then title)');
+select is(jsonb_array_length(pg_temp.figures() -> 'wins'), 5, 'weekly_review still lists the top 5');
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
 select throws_ok($$ select public.weekly_review(pg_temp.l()) $$, '42501', 'sign in first', 'no caller, no figures');
+select throws_ok($$ select public.weekly_review_wins(pg_temp.l()) $$, '42501', 'sign in first', 'no caller, no wins');
 
 -- --- The job -----------------------------------------------------------------------------------
 

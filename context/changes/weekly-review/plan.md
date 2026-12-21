@@ -527,32 +527,32 @@ Ship it and see a real summary arrive on the iPhone.
 
 #### Automated
 
-- [x] 3.1 Unit tests pass
-- [x] 3.2 Type checking passes
-- [x] 3.3 Linting passes
-- [x] 3.4 Database tests still pass
+- [x] 3.1 Unit tests pass — 0470d9e
+- [x] 3.2 Type checking passes — 0470d9e
+- [x] 3.3 Linting passes — 0470d9e
+- [x] 3.4 Database tests still pass — 0470d9e
 
 #### Manual
 
-- [x] 3.5 Review row and settings fields synced to the web store
+- [x] 3.5 Review row and settings fields synced to the web store — 0470d9e
 
 ### Phase 4: Review screen and entry points
 
 #### Automated
 
-- [ ] 4.1 Unit tests pass
-- [ ] 4.2 Type checking passes
-- [ ] 4.3 Linting passes
-- [ ] 4.4 Web build succeeds
+- [x] 4.1 Unit tests pass
+- [x] 4.2 Type checking passes
+- [x] 4.3 Linting passes
+- [x] 4.4 Web build succeeds
 
 #### Manual
 
-- [ ] 4.5 Four steps read well at phone width
-- [ ] 4.6 Approving in the review finishes it and clears the banner
-- [ ] 4.7 Finish review when the week is already approved
-- [ ] 4.8 Slipped-task Move to… behaves
-- [ ] 4.9 Offline snapshot and queued actions
-- [ ] 4.10 Review day and time sync between devices
+- [x] 4.5 Four steps read well at phone width
+- [x] 4.6 Approving in the review finishes it and clears the banner
+- [x] 4.7 Finish review when the week is already approved
+- [x] 4.8 Slipped-task Move to… behaves
+- [x] 4.9 Offline snapshot and queued actions
+- [x] 4.10 Review day and time sync between devices
 
 ### Phase 5: Production
 

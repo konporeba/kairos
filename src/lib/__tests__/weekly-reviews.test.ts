@@ -1,5 +1,5 @@
 import { overlay, type Change } from '@/lib/sync-model';
-import { parseWeekFigures, weeklyReviewEntity, weeklyReviewId, type WeeklyReview } from '@/lib/weekly-reviews';
+import { parseWeekFigures, parseWins, weeklyReviewEntity, weeklyReviewId, type WeeklyReview } from '@/lib/weekly-reviews';
 
 const OWNER = '27000000-0000-4000-8000-000000000001';
 
@@ -73,5 +73,14 @@ describe('weeklyReviewEntity', () => {
 
   it('keeps every review on the device', () => {
     expect(weeklyReviewEntity.keep(weeklyReviewEntity.fromRow({ id, week_start: '2020-01-06' }), new Date())).toBe(true);
+  });
+
+  it('reads the full wins list (weekly_review_wins) leniently', () => {
+    expect(parseWins([{ task_id: 'a', title: 'Ship', quadrant: 2, kept_promise: true, completed_at: '2027-01-05T10:00:00Z' }, { quadrant: 9 }, 'x'])).toEqual([
+      { taskId: 'a', title: 'Ship', quadrant: 2, keptPromise: true, completedAt: '2027-01-05T10:00:00Z' },
+      { taskId: '', title: '', quadrant: 4, keptPromise: false, completedAt: '' },
+      { taskId: '', title: '', quadrant: 4, keptPromise: false, completedAt: '' },
+    ]);
+    expect(parseWins(null)).toEqual([]);
   });
 });

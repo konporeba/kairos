@@ -1,8 +1,9 @@
 // The weekly review's online parts (S-27): a week's live figures from the weekly_review RPC, kept
-// in memory for the day they were read on, and the owner's Retry of a summary's AI text.
+// in memory for the day they were read on, every win of a week (weekly_review_wins, for "and N
+// more"), and the owner's Retry of a summary's AI text.
 // Offline or on failure both answer null/false: the review then shows the stored summary.
 import { supabase } from '@/lib/supabase';
-import { parseWeekFigures, type WeekFigures } from '@/lib/weekly-reviews';
+import { parseWeekFigures, parseWins, type WeekFigures, type WinFigure } from '@/lib/weekly-reviews';
 
 const TIMEOUT_MS = 15_000;
 /** The function gives Claude 20 seconds. */
@@ -43,6 +44,20 @@ export function fetchWeekReview(weekStart: string, { today, refresh = false }: {
 export function cachedWeekReview(weekStart: string, today: string): WeekFigures | null {
   const hit = cache.get(weekStart);
   return hit && hit.day === today ? hit.figures : null;
+}
+
+/** Every win of a week, in the summary's order; null when offline or on failure. */
+export async function fetchWeekWins(weekStart: string): Promise<WinFigure[] | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const { data, error } = await supabase.rpc('weekly_review_wins', { p_week_start: weekStart }).abortSignal(controller.signal);
+    return error || !Array.isArray(data) ? null : parseWins(data);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**

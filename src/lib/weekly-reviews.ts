@@ -53,6 +53,17 @@ const obj = (v: unknown): Record<string, unknown> => (v !== null && typeof v ===
 const arr = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.map(obj) : []);
 const quadrant = (v: unknown): 1 | 2 | 3 | 4 => (v === 1 || v === 2 || v === 3 ? v : 4);
 
+/** A list of wins (the figures' `wins`, or weekly_review_wins) read leniently. */
+export function parseWins(value: unknown): WinFigure[] {
+  return arr(value).map((w) => ({
+    taskId: str(w.task_id),
+    title: str(w.title),
+    quadrant: quadrant(w.quadrant),
+    keptPromise: w.kept_promise === true,
+    completedAt: str(w.completed_at),
+  }));
+}
+
 /** sync.week_review_figures's answer read leniently; null when it is not one. */
 export function parseWeekFigures(value: unknown): WeekFigures | null {
   const f = obj(value);
@@ -77,13 +88,7 @@ export function parseWeekFigures(value: unknown): WeekFigures | null {
     },
     postpones: { count: num(postpones.count), days: num(postpones.days), owner: num(postpones.owner), auto: num(postpones.auto) },
     promises: { due: num(promises.due), kept: num(promises.kept) },
-    wins: arr(f.wins).map((w) => ({
-      taskId: str(w.task_id),
-      title: str(w.title),
-      quadrant: quadrant(w.quadrant),
-      keptPromise: w.kept_promise === true,
-      completedAt: str(w.completed_at),
-    })),
+    wins: parseWins(f.wins),
     winsTotal: num(f.wins_total),
     projectsDone: arr(f.projects_done).map((p) => ({ id: str(p.id), name: str(p.name) })),
     slipped: arr(f.slipped).map((s) => ({ taskId: str(s.task_id), title: str(s.title), count: num(s.count), days: num(s.days) })),

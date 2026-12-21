@@ -1,0 +1,280 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Choice, choiceStyles } from '@/components/choice';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { UndoToast } from '@/components/undo-toast';
+import { WeekPlanView } from '@/components/week-plan-view';
+import { WeeklyReviewSlipped } from '@/components/weekly-review-slipped';
+import { WeeklyReviewSummary } from '@/components/weekly-review-summary';
+import { WeeklyReviewWins } from '@/components/weekly-review-wins';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
+import { useTasks } from '@/hooks/use-tasks';
+import { useTheme } from '@/hooks/use-theme';
+import { useWeekPlan } from '@/hooks/use-week-plan';
+import { needsWeekApproval } from '@/lib/week-plan';
+import { asOfLabel, dayIn, mondayOf, reviewWeek, weekTitle } from '@/lib/weekly-review';
+import { cachedWeekReview, fetchWeekReview } from '@/lib/weekly-review-api';
+import type { WeekFigures, WeeklyReview } from '@/lib/weekly-reviews';
+
+const STEPS = ['Summary', 'Wins', 'Slipped', 'Next week'] as const;
+
+function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
+
+/** A `?week=` that names a Monday, else null. */
+function weekParam(value: string | string[] | undefined): string | null {
+  const week = Array.isArray(value) ? value[0] : value;
+  return week && /^\d{4}-\d{2}-\d{2}$/.test(week) && mondayOf(week) === week ? week : null;
+}
+
+/** The first sentence of a summary, for the past weeks list. */
+function firstSentence(text: string): string {
+  return text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text;
+}
+
+/**
+ * The weekly review (S-27, FR-033): Summary → Wins → Slipped → Next week, ending in approving
+ * next week's plan, which marks the review finished. It shows the week of the latest summary
+ * moment that has passed (this week "so far" before the first summary). `?week=` opens a past
+ * week, read-only (no plan step). Skipping it is safe: nothing changes by itself.
+ */
+export default function WeeklyReviewScreen() {
+  const theme = useTheme();
+  const now = useNow();
+  const { loaded, settings, weeklyReviews, weekPlan, saveWeeklyReview } = useTasks();
+  const params = useLocalSearchParams<{ week?: string }>();
+  const current = useMemo(() => reviewWeek(now, settings, weeklyReviews), [now, settings, weeklyReviews]);
+  const asked = weekParam(params.week);
+  const weekStart = asked ?? current.weekStart;
+  const past = asked !== null && asked !== current.weekStart;
+  const soFar = past ? false : current.soFar;
+  const review: WeeklyReview | undefined = weeklyReviews.find((r) => r.weekStart === weekStart);
+  const steps = past ? STEPS.slice(0, 3) : STEPS;
+  const [step, setStep] = useState(0);
+  const today = dayIn(now, settings.timeZone);
+
+  // Live figures when online; the stored snapshot otherwise. Keyed by week and day, so a fetch
+  // answers only the week it was asked for.
+  const key = `${weekStart}|${today}`;
+  const [read, setRead] = useState<{ key: string; figures: WeekFigures | null } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void fetchWeekReview(weekStart, { today }).then((figures) => {
+      if (alive) setRead({ key: `${weekStart}|${today}`, figures });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [weekStart, today]);
+  const loading = read?.key !== key;
+  const live = loading ? cachedWeekReview(weekStart, today) : read.figures;
+  const figures = live ?? review?.figures ?? null;
+  const asOf = review?.summarisedAt ? asOfLabel(review.summarisedAt, settings.timeZone) : null;
+
+  // Opening the review is recorded once per week (the first write wins on every device).
+  const openedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!loaded || past || openedFor.current === weekStart) return;
+    openedFor.current = weekStart;
+    if (!review?.openedAt) void saveWeeklyReview(weekStart, { opened_at: new Date().toISOString() });
+  }, [loaded, past, weekStart, review?.openedAt, saveWeeklyReview]);
+
+  // Finished only from the last step: approving the week there, or Finish review.
+  const [finishedHere, setFinishedHere] = useState<string | null>(null);
+  const finished = !!review?.finishedAt || finishedHere === weekStart;
+  const finish = () => {
+    if (finished) return;
+    setFinishedHere(weekStart);
+    void saveWeeklyReview(weekStart, { finished_at: new Date().toISOString() });
+  };
+  const week = useWeekPlan(now);
+  const approvalNeeded = needsWeekApproval(week, weekPlan);
+
+  const earlier = useMemo(
+    () =>
+      weeklyReviews
+        .filter((r) => r.summarisedAt !== null && r.weekStart !== weekStart && r.weekStart < current.weekStart)
+        .sort((a, b) => (a.weekStart < b.weekStart ? 1 : -1)),
+    [weeklyReviews, weekStart, current.weekStart],
+  );
+
+  const shown = Math.min(step, steps.length - 1);
+  const go = (n: number) => setStep(Math.max(0, Math.min(steps.length - 1, n)));
+
+  return (
+    <ThemedView style={styles.container}>
+      <SafeAreaView style={styles.safeArea}>
+        <Pressable role="link" onPress={goBack}>
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            ‹ Back
+          </ThemedText>
+        </Pressable>
+        <View style={styles.header}>
+          <ThemedText type="subtitle">Weekly review</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {weekTitle(weekStart)}
+            {soFar ? ' · so far' : ''}
+            {finished ? ' · ✓ reviewed' : past ? ' · not reviewed' : ''}
+          </ThemedText>
+          <View role="radiogroup" aria-label="Review steps" style={choiceStyles.choices}>
+            {steps.map((name, i) => (
+              <Choice key={name} label={`${i + 1} ${name}`} selected={i === shown} onPress={() => go(i)} />
+            ))}
+          </View>
+        </View>
+        <ScrollView style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ThemedText type="small" themeColor="textSecondary">
+            Step {shown + 1} of {steps.length} · {steps[shown]}
+          </ThemedText>
+
+          {!loaded ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              Loading…
+            </ThemedText>
+          ) : shown === 0 ? (
+            <WeeklyReviewSummary review={review} figures={figures} live={live !== null} soFar={soFar} loading={loading} />
+          ) : shown === 1 ? (
+            <WeeklyReviewWins figures={figures} live={live !== null} asOf={asOf} />
+          ) : shown === 2 ? (
+            <WeeklyReviewSlipped weekStart={weekStart} now={now} followUps={!past} />
+          ) : (
+            <View style={styles.plan}>
+              {finished ? (
+                <ThemedText type="smallBold" role="status">
+                  ✓ Review done
+                </ThemedText>
+              ) : !approvalNeeded ? (
+                <View style={styles.finishRow}>
+                  <Pressable role="button" onPress={finish} style={[styles.finish, { backgroundColor: theme.accent }]}>
+                    <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
+                      Finish review
+                    </ThemedText>
+                  </Pressable>
+                  <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
+                    Next week is already planned.
+                  </ThemedText>
+                </View>
+              ) : (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Approve the plan to finish the review.
+                </ThemedText>
+              )}
+              <WeekPlanView now={now} onApproved={finish} />
+            </View>
+          )}
+
+          <View style={styles.nav}>
+            {shown > 0 ? (
+              <Pressable role="button" hitSlop={8} onPress={() => go(shown - 1)}>
+                <ThemedText type="small" style={{ color: theme.accent }}>
+                  ‹ Back
+                </ThemedText>
+              </Pressable>
+            ) : (
+              <View />
+            )}
+            {shown < steps.length - 1 ? (
+              <Pressable role="button" hitSlop={8} onPress={() => go(shown + 1)}>
+                <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                  Next: {steps[shown + 1]} ›
+                </ThemedText>
+              </Pressable>
+            ) : null}
+          </View>
+
+          {earlier.length > 0 ? (
+            <View style={styles.past}>
+              <ThemedText type="smallBold">Past weeks</ThemedText>
+              {earlier.map((r) => (
+                <Pressable
+                  key={r.id}
+                  role="link"
+                  onPress={() => router.push({ pathname: '/weekly-review', params: { week: r.weekStart } })}
+                  style={[styles.pastRow, { borderBottomColor: theme.backgroundSelected }]}>
+                  <View style={styles.pastHead}>
+                    <ThemedText type="small">{weekTitle(r.weekStart)}</ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {r.finishedAt ? '✓' : 'not reviewed'}
+                    </ThemedText>
+                  </View>
+                  {r.summaryText ? (
+                    <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                      {firstSentence(r.summaryText)}
+                    </ThemedText>
+                  ) : null}
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </ScrollView>
+        <UndoToast />
+      </SafeAreaView>
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
+  safeArea: {
+    flex: 1,
+    maxWidth: MaxContentWidth,
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.four,
+    gap: Spacing.three,
+  },
+  header: {
+    gap: Spacing.two,
+  },
+  flex: {
+    flex: 1,
+  },
+  content: {
+    gap: Spacing.three,
+    paddingBottom: Spacing.four,
+  },
+  plan: {
+    gap: Spacing.two,
+  },
+  finishRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  finish: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: Spacing.two,
+  },
+  nav: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: Spacing.two,
+  },
+  past: {
+    gap: Spacing.one,
+    paddingTop: Spacing.four,
+  },
+  pastRow: {
+    gap: Spacing.half,
+    paddingVertical: Spacing.two,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  pastHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+});
