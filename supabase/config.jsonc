@@ -474,6 +474,9 @@
     },
     "meeting-notes": {
       "verify_jwt": false
+    },
+    "weekly-summary": {
+      "verify_jwt": false
     }
   },
 

@@ -497,31 +497,31 @@ Ship it and see a real summary arrive on the iPhone.
 
 #### Automated
 
-- [x] 1.1 Migrations apply cleanly
-- [x] 1.2 Database tests pass
-- [x] 1.3 Function tests pass
-- [x] 1.4 Unit tests pass
-- [x] 1.5 Type checking passes
-- [x] 1.6 Linting passes
+- [x] 1.1 Migrations apply cleanly — c5d91a3
+- [x] 1.2 Database tests pass — c5d91a3
+- [x] 1.3 Function tests pass — c5d91a3
+- [x] 1.4 Unit tests pass — c5d91a3
+- [x] 1.5 Type checking passes — c5d91a3
+- [x] 1.6 Linting passes — c5d91a3
 
 #### Manual
 
-- [x] 1.7 Local review row and summary push at the set time
-- [x] 1.8 Weekly summary job listed as ok
+- [x] 1.7 Local review row and summary push at the set time — c5d91a3
+- [x] 1.8 Weekly summary job listed as ok — c5d91a3
 
 ### Phase 2: AI summary function
 
 #### Automated
 
-- [ ] 2.1 Function tests pass
-- [ ] 2.2 Database tests pass
-- [ ] 2.3 Type checking passes
-- [ ] 2.4 Linting passes
+- [x] 2.1 Function tests pass
+- [x] 2.2 Database tests pass
+- [x] 2.3 Type checking passes
+- [x] 2.4 Linting passes
 
 #### Manual
 
-- [ ] 2.5 Sweep writes summary text matching the figures
-- [ ] 2.6 Invalid key ends failed after 3 sweeps with a failed run
+- [x] 2.5 Sweep writes summary text matching the figures
+- [x] 2.6 Invalid key ends failed after 3 sweeps with a failed run
 
 ### Phase 3: Device rules and data
 
