@@ -27,6 +27,7 @@ import { buildDayPlan, canMove, dayIsOver, movedOrder, needsApproval, pinFits, p
 import { minutesOf } from '@/lib/settings';
 import { planFor } from '@/lib/day-plans';
 import { overloadOf } from '@/lib/overload';
+import { approvalSets } from '@/lib/streak';
 import { localDay } from '@/lib/tasks';
 
 const dateLabel = new Intl.DateTimeFormat(undefined, {
@@ -67,10 +68,13 @@ export default function TodayScreen() {
   const over = dayIsOver(plan, now);
   const unapproved = needsApproval(plan, stored);
   const hasTasks = plan.slots.some((s) => s.kind === 'task') || plan.overflow.length > 0;
+  // Every approval (Approve, Approve again, moving a task) also adds the slotted tasks to what
+  // the day committed to (S-22 streak); they are never removed.
   const approve = (taskOrder = plannedOrder(plan)) =>
     void saveDayPlan(date, {
       task_order: taskOrder,
       approved_at: new Date().toISOString(),
+      ...approvalSets(plan, now, stored),
     });
   const setPin = (taskId: string, at: string | null) => {
     const pins = { ...(stored?.pins ?? {}) };

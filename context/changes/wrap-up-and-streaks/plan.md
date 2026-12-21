@@ -489,25 +489,25 @@ Not destructive. Existing `day_plans` rows get empty sets, so days before launch
 
 #### Automated
 
-- [x] 1.1 Migration applies cleanly: `npm run db:reset`
-- [x] 1.2 pgTAP passes, including new and updated roll-over tests and the RLS guard: `npm run test:db`
-- [x] 1.3 Typecheck, lint and unit tests pass: `npm run typecheck`, `npx expo lint`, `npm test`
+- [x] 1.1 Migration applies cleanly: `npm run db:reset` — fd19eb2
+- [x] 1.2 pgTAP passes, including new and updated roll-over tests and the RLS guard: `npm run test:db` — fd19eb2
+- [x] 1.3 Typecheck, lint and unit tests pass: `npm run typecheck`, `npx expo lint`, `npm test` — fd19eb2
 
 #### Manual
 
-- [x] 1.4 In local Supabase, `select jobs.close_days()` on seeded data writes the expected `plan_days` rows and a `close-day` `job_runs` row
+- [x] 1.4 In local Supabase, `select jobs.close_days()` on seeded data writes the expected `plan_days` rows and a `close-day` `job_runs` row — fd19eb2
 
 ### Phase 2: Device — synced outcomes, approval sets, streak rules
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass: `npm test`
-- [ ] 2.2 Typecheck and lint pass: `npm run typecheck`, `npx expo lint`
-- [ ] 2.3 pgTAP still passes: `npm run test:db`
+- [x] 2.1 Unit tests pass: `npm test`
+- [x] 2.2 Typecheck and lint pass: `npm run typecheck`, `npx expo lint`
+- [x] 2.3 pgTAP still passes: `npm run test:db`
 
 #### Manual
 
-- [ ] 2.4 On `npm run web`, approving the plan stores `planned_ids` / `q1_ids`; moving a task up keeps every earlier id
+- [x] 2.4 On `npm run web`, approving the plan stores `planned_ids` / `q1_ids`; moving a task up keeps every earlier id
 
 ### Phase 3: Screens — streak header, history and days off, wrap-up card
 

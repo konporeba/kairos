@@ -9,6 +9,7 @@
 import { type DayPlan, type DayPlanFields, dayPlanId } from '@/lib/day-plans';
 import { type MeetingNote, type MeetingNoteFields, pasteStartedAt, type RereadItem } from '@/lib/meeting-notes';
 import type { Meeting, MeetingFields, MeetingSource } from '@/lib/meetings';
+import type { PlanDay } from '@/lib/plan-days';
 import type { Postponement } from '@/lib/postponements';
 import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
 import type { Declined } from '@/lib/ai-preview';
@@ -137,6 +138,8 @@ export type SyncEngineState = {
   meetingNotes: Pending<MeetingNote>[];
   /** Timer runs and "how long did this take?" answers (S-19). */
   timeEntries: Pending<TimeEntry>[];
+  /** Closed days with the streak (S-22), server-written. */
+  planDays: Pending<PlanDay>[];
   pendingCount: number;
   /** Edit time of the oldest unsynced change. */
   oldestPendingAt: string | null;
@@ -234,6 +237,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       weekPlan: weekPlanOf(visible.week_plan),
       meetingNotes: visible.meeting_note,
       timeEntries: visible.time_entry,
+      planDays: visible.plan_day,
       pendingCount: outbox.length,
       oldestPendingAt: outbox[0]?.edited_at ?? null,
       syncState,

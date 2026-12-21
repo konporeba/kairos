@@ -1,9 +1,12 @@
 // Day plans (S-05): the owner's choices for one day — approved task order, pinned start times,
 // approval time. The plan itself is built on the device from tasks, meetings and hours; this
 // row only holds what the owner decided. Rules mirror the server's sync.apply_day_plan_change.
+// S-22 adds what the day's plan committed to (plannedIds / q1Ids: every approval adds its slotted
+// tasks; the server keeps the union), a day off, and the wrap-up (wrappedAt, set once; the same
+// change lists the tasks to move in wrap_moves, which only this device keeps until it syncs).
 import { firstKeptDay } from '@/lib/meetings';
 import { hhmm } from '@/lib/settings';
-import type { EntityDef, ServerRow, Source } from '@/lib/sync-model';
+import { type EntityDef, type ServerRow, type Source, wins } from '@/lib/sync-model';
 import { idSet } from '@/lib/tasks';
 
 export type DayPlan = {
@@ -13,11 +16,30 @@ export type DayPlan = {
   /** Task id → pinned start "HH:MM". */
   pins: Record<string, string>;
   approvedAt: string | null;
+  /** Every task that had a time slot at an approval of this day (S-22); only grows. */
+  plannedIds: string[];
+  /** The planned tasks that were Q1 when approved (S-22); only grows. */
+  q1Ids: string[];
+  /** The day doesn't count for the streak (S-22). */
+  dayOff: boolean;
+  /** When the owner approved the wrap-up (S-22); set once. */
+  wrappedAt: string | null;
+  /** Tasks the wrap-up moves, until the server has moved them (device only; the server doesn't store it). */
+  wrapMoves: string[];
   fieldEditedAt: Record<string, string>;
   fieldSource: Record<string, Source>;
 };
 
-export type DayPlanFields = Partial<{ task_order: string[]; pins: Record<string, string>; approved_at: string | null }>;
+export type DayPlanFields = Partial<{
+  task_order: string[];
+  pins: Record<string, string>;
+  approved_at: string | null;
+  planned_ids: string[];
+  q1_ids: string[];
+  day_off: boolean;
+  wrapped_at: string;
+  wrap_moves: string[];
+}>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -35,17 +57,31 @@ export function pinsOf(value: unknown): Record<string, string> {
 export const dayPlanEntity: EntityDef<DayPlan> = {
   name: 'day_plan',
   table: 'day_plans',
-  columns: 'id, plan_date, task_order, pins, approved_at, field_edited_at, field_source, updated_at',
+  columns: 'id, plan_date, task_order, pins, approved_at, planned_ids, q1_ids, day_off, wrapped_at, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => ({
     id: row.id as string,
     planDate: row.plan_date as string,
     taskOrder: idSet(row.task_order),
     pins: pinsOf(row.pins),
     approvedAt: (row.approved_at as string | null) ?? null,
+    plannedIds: idSet(row.planned_ids),
+    q1Ids: idSet(row.q1_ids),
+    dayOff: row.day_off === true,
+    wrappedAt: (row.wrapped_at as string | null) ?? null,
+    wrapMoves: [],
     fieldEditedAt: (row.field_edited_at as Record<string, string> | null) ?? {},
     fieldSource: (row.field_source as Record<string, Source> | null) ?? {},
   }),
-  fieldToKey: { task_order: 'taskOrder', pins: 'pins', approved_at: 'approvedAt' },
+  fieldToKey: {
+    task_order: 'taskOrder',
+    pins: 'pins',
+    approved_at: 'approvedAt',
+    planned_ids: 'plannedIds',
+    q1_ids: 'q1Ids',
+    day_off: 'dayOff',
+    wrapped_at: 'wrappedAt',
+    wrap_moves: 'wrapMoves',
+  },
   create: (id, fields) =>
     typeof fields.plan_date === 'string'
       ? {
@@ -54,9 +90,34 @@ export const dayPlanEntity: EntityDef<DayPlan> = {
           taskOrder: idSet(fields.task_order),
           pins: pinsOf(fields.pins),
           approvedAt: (fields.approved_at as string | null | undefined) ?? null,
+          plannedIds: idSet(fields.planned_ids),
+          q1Ids: idSet(fields.q1_ids),
+          dayOff: fields.day_off === true,
+          wrappedAt: (fields.wrapped_at as string | null | undefined) ?? null,
+          wrapMoves: fields.wrapped_at ? idSet(fields.wrap_moves) : [],
         }
       : null,
-  normalise: (row) => ({ ...row, taskOrder: idSet(row.taskOrder), pins: pinsOf(row.pins) }),
+  // The sets always apply: the device sends the union it knows and the server merges them.
+  // wrapped_at is set once; wrap_moves comes only with it.
+  mayApply(row, field, change, fields) {
+    if (field === 'planned_ids' || field === 'q1_ids') return true;
+    if (field === 'wrapped_at') return row.wrappedAt === null && typeof fields.wrapped_at === 'string';
+    // Fields apply in order, so wrapped_at may already be set by this same change.
+    if (field === 'wrap_moves') {
+      return typeof fields.wrapped_at === 'string' && (row.wrappedAt === null || row.wrappedAt === fields.wrapped_at);
+    }
+    return wins(change.edited_at, change.source, row.fieldEditedAt[field], row.fieldSource[field]);
+  },
+  normalise: (row) => ({
+    ...row,
+    taskOrder: idSet(row.taskOrder),
+    pins: pinsOf(row.pins),
+    plannedIds: idSet(row.plannedIds),
+    q1Ids: idSet(row.q1Ids),
+    dayOff: row.dayOff === true,
+    wrapMoves: idSet(row.wrapMoves),
+  }),
+  // Two weeks back, and every day ahead (planned days off).
   keep: (row, now) => row.planDate >= firstKeptDay(now),
   fullFetchFilters: (now) => [`plan_date.gte.${firstKeptDay(now)}`],
 };
