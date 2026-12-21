@@ -62,7 +62,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-17 | chat-with-tasks              | chat with tasks to ask and change things, also from inside a task      | S-04           | FR-010, FR-038                   | proposed |
 | S-18 | ai-tool-access               | let the owner's AI tools read, create, update, complete and plan tasks | S-04           | FR-008                           | proposed |
 | S-19 | learned-estimates            | time a task and see estimates improve from real durations              | S-05           | FR-016, FR-026                   | done        |
-| S-20 | ready-by-forecast            | get a ready-by date range with confidence and copy it for a client     | S-19           | FR-025                           | in-progress |
+| S-20 | ready-by-forecast            | get a ready-by date range with confidence and copy it for a client     | S-19           | FR-025                           | done |
 | S-21 | stuck-task-decisions         | decide on a repeatedly postponed task, including an AI breakdown       | S-06           | FR-029, FR-009                   | proposed |
 | S-22 | wrap-up-and-streaks          | close the day in one tap and keep a plan streak with rest days         | S-06           | FR-030, FR-031                   | done        |
 | S-23 | task-search                  | search all tasks                                                       | S-02           | FR-014                           | proposed |
@@ -385,7 +385,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** A forecast sent to a client becomes a commitment; ranges and at-risk warnings depend on estimates having real data.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-21: Stuck-task decisions
 
@@ -577,3 +577,4 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **S-12: user can have action items from the meeting-notes tool become tasks automatically, with items owed by others becoming waiting-for tasks.** — Archived 2026-12-20 → `context/archive/2026-12-20-meeting-action-items/`. Lesson: —.
 - **S-19: user can time work on a task (or answer "how long did this take?" in one tap) and see estimates improve from real durations.** — Archived 2026-12-21 → `context/archive/2026-12-21-learned-estimates/`. Lesson: —.
 - **S-22: user can close the day in one tap (done vs moved to tomorrow, safe to skip) and keep a plan streak that tolerates rest days.** — Archived 2026-12-21 → `context/archive/2026-12-21-wrap-up-and-streaks/`. Lesson: —.
+- **S-20: user can get an effort estimate and a ready-by date range with confidence for a task, copy it as text for a client, and be warned when a shared date is at risk.** — Archived 2026-12-21 → `context/archive/2026-12-21-ready-by-forecast/`. Lesson: —.

@@ -1,10 +1,10 @@
 ---
 change_id: ready-by-forecast
 title: Ready-by forecast
-status: implemented
+status: archived
 created: 2026-12-21
 updated: 2026-12-21
-archived_at: null
+archived_at: 2026-12-21T17:19:22Z
 ---
 
 ## Notes
