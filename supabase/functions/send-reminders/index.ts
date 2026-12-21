@@ -13,7 +13,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
 
 import { adminClient, CORS, json, ownerOf, sameSecret, today } from '../_shared/http.ts';
-import { b64url, importVapid, type VapidKey } from '../_shared/webpush.ts';
+import { b64url, importVapid, refusalReason, type VapidKey } from '../_shared/webpush.ts';
 import { appUrlFrom, type Claim, type DeviceRow, type ReminderTask, type SendDeps, sendToOwner, type SweepDeps, sweepReminders, testNotification } from './send.ts';
 
 const POST_TIMEOUT_MS = 10_000;
@@ -51,8 +51,12 @@ export function deps(db: SupabaseClient): SendDeps {
         body: request.body,
         signal: AbortSignal.timeout(POST_TIMEOUT_MS),
       });
-      await response.body?.cancel();
-      return response.status;
+      if (response.ok) {
+        await response.body?.cancel();
+        return { status: response.status };
+      }
+      const text = await response.text().catch(() => '');
+      return { status: response.status, reason: refusalReason(text) };
     },
     succeeded: (id) => must(db.rpc('push_subscription_result', { p_id: id, p_ok: true }), 'record success'),
     failed: (id) => must(db.rpc('push_subscription_result', { p_id: id, p_ok: false }), 'record failure'),

@@ -10,6 +10,7 @@ import {
   followUpNotification,
   reminderNotification,
   type ReminderTask,
+  type PushReply,
   type SendDeps,
   sendToOwner,
   type SweepDeps,
@@ -25,7 +26,7 @@ async function device(id: string, endpoint: string): Promise<DeviceRow> {
   return { id, label: `Device ${id}`, endpoint, p256dh: b64url(raw), auth: b64url(crypto.getRandomValues(new Uint8Array(16))) };
 }
 
-async function fakeDeps(devices: DeviceRow[], statuses: Record<string, number | Error>) {
+async function fakeDeps(devices: DeviceRow[], statuses: Record<string, number | Error | PushReply>) {
   const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign'])) as CryptoKeyPair;
   const key = await importVapid(JSON.stringify(await crypto.subtle.exportKey('jwk', pair.privateKey)), 'mailto:o@example.com');
   const log: string[] = [];
@@ -36,7 +37,7 @@ async function fakeDeps(devices: DeviceRow[], statuses: Record<string, number | 
     post(request) {
       sent.push(request);
       const s = statuses[request.endpoint];
-      return s instanceof Error ? Promise.reject(s) : Promise.resolve(s ?? 201);
+      return s instanceof Error ? Promise.reject(s) : Promise.resolve(typeof s === 'object' ? s : { status: s ?? 201 });
     },
     succeeded: (id) => Promise.resolve(void log.push(`ok ${id}`)),
     failed: (id) => Promise.resolve(void log.push(`failed ${id}`)),
@@ -116,7 +117,7 @@ async function sweepDeps(
   claims: Claim[],
   tasks: ReminderTask[],
   devices: DeviceRow[],
-  statuses: Record<string, number>,
+  statuses: Record<string, number | PushReply>,
   wrapUp: Record<string, WrapUpState> = {},
 ) {
   const { deps, sent } = await fakeDeps(devices, statuses);
@@ -238,7 +239,7 @@ Deno.test('sweepReminders: sends a follow-up beside a reminder; skips one no lon
     '3 sent Skipped: no longer due (not waiting, or the follow-up moved)',
     '4 sent Skipped: no longer due (not waiting, or the follow-up moved)',
   ]);
-  assert.deepEqual(sent.map((r) => r.headers.Topic), ['ra', 'fa']);
+  assert.deepEqual(sent.map((r) => r.headers.Topic), ['ra', 'fa'].map((t) => t.padEnd(32, '-')));
   assert.deepEqual(runs, ['o1 ok Sent 2 reminders']);
 });
 
@@ -260,7 +261,7 @@ Deno.test('sweepReminders: sends the wrap-up nudge without reading tasks (S-22)'
   const { sweep, finished, runs, sent, taskReads } = await sweepDeps([wrapClaim(1)], [], [phone], {});
   assert.deepEqual(await sweepReminders(sweep), { sent: 1, skipped: 0, retry: 0 });
   assert.deepEqual(finished, ['1 sent Delivered to 1 of 1 devices']);
-  assert.deepEqual(sent.map((r) => r.headers.Topic), ['w20270115']);
+  assert.deepEqual(sent.map((r) => r.headers.Topic), ['w20270115'.padEnd(32, '-')]);
   assert.deepEqual(taskReads, []);
   assert.deepEqual(runs, ['o1 ok Sent 1 reminder']);
 });
@@ -294,4 +295,24 @@ Deno.test('sweepReminders: a wrap-up beside a task reminder reads only the task 
   const { sweep, taskReads } = await sweepDeps([claim(1, 'a'), wrapClaim(2)], [TASK('a')], [phone], {});
   assert.deepEqual(await sweepReminders(sweep), { sent: 2, skipped: 0, retry: 0 });
   assert.deepEqual(taskReads, [['a']]);
+});
+
+Deno.test('sweepReminders: a refusal keeps the push service\'s reason', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const refused = { 'https://web.push.apple.com/p': { status: 400, reason: 'BadWebPushTopic' } };
+  const { sweep, finished } = await sweepDeps([wrapClaim(1)], [], [phone], refused);
+  await sweepReminders(sweep);
+  assert.deepEqual(finished, ['1 claimed Not delivered (400 BadWebPushTopic); will retry']);
+});
+
+Deno.test('sweepReminders: every kind of notification has a 32-character topic of its own', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const id = '11111111-2222-3333-4444-555555555555';
+  const follow: Claim = { ...claim(2, id), kind: 'follow_up' };
+  const waiting = TASK(id, { waiting_for: 'Anna', follow_up_on: dayIn(follow.fire_at) });
+  const { sweep, sent } = await sweepDeps([claim(1, id), follow, wrapClaim(3), { ...wrapClaim(4), fire_at: '2027-01-16T16:00:00Z' }], [waiting], [phone], {});
+  await sweepReminders(sweep);
+  const topics = sent.map((r) => r.headers.Topic);
+  assert.equal(new Set(topics).size, 4);
+  for (const topic of topics) assert.match(topic, /^[A-Za-z0-9_-]{32}$/);
 });

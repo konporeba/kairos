@@ -3,13 +3,16 @@
 import { buildPush, pushResult, type PushOptions, type PushRequest, type Subscription, type VapidKey } from '../_shared/webpush.ts';
 
 export type DeviceRow = Subscription & { id: string; label: string };
-export type DeviceResult = { id: string; label: string; ok: boolean; status: number; gone: boolean };
+export type DeviceResult = { id: string; label: string; ok: boolean; status: number; gone: boolean; reason?: string };
+
+/** A push service's answer: the HTTP status, and why it refused when it says so. */
+export type PushReply = { status: number; reason?: string };
 
 export type SendDeps = {
   devices(owner: string): Promise<DeviceRow[]>;
   key(): Promise<VapidKey>;
-  /** POSTs the request; the HTTP status, or 0 when the push service could not be reached. */
-  post(request: PushRequest): Promise<number>;
+  /** POSTs the request; rejects when the push service could not be reached. */
+  post(request: PushRequest): Promise<PushReply>;
   succeeded(id: string): Promise<void>;
   failed(id: string): Promise<void>;
   remove(id: string): Promise<void>;
@@ -46,20 +49,23 @@ export async function sendToOwner(deps: SendDeps, owner: string, n: Notification
   const key = await deps.key();
   const results: DeviceResult[] = [];
   for (const device of devices) {
-    let status = 0;
+    let reply: PushReply;
     try {
-      status = await deps.post(await buildPush(key, device, declarative(n), options));
+      reply = await deps.post(await buildPush(key, device, declarative(n), options));
     } catch {
-      status = 0;
+      reply = { status: 0 };
     }
-    const result = pushResult(status);
+    const result = pushResult(reply.status);
     if (result.ok) await deps.succeeded(device.id);
     else if (result.gone) await deps.remove(device.id);
     else await deps.failed(device.id);
-    results.push({ id: device.id, label: device.label, ...result });
+    results.push({ id: device.id, label: device.label, ...result, ...(!result.ok && reply.reason ? { reason: reply.reason } : {}) });
   }
   return results;
 }
+
+/** "400 BadWebPushTopic", "503" or "no reply". */
+const failure = (r: DeviceResult) => (r.status ? [r.status, r.reason].filter(Boolean).join(' ') : 'no reply');
 
 // --- Sweep: deliver what the reminders job claimed --------------------------------------------
 
@@ -207,7 +213,7 @@ export async function sweepReminders(deps: SweepDeps): Promise<SweepReport> {
           report.sent++;
           tally.sent++;
         } else {
-          await deps.finish(claim.id, 'claimed', `Not delivered (${results.map((r) => r.status || 'no reply').join(', ')}); will retry`);
+          await deps.finish(claim.id, 'claimed', `Not delivered (${results.map(failure).join(', ')}); will retry`);
           report.retry++;
           tally.retry++;
         }
@@ -239,10 +245,10 @@ export async function sweepReminders(deps: SweepDeps): Promise<SweepReport> {
         const failing = results.filter((r) => !r.ok && !r.gone);
         if (delivered > 0 && failing.length > 0) {
           tally.partial++;
-          tally.partialDetail = failing.map((r) => `${r.label} (${r.status || 'no reply'})`).join(', ');
+          tally.partialDetail = failing.map((r) => `${r.label} (${failure(r)})`).join(', ');
         }
       } else {
-        const statuses = results.map((r) => r.status || 'no reply').join(', ');
+        const statuses = results.map(failure).join(', ');
         await deps.finish(claim.id, 'claimed', `Not delivered (${statuses}); will retry`);
         report.retry++;
         tally.retry++;

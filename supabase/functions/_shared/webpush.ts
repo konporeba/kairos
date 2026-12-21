@@ -82,6 +82,26 @@ export async function encryptPayload(sub: Subscription, plaintext: Bytes): Promi
   return concat(salt, rs, new Uint8Array([asPublic.length]), asPublic, cipher);
 }
 
+/**
+ * A Topic header push services accept: base64url characters, always 32 of them. A length no
+ * base64 text can have (9, say) is suspected of Apple's 400 on the first wrap-up nudge.
+ */
+export function pushTopic(topic: string): string {
+  return topic.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32).padEnd(32, '-');
+}
+
+/** Why a push service refused, from its reply: Apple's {"reason"}, else its first line of text. */
+export function refusalReason(body: string): string | undefined {
+  let text = body.trim();
+  try {
+    const reason = (JSON.parse(text) as { reason?: unknown } | null)?.reason;
+    if (typeof reason === 'string') text = reason;
+  } catch {
+    if (text.startsWith('<')) return undefined; // an HTML error page says nothing useful
+  }
+  return text.split('\n')[0].trim().slice(0, 80) || undefined;
+}
+
 /** The full HTTP request that delivers `payload` (JSON) to one subscription. */
 export async function buildPush(key: VapidKey, sub: Subscription, payload: unknown, options: PushOptions, nowSeconds = Math.floor(Date.now() / 1000)): Promise<PushRequest> {
   const body = await encryptPayload(sub, enc.encode(JSON.stringify(payload)));
@@ -92,7 +112,7 @@ export async function buildPush(key: VapidKey, sub: Subscription, payload: unkno
     Authorization: `vapid t=${await vapidToken(key, sub.endpoint, nowSeconds)}, k=${b64url(key.publicRaw)}`,
   };
   if (options.urgency) headers.Urgency = options.urgency;
-  if (options.topic) headers.Topic = options.topic.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
+  if (options.topic) headers.Topic = pushTopic(options.topic);
   return { endpoint: sub.endpoint, headers, body };
 }
 

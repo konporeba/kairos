@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { b64url, type Bytes, buildPush, encryptPayload, fromB64url, importVapid, pushResult, vapidToken } from './webpush.ts';
+import { b64url, type Bytes, buildPush, encryptPayload, fromB64url, importVapid, pushResult, pushTopic, refusalReason, vapidToken } from './webpush.ts';
 
 const enc = new TextEncoder();
 
@@ -89,4 +89,18 @@ Deno.test('pushResult: 2xx ok, 404/410 gone, others retryable', () => {
   assert.deepEqual(pushResult(410), { ok: false, status: 410, gone: true });
   assert.deepEqual(pushResult(404), { ok: false, status: 404, gone: true });
   assert.deepEqual(pushResult(429), { ok: false, status: 429, gone: false });
+});
+
+Deno.test('pushTopic: always 32 base64url characters, and different days stay different', () => {
+  assert.equal(pushTopic('w20261221'), 'w20261221' + '-'.repeat(23));
+  assert.notEqual(pushTopic('w20261221'), pushTopic('w20261222'));
+  assert.equal(pushTopic('a:b/' + 'c'.repeat(40)), 'ab' + 'c'.repeat(30));
+});
+
+Deno.test('refusalReason: Apple\'s reason, plain text, or nothing', () => {
+  assert.equal(refusalReason('{"reason":"BadWebPushTopic"}'), 'BadWebPushTopic');
+  assert.equal(refusalReason('invalid token\nmore'), 'invalid token');
+  assert.equal(refusalReason('<html>Bad Request</html>'), undefined);
+  assert.equal(refusalReason(''), undefined);
+  assert.equal(refusalReason('x'.repeat(500))?.length, 80);
 });
