@@ -472,14 +472,14 @@ Compute estimates from actual times. Plans use them for tasks you haven't sized,
 
 #### Automated
 
-- [x] 4.1 Unit tests pass for estimates, planner precedence and the hint threshold
-- [x] 4.2 Type checking passes
-- [x] 4.3 Linting passes
-- [x] 4.4 Web build succeeds
-- [x] 4.5 Database and function tests still pass
+- [x] 4.1 Unit tests pass for estimates, planner precedence and the hint threshold — 68ecc3d
+- [x] 4.2 Type checking passes — 68ecc3d
+- [x] 4.3 Linting passes — 68ecc3d
+- [x] 4.4 Web build succeeds — 68ecc3d
+- [x] 4.5 Database and function tests still pass — 68ecc3d
 
 #### Manual
 
-- [x] 4.6 An unsized keyword task shows the learned estimate in the plan and on its screen
-- [x] 4.7 The hint appears on a sized task and "Use N" updates the plan slot
-- [x] 4.8 Tasks without history still show ~30m
+- [x] 4.6 An unsized keyword task shows the learned estimate in the plan and on its screen — 68ecc3d
+- [x] 4.7 The hint appears on a sized task and "Use N" updates the plan slot — 68ecc3d
+- [x] 4.8 Tasks without history still show ~30m — 68ecc3d
