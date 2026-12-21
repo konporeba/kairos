@@ -41,14 +41,15 @@ function fake(rows: ReviewRow[], reply: () => unknown) {
     client: () => client,
     pending: () => Promise.resolve([...table.values()].filter((r) => r.summary_status === 'pending' && r.summary_attempts < 3).map((r) => ({ ...r }))),
     row: (owner, week) => Promise.resolve([...table.values()].find((r) => r.owner_id === owner && r.week_start === week) ?? null),
-    claimAttempt: (id, from, to) => {
+    claimAttempt: (id, owner, from, to) => {
       const r = table.get(id);
-      if (!r || r.summary_attempts !== from) return Promise.resolve(false);
+      if (!r || r.owner_id !== owner || r.summary_attempts !== from) return Promise.resolve(false);
       r.summary_attempts = to;
       return Promise.resolve(true);
     },
-    save: (id, fields) => {
-      Object.assign(table.get(id)!, fields);
+    save: (id, owner, fields, attempt) => {
+      const r = table.get(id);
+      if (r && r.owner_id === owner && r.summary_status !== 'ok' && (attempt === undefined || r.summary_attempts === attempt)) Object.assign(r, fields);
       return Promise.resolve();
     },
     logRun: (owner, status, detail) => Promise.resolve(void runs.push(`${owner} ${status} ${detail}`)),
@@ -102,7 +103,7 @@ Deno.test('sweep: a quiet week gets a fixed line without calling the AI', async 
 Deno.test('sweep: an attempt another run took is skipped (no double write)', async () => {
   const { deps, calls } = fake([row()], answer('x'));
   const stale = { ...deps, pending: async () => [row({ summary_attempts: 0 })] };
-  await deps.claimAttempt('r1', 0, 1); // another run got there first
+  await deps.claimAttempt('r1', OWNER, 0, 1); // another run got there first
   assert.deepEqual(await sweep(stale), { ok: 0, pending: 0, failed: 0, skipped: 1 });
   assert.equal(calls.length, 0);
 });
@@ -113,7 +114,7 @@ Deno.test('retry: rewrites a failed week for its owner; refuses other owners, wr
     answer('You finished 23 tasks.'),
   );
   assert.deepEqual(await retry(deps, OWNER, { week_start: '2027-01-04' }), { status: 200, body: { status: 'ok', summary_text: 'You finished 23 tasks.' } });
-  assert.equal(table.get('r1')!.summary_attempts, 1, 'a retry starts a fresh run of attempts');
+  assert.equal(table.get('r1')!.summary_attempts, 4, 'a retry claims one more attempt, past the job\'s cap');
   assert.equal((await retry(deps, OTHER, { week_start: '2027-01-04' })).status, 404, "another owner's week is not found");
   assert.equal((await retry(deps, OWNER, { week_start: '2027-01-11' })).status, 409);
   assert.equal((await retry(deps, OWNER, { week_start: '2026-12-28' })).status, 404);
@@ -121,10 +122,40 @@ Deno.test('retry: rewrites a failed week for its owner; refuses other owners, wr
   assert.equal((await retry(deps, OWNER, null)).status, 400);
 });
 
-Deno.test('retry: a failure leaves it pending for the job, answered 503', async () => {
-  const { deps, table } = fake([row({ summary_status: 'failed', summary_attempts: 3 })], failing);
-  assert.deepEqual(await retry(deps, OWNER, { week_start: '2027-01-04' }), { status: 503, body: { status: 'pending', summary_text: null } });
-  assert.equal(table.get('r1')!.summary_status, 'pending');
+Deno.test('retry: a failure leaves it pending while the job has attempts left, else failed; answered 503', async () => {
+  const pending = fake([row({ summary_attempts: 1 })], failing);
+  assert.deepEqual(await retry(pending.deps, OWNER, { week_start: '2027-01-04' }), { status: 503, body: { status: 'pending', summary_text: null } });
+  assert.equal(pending.table.get('r1')!.summary_attempts, 2);
+  const failed = fake([row({ summary_status: 'failed', summary_attempts: 3 })], failing);
+  assert.deepEqual(await retry(failed.deps, OWNER, { week_start: '2027-01-04' }), { status: 503, body: { status: 'failed', summary_text: null } });
+});
+
+Deno.test('a retry and a sweep never hold one attempt; a late failure never wipes written text', async () => {
+  // Both read the row at attempt 1. The retry claims 1 → 2 and writes; the sweep's claim then fails.
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  let call = 0;
+  const { deps, table } = fake([row({ summary_attempts: 1 })], async () => {
+    call++;
+    if (call === 1) {
+      await gate;
+      throw new ProviderError('claude', 'timeout', 504);
+    }
+    return answer('Written by the retry.')();
+  });
+  const stale = { ...deps, pending: async () => [row({ summary_attempts: 1 })] };
+  const first = sweep(stale); // claims 1 → 2, then waits inside Claude
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal((await retry(deps, OWNER, { week_start: '2027-01-04' })).status, 200, 'the retry claims 2 → 3 and writes');
+  release();
+  assert.deepEqual(await first, { ok: 0, pending: 1, failed: 0, skipped: 0 });
+  assert.equal(table.get('r1')!.summary_status, 'ok', "the sweep's late failure is not saved over the text");
+  assert.equal(table.get('r1')!.summary_text, 'Written by the retry.');
+});
+
+Deno.test('writes name the owner: another owner\'s row is never claimed', async () => {
+  const { deps } = fake([row()], answer('x'));
+  assert.equal(await deps.claimAttempt('r1', OTHER, 0, 1), false);
 });
 
 Deno.test('cleanText: whitespace collapsed, capped, empty is none', () => {

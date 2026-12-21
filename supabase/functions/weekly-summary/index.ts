@@ -13,8 +13,7 @@ import { MAX_ATTEMPTS, retry, type ReviewRow, sweep, type SummaryDeps } from './
 
 const COLUMNS = 'id,owner_id,week_start,figures,summary_status,summary_attempts,summary_text';
 
-// The server's key bypasses RLS: every write names the row by id (read with its owner) and every
-// owner read filters on owner_id.
+// The server's key bypasses RLS: every read of one owner's row and every write filters on owner_id.
 function deps(db: SupabaseClient): SummaryDeps {
   return {
     client: () => createClaude(Deno.env.get('ANTHROPIC_API_KEY')),
@@ -28,13 +27,21 @@ function deps(db: SupabaseClient): SummaryDeps {
       if (error) throw new Error(`read week: ${error.message}`);
       return (data as ReviewRow | null) ?? null;
     },
-    async claimAttempt(id, from, to) {
-      const { data, error } = await db.from('weekly_reviews').update({ summary_attempts: to }).eq('id', id).eq('summary_attempts', from).select('id');
+    async claimAttempt(id, owner, from, to) {
+      const { data, error } = await db
+        .from('weekly_reviews')
+        .update({ summary_attempts: to })
+        .eq('id', id)
+        .eq('owner_id', owner)
+        .eq('summary_attempts', from)
+        .select('id');
       if (error) throw new Error(`claim attempt: ${error.message}`);
       return (data ?? []).length === 1;
     },
-    async save(id, fields) {
-      const { error } = await db.from('weekly_reviews').update(fields).eq('id', id);
+    async save(id, owner, fields, attempt) {
+      let update = db.from('weekly_reviews').update(fields).eq('id', id).eq('owner_id', owner).neq('summary_status', 'ok');
+      if (attempt !== undefined) update = update.eq('summary_attempts', attempt);
+      const { error } = await update;
       if (error) throw new Error(`save summary: ${error.message}`);
     },
     async logRun(owner, status, detail) {

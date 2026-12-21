@@ -1,5 +1,4 @@
 import type { Postponement } from '@/lib/postponements';
-import type { Project } from '@/lib/projects';
 import type { Task } from '@/lib/tasks';
 import {
   asOfLabel,
@@ -7,8 +6,6 @@ import {
   headline,
   lateFollowUps,
   mondayOf,
-  orderWins,
-  quadrantAtCompletion,
   reviewBanner,
   reviewedCount,
   reviewedLine,
@@ -16,7 +13,7 @@ import {
   slippedTasks,
   summaryMoment,
 } from '@/lib/weekly-review';
-import type { WeeklyReview, WinFigure } from '@/lib/weekly-reviews';
+import type { WeeklyReview } from '@/lib/weekly-reviews';
 
 const SUNDAY_18 = { reviewDay: 7, reviewTime: '18:00', timeZone: 'Europe/Warsaw' };
 const FRIDAY_16 = { reviewDay: 5, reviewTime: '16:00', timeZone: 'Europe/Warsaw' };
@@ -75,6 +72,15 @@ describe('summaryMoment (sync.review_moment)', () => {
 });
 
 describe('reviewWeek: the week of the latest passed summary moment', () => {
+  it('turns at 18:00 local on the DST weekends (summer time on, then off)', () => {
+    // 28 March 2027: CEST from 03:00, so 18:00 is 16:00 UTC.
+    expect(reviewWeek(new Date('2027-03-28T15:59:00Z'), SUNDAY_18, SUMMARISED).weekStart).toBe('2027-03-15');
+    expect(reviewWeek(new Date('2027-03-28T16:00:00Z'), SUNDAY_18, SUMMARISED).weekStart).toBe('2027-03-22');
+    // 31 October 2027: CET again from 03:00, so 18:00 is 17:00 UTC.
+    expect(reviewWeek(new Date('2027-10-31T16:59:00Z'), SUNDAY_18, SUMMARISED).weekStart).toBe('2027-10-18');
+    expect(reviewWeek(new Date('2027-10-31T17:00:00Z'), SUNDAY_18, SUMMARISED).weekStart).toBe('2027-10-25');
+  });
+
   it('Sunday 17:59 still shows last week; 18:00 shows this week (so far)', () => {
     expect(reviewWeek(new Date('2027-01-10T16:59:00Z'), SUNDAY_18, SUMMARISED)).toEqual({ weekStart: '2026-12-28', soFar: false });
     expect(reviewWeek(new Date('2027-01-10T17:00:00Z'), SUNDAY_18, SUMMARISED)).toEqual({ weekStart: '2027-01-04', soFar: true });
@@ -150,53 +156,6 @@ describe('lateFollowUps', () => {
       task('ben', { title: 'Ask Ben', waitingFor: 'Ben', followUpOn: '2027-01-10' }),
     ];
     expect(lateFollowUps(tasks, '2027-01-10').map((f) => f.task.id)).toEqual(['anna']);
-  });
-});
-
-describe('quadrantAtCompletion', () => {
-  const projects: Pick<Project, 'id' | 'completedAt' | 'deletedAt'>[] = [
-    { id: 'move', completedAt: null, deletedAt: null },
-    { id: 'old', completedAt: '2027-01-01T10:00:00Z', deletedAt: null },
-    { id: 'later', completedAt: '2027-01-08T10:00:00Z', deletedAt: null },
-  ];
-  const done = (over: Partial<Task>) => quadrantAtCompletion(task('t', { completedAt: '2027-01-04T11:00:00Z', ...over }), projects, 'Europe/Warsaw');
-
-  it('is as of the completion day (a task due 5 days later was not urgent then)', () => {
-    expect(done({ important: true, dueDate: '2027-01-04' })).toBe(1);
-    expect(done({ important: true, dueDate: '2027-01-05' })).toBe(1);
-    expect(done({ important: true, dueDate: '2027-01-09' })).toBe(2);
-    expect(done({ important: false, urgent: true })).toBe(3);
-    expect(done({ important: false })).toBe(4);
-  });
-
-  it('important through a project active at completion, also one finished later; not one finished before', () => {
-    expect(done({ projectId: 'move' })).toBe(2);
-    expect(done({ projectId: 'later' })).toBe(2);
-    expect(done({ projectId: 'old' })).toBe(4);
-    expect(done({ projectId: 'move', important: false })).toBe(4);
-  });
-});
-
-describe('orderWins', () => {
-  const win = (title: string, quadrant: WinFigure['quadrant'], completedAt: string, keptPromise = false): WinFigure => ({
-    taskId: title,
-    title,
-    quadrant,
-    keptPromise,
-    completedAt,
-  });
-
-  it('Q1, then Q2 newest first, then a kept promise, then the rest by title on equal times', () => {
-    const wins = [
-      win('Zeta', 4, '2027-01-08T11:00:00Z'),
-      win('Q2 project', 2, '2027-01-05T09:00:00Z'),
-      win('Promised', 4, '2027-01-07T11:00:00Z', true),
-      win('Alpha', 4, '2027-01-08T11:00:00+00:00'),
-      win('Q1 win', 1, '2027-01-06T11:00:00Z'),
-      win('Due later', 2, '2027-01-04T11:00:00Z'),
-      win('Q2 win', 2, '2027-01-05T11:00:00Z'),
-    ];
-    expect(orderWins(wins).map((w) => w.title)).toEqual(['Q1 win', 'Q2 win', 'Q2 project', 'Due later', 'Promised', 'Alpha', 'Zeta']);
   });
 });
 

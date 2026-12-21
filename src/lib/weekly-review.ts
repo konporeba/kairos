@@ -1,16 +1,14 @@
 // The weekly review's rules (S-27), pure and unit-tested: which week to show, when its summary
-// is made, the wins order, what slipped, the headline and the Today banner. The slipped rule,
-// the wins order and the quadrant at completion mirror sync.week_review_figures (pinned by
-// identically named cases in supabase/tests/weekly_review.test.sql); the headline mirrors
-// weeklyHeadline in supabase/functions/send-reminders/send.ts.
+// is made, what slipped, the headline and the Today banner. The slipped rule mirrors
+// sync.week_review_figures (pinned by identically named cases in
+// supabase/tests/weekly_review.test.sql); the wins and their order come from the server only. The
+// headline mirrors weeklyHeadline in supabase/functions/send-reminders/send.ts.
 import { addDays, daysBetween, type Postponement } from '@/lib/postponements';
-import { urgentUntil } from '@/lib/priority';
-import type { Project } from '@/lib/projects';
 import { safeTimeZone, zonedInstant } from '@/lib/reminders';
 import type { Settings } from '@/lib/settings';
 import type { Task } from '@/lib/tasks';
 import { type DueFollowUp, followUpsDue } from '@/lib/waiting';
-import type { WeekFigures, WeeklyReview, WinFigure } from '@/lib/weekly-reviews';
+import type { WeekFigures, WeeklyReview } from '@/lib/weekly-reviews';
 
 type ReviewSettings = Pick<Settings, 'reviewDay' | 'reviewTime' | 'timeZone'>;
 
@@ -93,35 +91,6 @@ const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** Follow-ups whose day has passed (not due today): the summary's late_follow_ups. */
 export function lateFollowUps<T extends Task>(tasks: T[], today: string): DueFollowUp<T>[] {
   return followUpsDue(tasks, today).filter((f) => f.daysLate > 0);
-}
-
-/**
- * A done task's quadrant as of the day it was done: important by the owner's mark, else by a
- * project that was active then; urgent by the owner's mark, else a due date no later than the
- * second working day counting that day (quadrantOf's rule, at completion).
- */
-export function quadrantAtCompletion(
-  task: Pick<Task, 'important' | 'urgent' | 'dueDate' | 'projectId' | 'completedAt'>,
-  projects: readonly Pick<Project, 'id' | 'completedAt' | 'deletedAt'>[],
-  timeZone: string,
-): 1 | 2 | 3 | 4 {
-  if (!task.completedAt) return 4;
-  const project = task.projectId ? projects.find((p) => p.id === task.projectId) : undefined;
-  const activeThen = !!project && !project.deletedAt && (!project.completedAt || Date.parse(project.completedAt) > Date.parse(task.completedAt));
-  const important = task.important ?? activeThen;
-  const day = dayIn(task.completedAt, timeZone);
-  const [y, m, d] = day.split('-').map(Number);
-  const urgent = task.urgent ?? (task.dueDate !== null && task.dueDate <= urgentUntil(new Date(y, m - 1, d)));
-  return important ? (urgent ? 1 : 2) : urgent ? 3 : 4;
-}
-
-const winGroup = (w: WinFigure) => (w.quadrant === 1 ? 0 : w.quadrant === 2 ? 1 : w.keptPromise ? 2 : 3);
-
-/** Wins in the server's order: Q1, Q2, then kept promises, then the rest; newest done first, then title, then id. */
-export function orderWins(wins: readonly WinFigure[]): WinFigure[] {
-  return [...wins].sort(
-    (a, b) => winGroup(a) - winGroup(b) || (Date.parse(b.completedAt) || 0) - (Date.parse(a.completedAt) || 0) || cmp(a.title, b.title) || cmp(a.taskId, b.taskId),
-  );
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

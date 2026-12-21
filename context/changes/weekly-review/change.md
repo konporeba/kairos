@@ -1,7 +1,7 @@
 ---
 change_id: weekly-review
 title: Weekly review
-status: implemented
+status: impl_reviewed
 created: 2026-12-21
 updated: 2026-12-21
 ---
