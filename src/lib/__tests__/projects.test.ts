@@ -2,7 +2,7 @@ import { buildDayPlan } from '@/lib/day-plan';
 import type { GroupForecast } from '@/lib/forecast';
 import {
   countLine, type Goal, goalChoices, goalEntity, type HealthLabel, isActive, linkableTasks, type Project, projectChoices,
-  projectEntity, projectHealth, projectHealthLookup, projectOf, projectSections, projectTasks, tasksByProject,
+  projectEntity, projectHealth, projectHealthLookup, projectOf, projectSections, projectsInTrouble, projectTasks, tasksByProject, troubleHeadline,
 } from '@/lib/projects';
 import type { Change } from '@/lib/sync-model';
 import type { Task } from '@/lib/tasks';
@@ -298,6 +298,28 @@ describe('screens', () => {
     expect(result.sections.map((s) => s.goal?.id)).toEqual(['busy']);
     expect(result.completedGoals.map((g) => g.id)).toEqual(['old']);
     expect(result.completedProjects.map((x) => x.id)).toEqual(['c', 'b']);
+  });
+
+  it('Today lists at-risk projects by deadline, then stalled ones by idle days; ties by name', () => {
+    const p = (id: string, over: Partial<Project> = {}) => project({ id, name: id, ...over });
+    const labels = healthOf({ late: 'at-risk', b: 'at-risk', a: 'at-risk', idle: 'stalled', idler: 'stalled', twin: 'stalled', done: 'at-risk', gone: 'stalled' });
+    const idle: Record<string, number> = { idle: 15, idler: 40, twin: 15 };
+    const health = (x: Project) => ({ ...labels(x), idleDays: idle[x.id] ?? 0, tight: x.id === 'tight' });
+    const rows = projectsInTrouble(
+      [
+        p('twin', { deadlineOn: '2026-12-22' }), p('idle'), p('idler'), p('fine'), p('tight', { deadlineOn: '2026-12-22' }),
+        p('late', { deadlineOn: '2027-02-01' }), p('b', { deadlineOn: '2027-01-10' }), p('a', { deadlineOn: '2027-01-10' }),
+        p('done', { completedAt: at(1) }), p('gone', { deletedAt: at(1) }),
+      ],
+      health,
+    );
+    expect(rows.map((r) => r.project.id)).toEqual(['a', 'b', 'late', 'idler', 'idle', 'twin']);
+    expect(troubleHeadline(rows)).toBe('6 projects: 3 at risk, 3 stalled');
+    expect(troubleHeadline(rows.slice(0, 1))).toBe('1 project at risk');
+    expect(troubleHeadline(rows.slice(0, 2))).toBe('2 projects at risk');
+    expect(troubleHeadline(rows.slice(3, 4))).toBe('1 project stalled');
+    expect(troubleHeadline(rows.slice(3, 5))).toBe('2 projects stalled');
+    expect(projectsInTrouble([p('fine')], health)).toEqual([]);
   });
 
   it('offers active projects and goals, plus the current one when completed', () => {

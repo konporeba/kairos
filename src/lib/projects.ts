@@ -360,6 +360,32 @@ export function sortProjects<P extends Project>(projects: readonly P[], health: 
   return [...projects].sort((a, b) => rank(a) - rank(b) || byDay(a.deadlineOn, b.deadlineOn) || byName(a, b));
 }
 
+/** What Today's card lists: at-risk projects by deadline, then stalled ones, longest idle first; ties by name. */
+export function projectsInTrouble<P extends Project>(projects: readonly P[], health: HealthOf): { project: P; health: ProjectHealth }[] {
+  const rows = projects.flatMap((project) => {
+    const own = isActive(project) ? health(project) : null;
+    return own && own.label !== 'on-track' ? [{ project, health: own }] : [];
+  });
+  return rows.sort(
+    (a, b) =>
+      URGENCY[a.health.label] - URGENCY[b.health.label] ||
+      (a.health.label === 'at-risk'
+        ? byDay(a.project.deadlineOn, b.project.deadlineOn)
+        : b.health.idleDays - a.health.idleDays) ||
+      byName(a.project, b.project),
+  );
+}
+
+/** "1 project at risk", "2 projects stalled" or "3 projects: 1 at risk, 2 stalled". */
+export function troubleHeadline(rows: readonly { health: ProjectHealth }[]): string {
+  const atRisk = rows.filter((r) => r.health.label === 'at-risk').length;
+  const stalled = rows.length - atRisk;
+  const projects = `${rows.length} ${rows.length === 1 ? 'project' : 'projects'}`;
+  if (stalled === 0) return `${projects} at risk`;
+  if (atRisk === 0) return `${projects} stalled`;
+  return `${projects}: ${atRisk} at risk, ${stalled} stalled`;
+}
+
 /** "3 projects · 1 at risk · 1 stalled", for active projects. */
 export function countLine(projects: readonly Project[], health: HealthOf): string {
   const count = (label: HealthLabel) => projects.filter((p) => health(p)?.label === label).length;

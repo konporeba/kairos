@@ -559,30 +559,30 @@ Today recomputes every minute. Only projects with a deadline and open work are f
 
 #### Automated
 
-- [x] 4.1 Unit tests pass
-- [x] 4.2 Type checking passes
-- [x] 4.3 Linting passes
-- [x] 4.4 Web build succeeds
+- [x] 4.1 Unit tests pass — 32363b4
+- [x] 4.2 Type checking passes — 32363b4
+- [x] 4.3 Linting passes — 32363b4
+- [x] 4.4 Web build succeeds — 32363b4
 
 #### Manual
 
-- [x] 4.5 Linking an unmarked task moves it from Q4 to Q2 on its row, in the matrix and in the week plan
-- [x] 4.6 Marking it No, or completing the project, moves it back
-- [x] 4.7 Today's approved plan keeps its order after a task in it is linked
+- [x] 4.5 Linking an unmarked task moves it from Q4 to Q2 on its row, in the matrix and in the week plan — 32363b4
+- [x] 4.6 Marking it No, or completing the project, moves it back — 32363b4
+- [x] 4.7 Today's approved plan keeps its order after a task in it is linked — 32363b4
 
 ### Phase 5: Card on Today
 
 #### Automated
 
-- [ ] 5.1 Unit tests pass
-- [ ] 5.2 Database tests pass
-- [ ] 5.3 Type checking passes
-- [ ] 5.4 Linting passes
-- [ ] 5.5 Web build succeeds
+- [x] 5.1 Unit tests pass
+- [x] 5.2 Database tests pass
+- [x] 5.3 Type checking passes
+- [x] 5.4 Linting passes
+- [x] 5.5 Web build succeeds
 
 #### Manual
 
-- [ ] 5.6 An at-risk project appears on Today and leaves the card once its deadline is moved or its work is done
-- [ ] 5.7 Completing a task in a stalled project clears it from the card
+- [x] 5.6 An at-risk project appears on Today and leaves the card once its deadline is moved or its work is done
+- [x] 5.7 Completing a task in a stalled project clears it from the card
 - [ ] 5.8 A project made on the iPhone Home Screen app shows on the web with the same health
-- [ ] 5.9 Today still scrolls and types smoothly with ten projects
+- [x] 5.9 Today still scrolls and types smoothly with ten projects
