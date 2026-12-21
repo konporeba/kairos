@@ -104,6 +104,34 @@ export function promiseStatus(
   return 'on-track';
 }
 
+export type PromiseInTrouble<T extends Task> = { task: T; promise: ReadyByShare; status: 'at-risk' | 'missed'; forecast: Forecast };
+
+/**
+ * What the card on Today lists: open tasks whose promise is at risk or missed, earliest promised
+ * day first. A tight one only shows on its task. Only tasks with a promise are forecast.
+ */
+export function promisesInTrouble<T extends Task>(
+  tasks: readonly T[],
+  shares: readonly ReadyByShare[],
+  forecast: (task: T) => Forecast | null,
+  today: string,
+  settings: Pick<Settings, 'workDays'>,
+): PromiseInTrouble<T>[] {
+  const shared = new Set(shares.filter((s) => s.withdrawnAt === null).map((s) => s.taskId));
+  const found: PromiseInTrouble<T>[] = [];
+  for (const task of tasks) {
+    if (!shared.has(task.id) || task.completedAt || task.deletedAt) continue;
+    const promise = activePromise(task.id, shares);
+    const now = forecast(task);
+    if (!promise || !now) continue;
+    const status = promiseStatus(promise, now, today, settings);
+    if (status === 'at-risk' || status === 'missed') found.push({ task, promise, status, forecast: now });
+  }
+  return found.sort((a, b) =>
+    a.promise.lateOn !== b.promise.lateOn ? (a.promise.lateOn < b.promise.lateOn ? -1 : 1) : a.task.id < b.task.id ? -1 : 1,
+  );
+}
+
 /** The languages the text can be copied in. */
 export type ReadyByLanguage = 'pl' | 'en';
 

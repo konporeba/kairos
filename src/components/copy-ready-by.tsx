@@ -11,16 +11,26 @@ import { copyLanguage, rememberCopyLanguage } from '@/lib/device-prefs';
 import { canSetDue, promisedDay, type ReadyByLanguage, readyByText, type SharedRange } from '@/lib/ready-by';
 import { localDay, type PendingTask } from '@/lib/tasks';
 
-const LABEL: Record<ReadyByLanguage, string> = { pl: 'Copy PL', en: 'Copy EN' };
+const CODE: Record<ReadyByLanguage, string> = { pl: 'PL', en: 'EN' };
 const LANGUAGE: Record<ReadyByLanguage, string> = { pl: 'Polish', en: 'English' };
 const SAVE_FAILED = "Couldn't save on this device. Try again.";
 
 /**
  * "Copy PL" and "Copy EN" (S-20, FR-025): puts the ready-by sentence on the clipboard and records
  * its late day as the task's promise. The app never sends it. The toast offers "Set due…" (the
- * owner's own edit) and "Not shared".
+ * owner's own edit) and "Not shared". `again` labels them for a new date that replaces a promise.
  */
-export function CopyReadyBy({ task, range, onDueSet }: { task: PendingTask; range: SharedRange; onDueSet?: (date: string) => void }) {
+export function CopyReadyBy({
+  task,
+  range,
+  again = false,
+  onDueSet,
+}: {
+  task: PendingTask;
+  range: SharedRange;
+  again?: boolean;
+  onDueSet?: (date: string) => void;
+}) {
   const theme = useTheme();
   const { shareReadyBy, withdrawShare, update } = useTasks();
   // Read once, so the buttons don't swap places under the owner's finger after a copy.
@@ -64,10 +74,10 @@ export function CopyReadyBy({ task, range, onDueSet }: { task: PendingTask; rang
             key={language}
             role="button"
             hitSlop={8}
-            accessibilityLabel={`Copy the ready-by date of "${task.title}" in ${LANGUAGE[language]}`}
+            accessibilityLabel={`Copy the ${again ? 'new ' : ''}ready-by date of "${task.title}" in ${LANGUAGE[language]}`}
             onPress={() => void copy(language)}>
             <ThemedText type="smallBold" style={{ color: theme.accent }}>
-              {LABEL[language]}
+              {again ? 'Copy new date' : 'Copy'} {CODE[language]}
             </ThemedText>
           </Pressable>
         ))}

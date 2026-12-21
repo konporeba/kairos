@@ -1,6 +1,7 @@
 import type { Forecast } from '@/lib/forecast';
-import { activePromise, canSetDue, promiseStatus, rangeLabel, type ReadyByShare, readyByShareEntity, readyByText } from '@/lib/ready-by';
+import { activePromise, canSetDue, promisesInTrouble, promiseStatus, rangeLabel, type ReadyByShare, readyByShareEntity, readyByText } from '@/lib/ready-by';
 import { type Change, overlay } from '@/lib/sync-model';
+import type { Task } from '@/lib/tasks';
 
 const PROMISED = '2026-12-31'; // Thursday
 const SETTINGS = { workDays: [1, 2, 3, 4, 5] };
@@ -79,6 +80,42 @@ describe('promiseStatus', () => {
 
   it('has nothing to say about a finished task', () => {
     expect(status(null, '2027-02-01')).toBe('on-track');
+  });
+});
+
+describe('promisesInTrouble', () => {
+  const task = (id: string, over: Partial<Task> = {}) => ({ id, completedAt: null, deletedAt: null, ...over }) as Task;
+  const late = range('2027-01-04', '2027-01-06');
+  const list = (tasks: Task[], shares: ReadyByShare[], forecast: (t: Task) => Forecast | null = () => late, today = '2026-12-28') =>
+    promisesInTrouble(tasks, shares, forecast, today, SETTINGS).map((p) => [p.task.id, p.status]);
+
+  it('lists at-risk and missed promises, earliest promised day first', () => {
+    const shares = [share('1', { taskId: 'a' }), share('2', { taskId: 'b', lateOn: '2026-12-22' }), share('3', { taskId: 'c', lateOn: '2026-12-30' })];
+    expect(list([task('a'), task('b'), task('c'), task('d')], shares)).toEqual([['b', 'missed'], ['c', 'at-risk'], ['a', 'at-risk']]);
+  });
+
+  it('leaves out tight and on-track promises', () => {
+    expect(list([task('a')], [share('1')], () => range('2026-12-30', '2027-01-04'))).toEqual([]);
+    expect(list([task('a')], [share('1')], () => range('2026-12-29', '2026-12-30'))).toEqual([]);
+  });
+
+  it('leaves out withdrawn promises, and a new promise replaces the old one', () => {
+    expect(list([task('a')], [share('1', { withdrawnAt: '2026-12-22T09:00:00.000Z' })])).toEqual([]);
+    const renewed = share('2', { lateOn: '2027-01-06', sharedAt: '2026-12-28T09:00:00.000Z' });
+    expect(list([task('a')], [share('1'), renewed])).toEqual([]);
+  });
+
+  it('leaves out completed and deleted tasks, and a reopened one comes back', () => {
+    const at = '2026-12-28T09:00:00.000Z';
+    expect(list([task('a', { completedAt: at })], [share('1')])).toEqual([]);
+    expect(list([task('a', { deletedAt: at })], [share('1')])).toEqual([]);
+    expect(list([task('a', { completedAt: null })], [share('1')])).toEqual([['a', 'at-risk']]);
+  });
+
+  it('forecasts only tasks with a promise', () => {
+    const forecast = jest.fn(() => late);
+    list([task('a'), task('b'), task('c')], [share('1')], forecast);
+    expect(forecast).toHaveBeenCalledTimes(1);
   });
 });
 

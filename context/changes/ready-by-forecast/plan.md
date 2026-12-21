@@ -433,33 +433,33 @@ Today recomputes every minute. Build the context once per change of inputs and f
 
 #### Automated
 
-- [x] 3.1 Unit tests pass
-- [x] 3.2 Type checking passes
-- [x] 3.3 Linting passes
-- [x] 3.4 Web build succeeds
+- [x] 3.1 Unit tests pass — cda3d90
+- [x] 3.2 Type checking passes — cda3d90
+- [x] 3.3 Linting passes — cda3d90
+- [x] 3.4 Web build succeeds — cda3d90
 
 #### Manual
 
-- [x] 3.5 A task shows a believable range, and adding a Q1 task moves it later
-- [x] 3.6 Copy PL and Copy EN paste the right text, and copying both leaves one promise
-- [x] 3.7 "Set due" sets the date, and a later Save keeps it
-- [x] 3.8 "Not shared" removes the promise, and an earlier one comes back
+- [x] 3.5 A task shows a believable range, and adding a Q1 task moves it later — cda3d90
+- [x] 3.6 Copy PL and Copy EN paste the right text, and copying both leaves one promise — cda3d90
+- [x] 3.7 "Set due" sets the date, and a later Save keeps it — cda3d90
+- [x] 3.8 "Not shared" removes the promise, and an earlier one comes back — cda3d90
 - [ ] 3.9 Copying works in the Home Screen app on the iPhone
-- [x] 3.10 A waiting task and a task more than 8 weeks away offer no Copy
+- [x] 3.10 A waiting task and a task more than 8 weeks away offer no Copy — cda3d90
 
 ### Phase 4: At-risk card on Today
 
 #### Automated
 
-- [ ] 4.1 Unit tests pass
-- [ ] 4.2 Type checking passes
-- [ ] 4.3 Linting passes
-- [ ] 4.4 Web build succeeds
+- [x] 4.1 Unit tests pass
+- [x] 4.2 Type checking passes
+- [x] 4.3 Linting passes
+- [x] 4.4 Web build succeeds
 
 #### Manual
 
-- [ ] 4.5 The task screen says "tight" first, and the card appears once the good case misses
-- [ ] 4.6 "Copy new date" clears the card, and completing the task clears it too
-- [ ] 4.7 With the network off, the card still shows, and a copied promise syncs once back online
+- [x] 4.5 The task screen says "tight" first, and the card appears once the good case misses
+- [x] 4.6 "Copy new date" clears the card, and completing the task clears it too
+- [x] 4.7 With the network off, the card still shows, and a copied promise syncs once back online
 - [ ] 4.8 A promise shared on the iPhone shows on the web
-- [ ] 4.9 Today still scrolls and types smoothly with several promises
+- [x] 4.9 Today still scrolls and types smoothly with several promises

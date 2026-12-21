@@ -16,7 +16,7 @@ const CONFIDENCE = { high: 'High confidence', medium: 'Medium confidence', low: 
 const STATUS: Record<PromiseStatus, string> = { 'on-track': 'on track', tight: 'tight', 'at-risk': 'at risk', missed: 'missed' };
 
 /** What the forecast says when it has no range to share. */
-function noRangeText(forecast: Exclude<Forecast, { kind: 'range' }>): string {
+export function noRangeText(forecast: Exclude<Forecast, { kind: 'range' }>): string {
   if (forecast.kind === 'waiting') return `Waiting for ${forecast.name}, no forecast`;
   if (forecast.early === null) return 'More than 8 weeks of work away, too far to forecast';
   return `Earliest ${promisedDay(forecast.early)}, could take more than 8 weeks`;

@@ -10,6 +10,7 @@ import { JobWarning } from '@/components/job-warning';
 import { MeetingEditor } from '@/components/meeting-editor';
 import { OverloadBanner } from '@/components/overload-banner';
 import { PlanSlot } from '@/components/plan-slot';
+import { PromiseCard } from '@/components/promise-card';
 import { RolloverNote } from '@/components/rollover-note';
 import { RunningTimerBar } from '@/components/running-timer-bar';
 import { StreakBar } from '@/components/streak-bar';
@@ -141,53 +142,60 @@ export default function TodayScreen() {
           </ThemedView>
           {streakOpen ? <StreakSheet streak={streak} now={now} /> : null}
           <RunningTimerBar />
-          <JobWarning />
-          <TimeZonePrompt />
-          <DueNow now={now} />
-          <FollowUps now={now} />
-          {wrapShown ? (
-            <WrapUpCard
-              now={now}
-              streak={streak}
-              stored={stored}
-              onClose={wrapForced ? closeWrap : undefined}
-              onApproved={closeWrap}
-            />
-          ) : null}
-          <OverloadBanner day={overload.day} week={overload.week} />
-          <CalendarImport date={date} />
-          {hasTasks ? (
-            unapproved ? (
-              <Pressable
-                role="button"
-                accessibilityHint="Keeps this order; tasks added later are marked new"
-                onPress={() => approve()}
-                style={[styles.approve, { backgroundColor: theme.accent }]}>
-                <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
-                  {stored?.approvedAt ? 'Approve again' : 'Approve plan'}
-                </ThemedText>
-              </Pressable>
-            ) : (
-              <ThemedText type="small" themeColor="textSecondary">
-                ✓ Plan approved
-              </ThemedText>
-            )
-          ) : null}
-          <Link href="/week-plan" accessibilityHint="Review and approve where the coming days' tasks go">
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              Plan next 7 days{weekNew > 0 ? ` · ${weekNew} new` : ''}
-            </ThemedText>
-          </Link>
-          {!wrapShown ? (
-            <Pressable role="button" accessibilityHint="Close the day: what's done, what moves to the next work day" onPress={() => setWrapAskedOn(date)}>
-              <ThemedText type="small" style={{ color: theme.accent }}>
-                {stored?.wrappedAt ? '✓ Wrapped up' : 'Wrap up'}
-              </ThemedText>
-            </Pressable>
-          ) : null}
         </>
       }>
-      {editing === 'new' || editedMeeting ? (
+      {editing === 'new' ? <MeetingEditor key="new" planDate={date} onDone={() => setEditing(null)} /> : null}
+
+      {/* The cards scroll with the plan: pinned, several of them would push the capture field off a phone's screen. */}
+      <View style={styles.cards}>
+        <JobWarning />
+        <TimeZonePrompt />
+        <DueNow now={now} />
+        <FollowUps now={now} />
+        {wrapShown ? (
+          <WrapUpCard
+            now={now}
+            streak={streak}
+            stored={stored}
+            onClose={wrapForced ? closeWrap : undefined}
+            onApproved={closeWrap}
+          />
+        ) : (
+          <Pressable role="button" accessibilityHint="Close the day: what's done, what moves to the next work day" onPress={() => setWrapAskedOn(date)}>
+            <ThemedText type="small" style={{ color: theme.accent }}>
+              {stored?.wrappedAt ? '✓ Wrapped up' : 'Wrap up'}
+            </ThemedText>
+          </Pressable>
+        )}
+        <PromiseCard now={now} plan={plan} />
+        <OverloadBanner day={overload.day} week={overload.week} />
+        <CalendarImport date={date} />
+        {hasTasks ? (
+          unapproved ? (
+            <Pressable
+              role="button"
+              accessibilityHint="Keeps this order; tasks added later are marked new"
+              onPress={() => approve()}
+              style={[styles.approve, { backgroundColor: theme.accent }]}>
+              <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
+                {stored?.approvedAt ? 'Approve again' : 'Approve plan'}
+              </ThemedText>
+            </Pressable>
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary">
+              ✓ Plan approved
+            </ThemedText>
+          )
+        ) : null}
+        <Link href="/week-plan" accessibilityHint="Review and approve where the coming days' tasks go">
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            Plan next 7 days{weekNew > 0 ? ` · ${weekNew} new` : ''}
+          </ThemedText>
+        </Link>
+      </View>
+
+      {/* Next to the plan, where its meeting was tapped. */}
+      {editedMeeting ? (
         <MeetingEditor key={editing} planDate={date} meeting={editedMeeting} onDone={() => setEditing(null)} />
       ) : null}
 
@@ -278,6 +286,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: Spacing.two,
+  },
+  cards: {
+    gap: Spacing.three,
+    paddingBottom: Spacing.three,
   },
   newMark: {
     paddingLeft: Spacing.five,
