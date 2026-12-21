@@ -574,15 +574,15 @@ Today recomputes every minute. Only projects with a deadline and open work are f
 
 #### Automated
 
-- [x] 5.1 Unit tests pass
-- [x] 5.2 Database tests pass
-- [x] 5.3 Type checking passes
-- [x] 5.4 Linting passes
-- [x] 5.5 Web build succeeds
+- [x] 5.1 Unit tests pass — 938ebc1
+- [x] 5.2 Database tests pass — 938ebc1
+- [x] 5.3 Type checking passes — 938ebc1
+- [x] 5.4 Linting passes — 938ebc1
+- [x] 5.5 Web build succeeds — 938ebc1
 
 #### Manual
 
-- [x] 5.6 An at-risk project appears on Today and leaves the card once its deadline is moved or its work is done
-- [x] 5.7 Completing a task in a stalled project clears it from the card
+- [x] 5.6 An at-risk project appears on Today and leaves the card once its deadline is moved or its work is done — 938ebc1
+- [x] 5.7 Completing a task in a stalled project clears it from the card — 938ebc1
 - [ ] 5.8 A project made on the iPhone Home Screen app shows on the web with the same health
-- [x] 5.9 Today still scrolls and types smoothly with ten projects
+- [x] 5.9 Today still scrolls and types smoothly with ten projects — 938ebc1
