@@ -1450,7 +1450,8 @@ describe('Repeating tasks (S-10)', () => {
     const PROJECT = uuidOf(805);
     const { sync } = await seeded([
       row({ projectId: PROJECT }),
-      row({ id: SUB, title: 'stretch', parentId: T, dueDate: null, repeatRule: null }),
+      // An old link of its own, from before it became a subtask: the copy does not carry it.
+      row({ id: SUB, title: 'stretch', parentId: T, dueDate: null, repeatRule: null, projectId: uuidOf(806) }),
     ]);
     const { spawnedId, subtaskIds } = await sync.complete(T, true);
     const tasks = new Map(sync.getState().tasks.map((t) => [t.id, t]));

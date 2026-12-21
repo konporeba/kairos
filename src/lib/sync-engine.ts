@@ -421,8 +421,6 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
         owner.waiting_for = source.waitingFor;
         owner.follow_up_on = defaultFollowUp(today, owner.due_date ?? null);
       }
-      // The next copy stays in the project; its subtasks follow it.
-      if (source.projectId) owner.project_id = source.projectId;
       const ai: TaskFields = {};
       for (const field of SORTED_FIELDS) {
         const value = { list_id: source.listId, tag_ids: source.tagIds, keywords: source.keywords, important: source.important, urgent: source.urgent, duration_minutes: source.durationMinutes }[field];
@@ -444,6 +442,8 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       repeat_rule: original.repeatRule,
       repeat_from: original.repeatFrom,
       ...(original.parentId ? { parent_id: original.parentId } : {}),
+      // The next copy stays in the project; its subtask copies follow it, so they carry none.
+      ...(original.projectId ? { project_id: original.projectId } : {}),
     });
     const parentSpecs = specs.length;
     const subtaskIds: string[] = [];
