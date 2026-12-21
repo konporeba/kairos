@@ -199,7 +199,7 @@ describe('task sync', () => {
     // The failed refetch is retried even though nothing is queued.
     const fetch = jest.spyOn(server.api, 'fetchRows');
     await jest.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
-    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'goal', 'project', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan', 'meeting_note', 'time_entry', 'plan_day', 'ready_by_share']); // one retry run
+    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'goal', 'project', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan', 'meeting_note', 'time_entry', 'plan_day', 'ready_by_share', 'report_takeaway']); // one retry run
     expect(sync.getState().syncState).toBe('idle');
     sync.stop();
   });

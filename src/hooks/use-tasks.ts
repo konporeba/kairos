@@ -137,6 +137,8 @@ export function useTasks() {
     shareReadyBy: engine.shareReadyBy,
     withdrawShare: engine.withdrawShare,
     saveWeekPlan: engine.saveWeekPlan,
+    /** Sync now (e.g. to pull rows the server just wrote). */
+    sync: engine.sync,
     retry: engine.retry,
     discard: engine.discard,
     undoAi: engine.undoAi,

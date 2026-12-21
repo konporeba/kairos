@@ -463,6 +463,9 @@
     "read-calendar": {
       "verify_jwt": false
     },
+    "report-takeaways": {
+      "verify_jwt": false
+    },
     "send-reminders": {
       "verify_jwt": false
     },

@@ -11,7 +11,16 @@ import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
-import { cachedReportSummary, fetchReportSummary } from '@/lib/report-api';
+import { dayLabel } from '@/lib/calendar-import';
+import { cachedReportSummary, fetchReportSummary, writeReportTakeaways } from '@/lib/report-api';
+import {
+  isStale,
+  type ReportTakeaway,
+  TAKEAWAY_SECTIONS,
+  takeawayFor,
+  takeawayInputs,
+  type TakeawaySection,
+} from '@/lib/report-takeaways';
 import {
   type BreakdownRow,
   columnLabel,
@@ -70,6 +79,64 @@ function useSummary(range: ReportRange) {
     setRefreshing(false);
   }, [range]);
   return { summary: current.summary, load: refreshing ? ('loading' as Load) : current.load, refresh };
+}
+
+/**
+ * A section's AI line: the stored one, marked when its figures have changed since ("Update") or
+ * when the last write failed ("from Mon 5 Jan"); "Takeaway unavailable · Retry" without one.
+ */
+function Takeaway({
+  stored,
+  current,
+  writing,
+  failed,
+  onWrite,
+}: {
+  stored: ReportTakeaway | null;
+  /** The section's figures now; undefined when not known (offline) or empty. */
+  current: unknown;
+  writing: boolean;
+  failed: boolean;
+  onWrite: () => void;
+}) {
+  const theme = useTheme();
+  const action = (text: string, label: string) => (
+    <View style={styles.takeawayRow}>
+      <ThemedText type="small" themeColor="textSecondary">
+        {text}
+      </ThemedText>
+      <Pressable role="button" onPress={onWrite} hitSlop={6}>
+        <ThemedText type="small" style={{ color: theme.accent }}>
+          {label}
+        </ThemedText>
+      </Pressable>
+    </View>
+  );
+  if (writing) {
+    return (
+      <ThemedText type="small" themeColor="textSecondary" role="status">
+        Writing takeaway…
+      </ThemedText>
+    );
+  }
+  if (!stored) return failed ? action('Takeaway unavailable ·', 'Retry') : null;
+  const stale = current !== undefined && isStale(stored, current);
+  return (
+    <View style={[styles.takeaway, { borderLeftColor: theme.accent }]} accessibilityLabel={`AI takeaway: ${stored.text}`}>
+      <ThemedText type="small">{stored.text}</ThemedText>
+      {failed ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          AI · from {dayLabel(localDay(new Date(stored.writtenAt)))}
+        </ThemedText>
+      ) : stale ? (
+        action('Numbers changed since ·', 'Update')
+      ) : (
+        <ThemedText type="small" themeColor="textSecondary">
+          AI
+        </ThemedText>
+      )}
+    </View>
+  );
 }
 
 /** Lists or projects of the chosen period: the top 5, then "Other (N)", which expands. */
@@ -137,7 +204,7 @@ export default function ReportsScreen() {
   const theme = useTheme();
   const now = useNow();
   const today = localDay(now);
-  const { planDays, taskHistory, timeEntries, loaded } = useTasks();
+  const { planDays, taskHistory, timeEntries, loaded, reportTakeaways, sync } = useTasks();
   const [range, setRangeState] = useState<ReportRange>(lastRange);
   const periods = useMemo(() => reportPeriods(range, today), [range, today]);
   const [selected, setSelected] = useState(() => defaultPeriod(periods));
@@ -183,6 +250,61 @@ export default function ReportsScreen() {
   const closedDays = planned.reduce((sum, p) => sum + p.hit + p.missed + p.rest + p.freeze + p.off + p.unplanned, 0);
   const pct = (v: number | null) => (v === null ? '–' : `${Math.round(v * 100)}%`);
 
+  // AI takeaways: the figures each section shows, written on tap; lines come back in the reply
+  // (shown at once) and through sync (every device, offline).
+  const inputs = useMemo(
+    () => takeawayInputs({ range, periods, at, server, planned, accuracy }),
+    [range, periods, at, server, planned, accuracy],
+  );
+  const [replies, setReplies] = useState<ReportTakeaway[]>([]);
+  const [writing, setWriting] = useState<Set<string>>(new Set());
+  const [failed, setFailed] = useState<Set<string>>(new Set());
+  const keyOf = (section: TakeawaySection) => `${range}:${section}`;
+  const stored = (section: TakeawaySection) => takeawayFor([...reportTakeaways, ...replies], range, section);
+  const withData = TAKEAWAY_SECTIONS.filter((section) => inputs[section] !== undefined);
+  const anyStored = TAKEAWAY_SECTIONS.some((section) => stored(section) !== null);
+  const anyWriting = TAKEAWAY_SECTIONS.some((section) => writing.has(keyOf(section)));
+
+  async function write(sections: readonly TakeawaySection[]) {
+    const sent = sections.filter((section) => inputs[section] !== undefined);
+    if (sent.length === 0) return;
+    const keys = sent.map(keyOf);
+    const update = (set: Set<string>, add: boolean) => {
+      const next = new Set(set);
+      for (const k of keys) {
+        if (add) next.add(k);
+        else next.delete(k);
+      }
+      return next;
+    };
+    setWriting((w) => update(w, true));
+    setFailed((f) => update(f, false));
+    const rows = await writeReportTakeaways(
+      range,
+      sent.map((section) => ({ section, inputs: inputs[section] })),
+    );
+    if (rows) {
+      setReplies((r) => [...r, ...rows]);
+      void sync();
+      // A section the AI wrote nothing for counts as failed.
+      const written = new Set(rows.map((r) => keyOf(r.section)));
+      setFailed((f) => new Set([...f, ...keys.filter((k) => !written.has(k))]));
+    } else {
+      setFailed((f) => update(f, true));
+    }
+    setWriting((w) => update(w, false));
+  }
+
+  const takeaway = (section: TakeawaySection) => (
+    <Takeaway
+      stored={stored(section)}
+      current={inputs[section]}
+      writing={writing.has(keyOf(section))}
+      failed={failed.has(keyOf(section))}
+      onWrite={() => void write([section])}
+    />
+  );
+
   return (
     <TaskScreen
       refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} />}
@@ -209,11 +331,22 @@ export default function ReportsScreen() {
             {name(at)}
             {chosen.current ? ' (so far)' : ''} · tap a column to choose another {noun}
           </ThemedText>
+          <Pressable
+            role="button"
+            onPress={() => void write(withData)}
+            disabled={anyWriting || withData.length === 0}
+            accessibilityHint="One line per section, written by AI from the numbers shown"
+            style={[styles.writeButton, { borderColor: anyWriting || withData.length === 0 ? theme.backgroundSelected : theme.accent }]}>
+            <ThemedText type="small" style={{ color: anyWriting || withData.length === 0 ? theme.textSecondary : theme.accent }}>
+              {anyWriting ? 'Writing takeaways…' : anyStored ? 'Update takeaways' : 'Write takeaways'}
+            </ThemedText>
+          </Pressable>
         </View>
       }>
       <View style={styles.sections}>
         <ReportSection
           title="Completion"
+          takeaway={takeaway('completion')}
           summary={server ? completionLine(range, server.map((p) => p?.completed ?? 0), at, chosen.current) : null}
           note={server && completedTotal === 0 ? 'Nothing completed yet' : null}>
           {server
@@ -223,6 +356,7 @@ export default function ReportsScreen() {
 
         <ReportSection
           title="Planned vs done"
+          takeaway={takeaway('planned')}
           summary={closedDays > 0 ? plannedLine(planned[at]) : null}
           note={loaded && planDays.length === 0 ? 'No closed days yet: each day is closed just after midnight.' : null}>
           {closedDays > 0
@@ -238,6 +372,7 @@ export default function ReportsScreen() {
 
         <ReportSection
           title="Postpones"
+          takeaway={takeaway('postpones')}
           summary={serverAt ? postponesLine(serverAt.postpones) : null}
           note={server && postponedTotal === 0 ? 'No postpones yet' : null}>
           {server ? (
@@ -278,6 +413,7 @@ export default function ReportsScreen() {
 
         <ReportSection
           title="Estimates"
+          takeaway={takeaway('estimates')}
           summary={accuracy.total.enough ? estimatesLine(accuracy.periods[at], range) : null}
           note={estimatesNote(accuracy.total)}>
           {accuracy.total.enough ? (
@@ -297,7 +433,7 @@ export default function ReportsScreen() {
           {serverAt ? <ThemedText type="small">{promisesLine(serverAt.promises)}</ThemedText> : serverMissing}
         </ReportSection>
 
-        <ReportSection title="By list and project" summary={serverAt ? `${name(at)}${chosen.current ? ' so far' : ''}` : null}>
+        <ReportSection title="By list and project" takeaway={takeaway('breakdown')} summary={serverAt ? `${name(at)}${chosen.current ? ' so far' : ''}` : null}>
           {serverAt ? (
             <>
               <Breakdown key={`l-${range}-${at}`} title="Lists" rows={serverAt.lists} empty={`Nothing done or postponed this ${noun}`} />
@@ -339,6 +475,23 @@ const styles = StyleSheet.create({
   },
   grow: {
     flex: 1,
+  },
+  takeaway: {
+    gap: Spacing.half,
+    paddingLeft: Spacing.two,
+    borderLeftWidth: 2,
+  },
+  takeawayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+  },
+  writeButton: {
+    alignSelf: 'flex-start',
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.three,
+    borderWidth: 1,
+    borderRadius: 999,
   },
   num: {
     width: 48,

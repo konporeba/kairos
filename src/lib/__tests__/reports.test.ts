@@ -1,4 +1,5 @@
 import type { PlanDay } from '@/lib/plan-days';
+import { canonicalJson, isStale, takeawayFor, takeawayFromRow, takeawayInputs } from '@/lib/report-takeaways';
 import {
   columnLabel,
   completionLine,
@@ -14,6 +15,7 @@ import {
   promisesLine,
   reportPeriods,
   sourceSplit,
+  type SummaryPeriod,
   topRows,
 } from '@/lib/reports';
 import type { Task } from '@/lib/tasks';
@@ -268,5 +270,63 @@ describe('words', () => {
     expect(estimatesNote({ samples: 5, within: 2, ratio: 1, bySource, enough: true })).toBeNull();
     expect(promisesLine({ due: 5, kept: 4 })).toBe('Shared dates kept: 4 of 5');
     expect(promisesLine({ due: 0, kept: 0 })).toBe('No shared dates due');
+  });
+});
+
+describe('takeaways', () => {
+  const weeks = [
+    { start: '2026-12-28', end: '2027-01-03', current: false },
+    { start: '2027-01-04', end: '2027-01-10', current: true },
+  ];
+  const empty = { planned: 0, done: 0, share: null, hit: 0, missed: 0, rest: 0, freeze: 0, off: 0, unplanned: 0 };
+  const noAccuracy = estimateAccuracy(weeks, [], []);
+  const serverPeriod = (over: Partial<SummaryPeriod> = {}): SummaryPeriod => ({
+    ...weeks[0], completed: 0, postpones: { count: 0, days: 0, owner: 0, auto: 0, top: [] }, promises: { due: 0, kept: 0 }, lists: [], projects: [],
+    ...over,
+  });
+
+  it('sends only sections with data, with the chosen period and names', () => {
+    const server = [
+      serverPeriod({ completed: 4, lists: [{ id: null, name: 'Inbox', completed: 4, postponed: 0 }] }),
+      serverPeriod({ ...weeks[1], completed: 2 }),
+    ];
+    const inputs = takeawayInputs({ range: 'week', periods: weeks, at: 0, server, planned: [empty, empty], accuracy: noAccuracy });
+    expect(Object.keys(inputs).sort()).toEqual(['breakdown', 'completion']);
+    expect(inputs.completion).toEqual({
+      range: 'week',
+      chosen: 'Week of 28 Dec',
+      periods: [
+        { period: '28 Dec', completed: 4 },
+        { period: '4 Jan (so far)', completed: 2 },
+      ],
+    });
+    expect(inputs.breakdown).toMatchObject({ lists: { top: [{ name: 'Inbox', done: 4, postponed: 0 }] }, projects: { top: [] } });
+  });
+
+  it('offline: only planned vs done, which the device works out', () => {
+    const planned = [{ ...empty, planned: 4, done: 3, share: 0.75, hit: 1 }, empty];
+    const inputs = takeawayInputs({ range: 'week', periods: weeks, at: 0, server: null, planned, accuracy: noAccuracy });
+    expect(Object.keys(inputs)).toEqual(['planned']);
+  });
+
+  it('a line is stale when a number changed, not when keys moved', () => {
+    const stored = { inputs: { range: 'week', periods: [{ period: '28 Dec', completed: 4 }] } };
+    expect(isStale(stored, { periods: [{ completed: 4, period: '28 Dec' }], range: 'week' })).toBe(false);
+    expect(isStale(stored, { range: 'week', periods: [{ period: '28 Dec', completed: 5 }] })).toBe(true);
+    expect(canonicalJson({ b: 1, a: [{ d: 2, c: null }] })).toBe('{"a":[{"c":null,"d":2}],"b":1}');
+  });
+
+  it('maps stored lines to their range and section, newest first', () => {
+    const line = (id: string, range: 'week' | 'month', section: 'completion' | 'planned', writtenAt: string) =>
+      takeawayFromRow({ id, range, section, text: id, inputs: {}, model: 'm', written_at: writtenAt });
+    const rows = [
+      line('old', 'week', 'completion', '2027-01-04T10:00:00Z'),
+      line('new', 'week', 'completion', '2027-01-05T10:00:00Z'),
+      line('month', 'month', 'completion', '2027-01-06T10:00:00Z'),
+      line('plan', 'week', 'planned', '2027-01-06T10:00:00Z'),
+    ];
+    expect(takeawayFor(rows, 'week', 'completion')?.text).toBe('new');
+    expect(takeawayFor(rows, 'month', 'completion')?.text).toBe('month');
+    expect(takeawayFor(rows, 'month', 'planned')).toBeNull();
   });
 });

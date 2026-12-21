@@ -489,34 +489,34 @@ One tap writes a takeaway for each section.
 
 #### Automated
 
-- [x] 3.1 Unit tests pass
-- [x] 3.2 Type checking passes
-- [x] 3.3 Linting passes
-- [x] 3.4 Web build succeeds
+- [x] 3.1 Unit tests pass — 9716872
+- [x] 3.2 Type checking passes — 9716872
+- [x] 3.3 Linting passes — 9716872
+- [x] 3.4 Web build succeeds — 9716872
 
 #### Manual
 
-- [x] 3.5 Weekly and monthly numbers match a count by hand for one week and one month
-- [x] 3.6 Tapping a period changes the breakdown and the top postponed tasks
-- [x] 3.7 Sparse data shows the notes, not errors
-- [x] 3.8 Offline, Planned vs done and Estimates show and the other sections offer Retry
-- [x] 3.9 The page reads well at iPhone width, in light and dark, and with VoiceOver on the bars
+- [x] 3.5 Weekly and monthly numbers match a count by hand for one week and one month — 9716872
+- [x] 3.6 Tapping a period changes the breakdown and the top postponed tasks — 9716872
+- [x] 3.7 Sparse data shows the notes, not errors — 9716872
+- [x] 3.8 Offline, Planned vs done and Estimates show and the other sections offer Retry — 9716872
+- [x] 3.9 The page reads well at iPhone width, in light and dark, and with VoiceOver on the bars — 9716872
 
 ### Phase 4: AI takeaways
 
 #### Automated
 
-- [ ] 4.1 Migrations apply cleanly
-- [ ] 4.2 Database tests pass
-- [ ] 4.3 Function tests pass
-- [ ] 4.4 Unit tests pass
-- [ ] 4.5 Type checking passes
-- [ ] 4.6 Linting passes
-- [ ] 4.7 Web build succeeds
+- [x] 4.1 Migrations apply cleanly
+- [x] 4.2 Database tests pass
+- [x] 4.3 Function tests pass
+- [x] 4.4 Unit tests pass
+- [x] 4.5 Type checking passes
+- [x] 4.6 Linting passes
+- [x] 4.7 Web build succeeds
 
 #### Manual
 
-- [ ] 4.8 One tap writes a concrete line for each section that has data
-- [ ] 4.9 Completing a task marks the Completion line as changed, and Update refreshes it
-- [ ] 4.10 With the function failing, the older line shows its date and the numbers are unaffected
-- [ ] 4.11 A takeaway written on the web shows on the iPhone Home Screen app
+- [x] 4.8 One tap writes a concrete line for each section that has data
+- [x] 4.9 Completing a task marks the Completion line as changed, and Update refreshes it
+- [x] 4.10 With the function failing, the older line shows its date and the numbers are unaffected
+- [x] 4.11 A takeaway written on the web shows on the iPhone Home Screen app

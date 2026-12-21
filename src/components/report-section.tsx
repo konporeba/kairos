@@ -7,14 +7,15 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * One Reports section: a title, a one-line summary of the chosen period, the bars and the notes
- * below. Sections without data stay on the page with a plain note.
+ * One Reports section: a title, a one-line summary of the chosen period, the bars, the notes
+ * and the AI takeaway below. Sections without data stay on the page with a plain note.
  */
 export function ReportSection({
   title,
   summary,
   children,
   note,
+  takeaway,
 }: {
   title: string;
   /** About the chosen period; omitted while the numbers are not there. */
@@ -22,6 +23,8 @@ export function ReportSection({
   children?: ReactNode;
   /** A plain note, e.g. "Nothing completed yet". */
   note?: string | null;
+  /** The AI takeaway slot (S-26 phase 4). */
+  takeaway?: ReactNode;
 }) {
   return (
     <ThemedView type="backgroundElement" style={styles.box} role="region" accessibilityLabel={title}>
@@ -35,6 +38,7 @@ export function ReportSection({
           {note}
         </ThemedText>
       ) : null}
+      {takeaway}
     </ThemedView>
   );
 }
