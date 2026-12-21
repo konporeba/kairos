@@ -533,27 +533,27 @@ Today recomputes every minute. Only projects with a deadline and open work are f
 
 #### Automated
 
-- [x] 2.1 Forecast and health unit tests pass
-- [x] 2.2 Type checking passes
-- [x] 2.3 Linting passes
+- [x] 2.1 Forecast and health unit tests pass — bbf2974
+- [x] 2.2 Type checking passes — bbf2974
+- [x] 2.3 Linting passes — bbf2974
 
 ### Phase 3: Screens and linking
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass
-- [ ] 3.2 Type checking passes
-- [ ] 3.3 Linting passes
-- [ ] 3.4 Web build succeeds
+- [x] 3.1 Unit tests pass
+- [x] 3.2 Type checking passes
+- [x] 3.3 Linting passes
+- [x] 3.4 Web build succeeds
 
 #### Manual
 
-- [ ] 3.5 Create a goal and two projects, link tasks in all three ways, and see each task in its project
-- [ ] 3.6 A deadline that is too close shows At risk with a believable finish date; a later one shows On track
-- [ ] 3.7 Completing a project with open tasks asks first, leaves the tasks open, and Undo brings it back
-- [ ] 3.8 Deleting a project and tapping Undo restores all its tasks
-- [ ] 3.9 With the network off, a new project with a captured task shows at once and syncs once back online
-- [ ] 3.10 Screens read well at iPhone width, in light and dark
+- [x] 3.5 Create a goal and two projects, link tasks in all three ways, and see each task in its project
+- [x] 3.6 A deadline that is too close shows At risk with a believable finish date; a later one shows On track
+- [x] 3.7 Completing a project with open tasks asks first, leaves the tasks open, and Undo brings it back
+- [x] 3.8 Deleting a project and tapping Undo restores all its tasks
+- [x] 3.9 With the network off, a new project with a captured task shows at once and syncs once back online
+- [x] 3.10 Screens read well at iPhone width, in light and dark
 
 ### Phase 4: Project tasks count as important
 

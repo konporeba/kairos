@@ -8,7 +8,7 @@ import { addDays, daysBetween } from '@/lib/postponements';
 import { lastWorkDayBefore, promisedDay } from '@/lib/ready-by';
 import type { Settings } from '@/lib/settings';
 import { type Change, type EntityDef, type ServerRow, type Source, wins } from '@/lib/sync-model';
-import { liveParent, localDay, type Task } from '@/lib/tasks';
+import { listTasks, liveParent, localDay, type Task } from '@/lib/tasks';
 import { isWaiting } from '@/lib/waiting';
 
 export type Goal = {
@@ -196,7 +196,7 @@ export function tasksByProject<T extends Task>(tasks: readonly T[], projects: re
 }
 
 /** The tasks without those whose parent is among them. */
-function withoutCovered(tasks: Task[]): Task[] {
+function withoutCovered<T extends Task>(tasks: T[]): T[] {
   const ids = new Set(tasks.map((t) => t.id));
   return tasks.filter((t) => t.parentId == null || t.parentId === t.id || !ids.has(t.parentId));
 }
@@ -311,5 +311,113 @@ export function projectHealthLookup<T extends Task>(
       answers.set(project, answer);
     }
     return answer;
+  };
+}
+
+// --- Screens -----------------------------------------------------------------------------------
+
+/**
+ * A project's rows: open tasks, then those completed in the last 7 days, ordered as in a list.
+ * A subtask shows under its parent's progress, or on its own once its parent is completed.
+ */
+export function projectTasks<T extends Task>(tasks: readonly T[], projects: readonly Project[], projectId: string, now: Date) {
+  const { open, completed } = listTasks(tasksByProject(tasks, projects).get(projectId) ?? [], now);
+  const taskById = new Map<string, Task>(tasks.map((t) => [t.id, t]));
+  return { open: withoutCovered(open), completed: completed.filter((t) => !liveParent(t, taskById)) };
+}
+
+/** Lower case without accents, so "zolw" finds "Żółw". */
+const plain = (text: string) => text.toLocaleLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/\p{M}/gu, '');
+
+/** What "Add tasks" offers: open top-level tasks in another project or none, whose title contains `filter`. */
+export function linkableTasks<T extends Task>(
+  tasks: readonly T[],
+  projects: readonly Project[],
+  projectId: string,
+  filter: string,
+  now: Date,
+): { task: T; project: Project | null }[] {
+  const taskById = new Map<string, Task>(tasks.map((t) => [t.id, t]));
+  const projectById = new Map(projects.map((p) => [p.id, p]));
+  const wanted = plain(filter.trim());
+  return listTasks(tasks.filter((t) => !liveParent(t, taskById) && plain(t.title).includes(wanted)), now)
+    .open.map((task) => ({ task, project: projectOf(task, taskById, projectById) }))
+    .filter(({ project }) => project?.id !== projectId);
+}
+
+type HealthOf = (project: Project) => ProjectHealth | null;
+
+const byName = (a: { name: string; id: string }, b: { name: string; id: string }) =>
+  a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || (a.id < b.id ? -1 : 1);
+/** "YYYY-MM-DD" order, none last. */
+const byDay = (a: string | null, b: string | null) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1);
+
+const URGENCY: Record<HealthLabel, number> = { 'at-risk': 0, stalled: 1, 'on-track': 2 };
+
+/** At risk first, then stalled, then on track; then by deadline (none last) and name. */
+export function sortProjects<P extends Project>(projects: readonly P[], health: HealthOf): P[] {
+  const rank = (p: Project) => URGENCY[health(p)?.label ?? 'on-track'];
+  return [...projects].sort((a, b) => rank(a) - rank(b) || byDay(a.deadlineOn, b.deadlineOn) || byName(a, b));
+}
+
+/** "3 projects · 1 at risk · 1 stalled", for active projects. */
+export function countLine(projects: readonly Project[], health: HealthOf): string {
+  const count = (label: HealthLabel) => projects.filter((p) => health(p)?.label === label).length;
+  const [atRisk, stalled] = [count('at-risk'), count('stalled')];
+  return [
+    projects.length === 0 ? 'No active projects' : `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`,
+    ...(atRisk ? [`${atRisk} at risk`] : []),
+    ...(stalled ? [`${stalled} stalled`] : []),
+  ].join(' · ');
+}
+
+/** The project's goal unless it is deleted or unknown; it may be completed. */
+export function goalOf<G extends Goal>(project: Pick<Project, 'goalId'>, goals: readonly G[]): G | null {
+  return goals.find((g) => g.id === project.goalId && g.deletedAt === null) ?? null;
+}
+
+/** Goals to pick from: active ones by target date and name, plus `current` even when completed. */
+export function goalChoices<G extends Goal>(goals: readonly G[], current: string | null): G[] {
+  return goals
+    .filter((g) => isActive(g) || (g.id === current && g.deletedAt === null))
+    .sort((a, b) => byDay(a.targetOn, b.targetOn) || byName(a, b));
+}
+
+/** Projects to pick from: active ones by name, plus `current` even when completed. */
+export function projectChoices<P extends Project>(projects: readonly P[], current: string | null): P[] {
+  return projects.filter((p) => isActive(p) || (p.id === current && p.deletedAt === null)).sort(byName);
+}
+
+export type ProjectSections<P extends Project, G extends Goal> = {
+  /** Active goals, completed ones that still have active projects, then "No goal" (null) when it has any. */
+  sections: { goal: G | null; projects: P[] }[];
+  completedGoals: G[];
+  completedProjects: P[];
+};
+
+/** The Projects screen: active projects under their goals, and what is completed. */
+export function projectSections<P extends Project, G extends Goal>(
+  projects: readonly P[],
+  goals: readonly G[],
+  health: HealthOf,
+): ProjectSections<P, G> {
+  const byGoal = new Map<string | null, P[]>();
+  for (const p of projects) {
+    if (!isActive(p)) continue;
+    const id = goalOf(p, goals)?.id ?? null;
+    byGoal.set(id, [...(byGoal.get(id) ?? []), p]);
+  }
+  const live = goals.filter((g) => g.deletedAt === null).sort((a, b) => byDay(a.targetOn, b.targetOn) || byName(a, b));
+  const shown = live.filter((g) => isActive(g) || byGoal.has(g.id));
+  const loose = byGoal.get(null);
+  const latest = <R extends Project | Goal>(a: R, b: R) =>
+    Date.parse(b.completedAt as string) - Date.parse(a.completedAt as string) || byName(a, b);
+  return {
+    sections: [
+      ...shown.map((goal) => ({ goal, projects: sortProjects(byGoal.get(goal.id) ?? [], health) })),
+      ...(loose ? [{ goal: null, projects: sortProjects(loose, health) }] : []),
+    ],
+    completedGoals: live.filter((g) => !shown.includes(g)).sort(latest),
+    completedProjects: projects.filter((p) => p.completedAt !== null && p.deletedAt === null).sort(latest),
   };
 }

@@ -10,6 +10,7 @@ import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { listTree } from '@/lib/lists';
+import { isActive } from '@/lib/projects';
 import { tagCounts } from '@/lib/tags';
 import { isWaiting } from '@/lib/waiting';
 
@@ -120,7 +121,7 @@ function NewItem() {
 /** All tasks, the Inbox, folders with their lists, lists outside folders, and tags. */
 export default function ListsScreen() {
   const theme = useTheme();
-  const { tasks, folders, lists, tags, meetingNotes } = useTasks();
+  const { tasks, folders, lists, tags, meetingNotes, projects } = useTasks();
   const tree = listTree(folders, lists, tasks);
   const tagEntries = tagCounts(tags, tasks);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -139,6 +140,7 @@ export default function ListsScreen() {
       <NavRow label="Inbox" count={tree.inbox} href="/lists/inbox" />
       <NavRow label="Waiting" count={tasks.filter(isWaiting).length} href="/waiting" />
       <NavRow label="Meetings" count={meetingNotes.length} href="/meeting-notes" />
+      <NavRow label="Projects" count={projects.filter(isActive).length} href="/projects" />
 
       {tree.folders.map(({ folder, lists: inFolder }) => {
         const open = !collapsed.has(folder.id);

@@ -1,7 +1,8 @@
 import { buildDayPlan } from '@/lib/day-plan';
 import type { GroupForecast } from '@/lib/forecast';
 import {
-  goalEntity, isActive, type Project, projectEntity, projectHealth, projectHealthLookup, projectOf, tasksByProject,
+  countLine, type Goal, goalChoices, goalEntity, type HealthLabel, isActive, linkableTasks, type Project, projectChoices,
+  projectEntity, projectHealth, projectHealthLookup, projectOf, projectSections, projectTasks, tasksByProject,
 } from '@/lib/projects';
 import type { Change } from '@/lib/sync-model';
 import type { Task } from '@/lib/tasks';
@@ -234,5 +235,77 @@ describe('projectHealthLookup', () => {
     expect(input).not.toHaveBeenCalled();
     expect(health(due)).toBe(health(due));
     expect(input).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('screens', () => {
+  const at = (day: number) => new Date(2026, 11, day, 9).toISOString();
+  const row = (id: string, over: Partial<Task> = {}) =>
+    task(id, { title: id, dueDate: null, dueTime: null, important: null, urgent: null, completedAt: null, waitingFor: null, capturedAt: at(1), ...over });
+  const goal = (id: string, over: Partial<Goal> = {}): Goal => ({
+    id, name: id, targetOn: null, completedAt: null, deletedAt: null, fieldEditedAt: {}, fieldSource: {}, ...over,
+  });
+  /** Labels by project id; the rest is not looked at. */
+  const healthOf = (labels: Record<string, HealthLabel>) => (p: Project) =>
+    ({ label: labels[p.id] ?? 'on-track', tight: false, idleDays: 0, openCount: 1, waitingOn: null, reason: '' }) as const;
+
+  it('lists subtasks on their own only once their parent is completed', () => {
+    const tasks = [
+      row('open', { projectId: 'p1' }), row('under-open', { parentId: 'open' }), row('done-under-open', { parentId: 'open', completedAt: at(20) }),
+      row('done', { projectId: 'p1', completedAt: at(20) }), row('left', { parentId: 'done' }),
+      row('long-done', { projectId: 'p1', completedAt: at(10) }), row('elsewhere', { projectId: 'p2' }),
+    ];
+    const shown = projectTasks(tasks, [project(), project({ id: 'p2' })], 'p1', NOW);
+    expect(shown.open.map((t) => t.id).sort()).toEqual(['left', 'open']);
+    expect(shown.completed.map((t) => t.id)).toEqual(['done']);
+  });
+
+  it('offers open top-level tasks that are not here yet, found without accents', () => {
+    const tasks = [
+      row('a', { title: 'Zażółć gęślą' }), row('b', { title: 'Call Tom', projectId: 'p2' }), row('here', { projectId: 'p1' }),
+      row('sub', { parentId: 'a' }), row('finished', { completedAt: at(20) }), row('gone', { deletedAt: at(20) }),
+    ];
+    const offered = (filter: string) =>
+      linkableTasks(tasks, [project(), project({ id: 'p2', name: 'Other' })], 'p1', filter, NOW).map((o) => [o.task.id, o.project?.name ?? null]);
+    expect(offered('').sort()).toEqual([['a', null], ['b', 'Other']]);
+    expect(offered(' zazolc GES')).toEqual([['a', null]]);
+    expect(offered('nothing')).toEqual([]);
+  });
+
+  it('groups active projects by goal: by target date, no goal last; worst health first', () => {
+    const goals = [goal('late', { targetOn: '2027-06-30' }), goal('none'), goal('soon', { targetOn: '2027-01-30' }), goal('gone', { deletedAt: at(1) })];
+    const p = (id: string, over: Partial<Project> = {}) => project({ id, name: id, ...over });
+    const projects = [
+      p('fine', { goalId: 'late', deadlineOn: '2027-01-01' }), p('fine-undated', { goalId: 'late' }), p('stuck', { goalId: 'late' }),
+      p('risky', { goalId: 'late' }), p('loose', { goalId: 'gone' }), p('unknown', { goalId: 'x' }),
+    ];
+    const health = healthOf({ stuck: 'stalled', risky: 'at-risk' });
+    const { sections } = projectSections(projects, goals, health);
+    expect(sections.map((s) => [s.goal?.id ?? null, s.projects.map((x) => x.id)])).toEqual([
+      ['soon', []], ['late', ['risky', 'stuck', 'fine', 'fine-undated']], ['none', []], [null, ['loose', 'unknown']],
+    ]);
+    expect(countLine(sections[1].projects, health)).toBe('4 projects · 1 at risk · 1 stalled');
+    expect(countLine([projects[0]], health)).toBe('1 project');
+    expect(countLine([], health)).toBe('No active projects');
+  });
+
+  it('a completed goal still heads its active projects; other completed rows are listed apart', () => {
+    const goals = [goal('busy', { completedAt: at(2) }), goal('old', { completedAt: at(1) })];
+    const projects = [
+      project({ id: 'a', goalId: 'busy' }), project({ id: 'b', goalId: 'old', completedAt: at(3) }), project({ id: 'c', completedAt: at(4) }),
+    ];
+    const result = projectSections(projects, goals, healthOf({}));
+    expect(result.sections.map((s) => s.goal?.id)).toEqual(['busy']);
+    expect(result.completedGoals.map((g) => g.id)).toEqual(['old']);
+    expect(result.completedProjects.map((x) => x.id)).toEqual(['c', 'b']);
+  });
+
+  it('offers active projects and goals, plus the current one when completed', () => {
+    const projects = [project({ id: 'b', name: 'b' }), project({ id: 'a', name: 'A' }), project({ id: 'done', name: 'done', completedAt: at(1) })];
+    expect(projectChoices(projects, null).map((x) => x.id)).toEqual(['a', 'b']);
+    expect(projectChoices(projects, 'done').map((x) => x.id)).toEqual(['a', 'b', 'done']);
+    const goals = [goal('done', { completedAt: at(1) }), goal('gone', { deletedAt: at(1) }), goal('x')];
+    expect(goalChoices(goals, 'done').map((g) => g.id)).toEqual(['done', 'x']);
+    expect(goalChoices(goals, 'gone').map((g) => g.id)).toEqual(['x']);
   });
 });
