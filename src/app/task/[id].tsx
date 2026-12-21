@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton } from '@/components/action-button';
 import { AiMark, AiSuggestions } from '@/components/ai-suggestions';
 import { PostponeHistory } from '@/components/postpone-history';
+import { ReadyBy } from '@/components/ready-by';
 import { ReminderField } from '@/components/reminder-field';
 import { RepeatField } from '@/components/repeat-field';
 import { type WaitingDraft, WaitingField } from '@/components/waiting-field';
@@ -587,6 +588,8 @@ function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; foc
         ) : null}
         <TaskEstimate task={task} onUse={takeEstimate} />
       </View>
+
+      <ReadyBy task={task} onDueSet={(date) => takeAiValue('due_date', date)} />
 
       <TaskTimer task={task} focusTimeSpent={focusTimeSpent} />
 

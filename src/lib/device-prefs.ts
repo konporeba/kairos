@@ -30,6 +30,7 @@ export function writePref(key: string, value: string): void {
 
 const DISMISSED = 'kairos-due-now-dismissed';
 const KEEP_ZONE = 'kairos-keep-time-zone';
+const COPY_LANGUAGE = 'kairos-ready-by-language';
 
 /** "<task id>|<moment>" entries hidden from "Due now" on this device. */
 export function dismissedReminders(): Set<string> {
@@ -55,4 +56,13 @@ export function keptTimeZone(): string | null {
 
 export function keepTimeZone(deviceZone: string): void {
   writePref(KEEP_ZONE, deviceZone);
+}
+
+/** The language the ready-by text was last copied in on this device (S-20); Polish until then. */
+export function copyLanguage(): 'pl' | 'en' {
+  return readPref(COPY_LANGUAGE) === 'en' ? 'en' : 'pl';
+}
+
+export function rememberCopyLanguage(language: 'pl' | 'en'): void {
+  writePref(COPY_LANGUAGE, language);
 }

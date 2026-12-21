@@ -13,6 +13,8 @@ const UNDO_MS = 5_000;
 const ASK_MS = 8_000;
 /** Quick picks ("How long did this take?") need time to read. */
 export const PICK_MS = 15_000;
+/** Characters on the buttons beyond which a phone has no room left beside them for the message. */
+const LONG_LABELS = 24;
 
 // One offer at a time for the whole app, so every screen shows the same toast.
 let offer: UndoOffer | null = null;
@@ -56,8 +58,8 @@ export function UndoToast() {
   const theme = useTheme();
   const current = useSyncExternalStore(subscribe, () => offer, () => offer);
   if (!current) return null;
-  // Many buttons (quick picks) wrap below the message instead of squeezing it.
-  const many = current.actions.length > 2;
+  // Many buttons (quick picks) or long ones wrap below the message instead of squeezing it.
+  const many = current.actions.length > 2 || current.actions.reduce((n, a) => n + a.label.length, 0) > LONG_LABELS;
 
   return (
     <View

@@ -1,5 +1,5 @@
 import type { Forecast } from '@/lib/forecast';
-import { activePromise, promiseStatus, type ReadyByShare, readyByShareEntity, readyByText } from '@/lib/ready-by';
+import { activePromise, canSetDue, promiseStatus, rangeLabel, type ReadyByShare, readyByShareEntity, readyByText } from '@/lib/ready-by';
 import { type Change, overlay } from '@/lib/sync-model';
 
 const PROMISED = '2026-12-31'; // Thursday
@@ -113,6 +113,32 @@ describe('readyByText', () => {
       'stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia',
     ]);
     expect(months.map((d) => one(d, 'en').split(' ')[2])).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+  });
+});
+
+describe('rangeLabel', () => {
+  it('names the month once, both months, or one day', () => {
+    expect(rangeLabel({ early: '2026-12-29', late: PROMISED })).toBe('Tue 29 – Thu 31 Dec');
+    expect(rangeLabel({ early: '2026-12-30', late: '2027-01-04' })).toBe('Wed 30 Dec – Mon 4 Jan');
+    expect(rangeLabel({ early: PROMISED, late: PROMISED })).toBe('Thu 31 Dec');
+  });
+});
+
+describe('canSetDue', () => {
+  const can = (dueDate: string | null, startDate: string | null = null, today = '2026-12-28') => canSetDue({ dueDate, startDate }, PROMISED, today);
+
+  it('is offered with no due date or a later one only', () => {
+    expect(can(null)).toBe(true);
+    expect(can('2027-01-01')).toBe(true);
+    expect(can(PROMISED)).toBe(false);
+    expect(can('2026-12-30')).toBe(false);
+  });
+
+  it('is not offered for a day that passed or is before the start', () => {
+    expect(can(null, null, PROMISED)).toBe(true);
+    expect(can(null, null, '2027-01-01')).toBe(false);
+    expect(can(null, PROMISED)).toBe(true);
+    expect(can(null, '2027-01-02')).toBe(false);
   });
 });
 

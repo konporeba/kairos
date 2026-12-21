@@ -6,6 +6,7 @@ import type { Confidence, Forecast, ForecastRange } from '@/lib/forecast';
 import { addDays } from '@/lib/postponements';
 import { isWorkDay, type Settings } from '@/lib/settings';
 import type { EntityDef, ServerRow, Source } from '@/lib/sync-model';
+import type { Task } from '@/lib/tasks';
 
 export type ReadyByShare = {
   id: string;
@@ -121,16 +122,38 @@ const WORDS = {
   },
 } as const;
 
+/** "Tue 29 Dec", "wt. 29 grudnia". */
+function dayWords(date: string, language: ReadyByLanguage, withMonth = true): string {
+  const words = WORDS[language];
+  const d = new Date(`${date}T12:00:00Z`);
+  return `${words.days[d.getUTCDay()]} ${d.getUTCDate()}${withMonth ? ` ${words.months[d.getUTCMonth()]}` : ''}`;
+}
+
+/** The first day of a range, without its month when both days share it. */
+const firstDay = (early: string, late: string, language: ReadyByLanguage) =>
+  dayWords(early, language, early.slice(0, 7) !== late.slice(0, 7));
+
+/** A day as the app shows it: "Thu 31 Dec". */
+export const promisedDay = (date: string): string => dayWords(date, 'en');
+
+/** The range as the app shows it: "Tue 29 – Thu 31 Dec", or one day. */
+export function rangeLabel({ early, late }: Pick<SharedRange, 'early' | 'late'>): string {
+  return early === late ? promisedDay(late) : `${firstDay(early, late, 'en')} – ${promisedDay(late)}`;
+}
+
+/**
+ * Whether "Set due" to the promised day makes sense: the task has no due date or a later one,
+ * and the day has not passed and is not before the task's own start.
+ */
+export function canSetDue(task: Pick<Task, 'dueDate' | 'startDate'>, day: string, today: string): boolean {
+  return (task.dueDate === null || task.dueDate > day) && day >= today && (task.startDate === null || task.startDate <= day);
+}
+
 /** The sentence for a client, e.g. "Contract: ready between Tue 29 and Thu 31 Dec (medium confidence)". */
 export function readyByText(title: string, { early, late, confidence }: SharedRange, language: ReadyByLanguage): string {
-  const words = WORDS[language];
-  const day = (date: string, withMonth = true) => {
-    const d = new Date(`${date}T12:00:00Z`);
-    return `${words.days[d.getUTCDay()]} ${d.getUTCDate()}${withMonth ? ` ${words.months[d.getUTCMonth()]}` : ''}`;
-  };
-  const sure = words.confidence[confidence];
-  // The month once when both days share it.
-  const from = day(early, early.slice(0, 7) !== late.slice(0, 7));
+  const sure = WORDS[language].confidence[confidence];
+  const day = (date: string) => dayWords(date, language);
+  const from = firstDay(early, late, language);
   if (language === 'pl') {
     const when = early === late ? `gotowe: ${day(late)}` : `gotowe między ${from} a ${day(late)}`;
     return `${title}: ${when} (pewność: ${sure})`;

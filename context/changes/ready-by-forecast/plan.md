@@ -423,29 +423,29 @@ Today recomputes every minute. Build the context once per change of inputs and f
 
 #### Automated
 
-- [x] 2.1 Migrations apply cleanly
-- [x] 2.2 Database tests pass
-- [x] 2.3 Unit tests pass, sync tests included
-- [x] 2.4 Type checking passes
-- [x] 2.5 Linting passes
+- [x] 2.1 Migrations apply cleanly — 09c7170
+- [x] 2.2 Database tests pass — 09c7170
+- [x] 2.3 Unit tests pass, sync tests included — 09c7170
+- [x] 2.4 Type checking passes — 09c7170
+- [x] 2.5 Linting passes — 09c7170
 
 ### Phase 3: Task screen
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass
-- [ ] 3.2 Type checking passes
-- [ ] 3.3 Linting passes
-- [ ] 3.4 Web build succeeds
+- [x] 3.1 Unit tests pass
+- [x] 3.2 Type checking passes
+- [x] 3.3 Linting passes
+- [x] 3.4 Web build succeeds
 
 #### Manual
 
-- [ ] 3.5 A task shows a believable range, and adding a Q1 task moves it later
-- [ ] 3.6 Copy PL and Copy EN paste the right text, and copying both leaves one promise
-- [ ] 3.7 "Set due" sets the date, and a later Save keeps it
-- [ ] 3.8 "Not shared" removes the promise, and an earlier one comes back
+- [x] 3.5 A task shows a believable range, and adding a Q1 task moves it later
+- [x] 3.6 Copy PL and Copy EN paste the right text, and copying both leaves one promise
+- [x] 3.7 "Set due" sets the date, and a later Save keeps it
+- [x] 3.8 "Not shared" removes the promise, and an earlier one comes back
 - [ ] 3.9 Copying works in the Home Screen app on the iPhone
-- [ ] 3.10 A waiting task and a task more than 8 weeks away offer no Copy
+- [x] 3.10 A waiting task and a task more than 8 weeks away offer no Copy
 
 ### Phase 4: At-risk card on Today
 
