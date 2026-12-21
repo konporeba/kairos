@@ -540,19 +540,19 @@ Ship it and see a real summary arrive on the iPhone.
 
 #### Automated
 
-- [x] 4.1 Unit tests pass
-- [x] 4.2 Type checking passes
-- [x] 4.3 Linting passes
-- [x] 4.4 Web build succeeds
+- [x] 4.1 Unit tests pass — 3b4123f
+- [x] 4.2 Type checking passes — 3b4123f
+- [x] 4.3 Linting passes — 3b4123f
+- [x] 4.4 Web build succeeds — 3b4123f
 
 #### Manual
 
-- [x] 4.5 Four steps read well at phone width
-- [x] 4.6 Approving in the review finishes it and clears the banner
-- [x] 4.7 Finish review when the week is already approved
-- [x] 4.8 Slipped-task Move to… behaves
-- [x] 4.9 Offline snapshot and queued actions
-- [x] 4.10 Review day and time sync between devices
+- [x] 4.5 Four steps read well at phone width — 3b4123f
+- [x] 4.6 Approving in the review finishes it and clears the banner — 3b4123f
+- [x] 4.7 Finish review when the week is already approved — 3b4123f
+- [x] 4.8 Slipped-task Move to… behaves — 3b4123f
+- [x] 4.9 Offline snapshot and queued actions — 3b4123f
+- [x] 4.10 Review day and time sync between devices — 3b4123f
 
 ### Phase 5: Production
 
