@@ -1,7 +1,7 @@
 ---
 change_id: projects-goals-health
 title: Projects, goals and health
-status: implementing
+status: implemented
 created: 2026-12-21
 updated: 2026-12-21
 archived_at: null

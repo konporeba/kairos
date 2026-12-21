@@ -584,5 +584,5 @@ Today recomputes every minute. Only projects with a deadline and open work are f
 
 - [x] 5.6 An at-risk project appears on Today and leaves the card once its deadline is moved or its work is done — 938ebc1
 - [x] 5.7 Completing a task in a stalled project clears it from the card — 938ebc1
-- [ ] 5.8 A project made on the iPhone Home Screen app shows on the web with the same health
+- [x] 5.8 A project made on the iPhone Home Screen app shows on the web with the same health — dfa495a
 - [x] 5.9 Today still scrolls and types smoothly with ten projects — 938ebc1
