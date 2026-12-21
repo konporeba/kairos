@@ -1,10 +1,15 @@
 import {
   actualMinutes,
   elapsedMinutes,
+  elapsedSeconds,
   entryMinutes,
   firstKeptEntryDay,
+  formatClock,
+  isLongRun,
   openTimer,
+  parseMinutes,
   runMinutes,
+  shortMinutes,
   type TimeEntry,
   timeEntryEntity,
   timeSpent,
@@ -79,5 +84,38 @@ describe('time entries (S-19)', () => {
     expect(timeEntryEntity.mayApply!(entry({}), 'ended_at', { ...change, source: 'ai' }, { ended_at: '2026-12-21T10:00:00Z' })).toBe(false);
     expect(timeEntryEntity.mayApply!(entry({ kind: 'answer', minutes: 5 }), 'ended_at', change, { ended_at: '2026-12-21T10:00:00Z' })).toBe(false);
     expect(timeEntryEntity.mayApply!(entry({ endedAt: '2026-12-21T09:30:00Z' }), 'ended_at', change, { ended_at: null })).toBe(false);
+  });
+
+  it('formats a running clock and short minutes', () => {
+    expect(formatClock(5)).toBe('0:05');
+    expect(formatClock(754)).toBe('12:34');
+    expect(formatClock(3723)).toBe('1:02:03');
+    expect(formatClock(-3)).toBe('0:00');
+    expect(elapsedSeconds(entry({}), new Date('2026-12-21T09:12:34Z'))).toBe(754);
+    expect(elapsedSeconds(entry({}), new Date('2026-12-21T08:00:00Z'))).toBe(0);
+    expect(shortMinutes(0)).toBe('<1m');
+    expect(shortMinutes(25)).toBe('25m');
+    expect(shortMinutes(120)).toBe('2h');
+    expect(shortMinutes(85)).toBe('1h 25m');
+  });
+
+  it('asks before stopping only a run longer than 4 hours', () => {
+    expect(isLongRun(entry({}), new Date('2026-12-21T13:00:00Z'))).toBe(false);
+    expect(isLongRun(entry({}), new Date('2026-12-21T13:01:00Z'))).toBe(true);
+  });
+
+  it('reads typed real times as minutes, 1 to 24 hours', () => {
+    expect(parseMinutes('45')).toBe(45);
+    expect(parseMinutes(' 45 min ')).toBe(45);
+    expect(parseMinutes('2h')).toBe(120);
+    expect(parseMinutes('1.5h')).toBe(90);
+    expect(parseMinutes('1,5 h')).toBe(90);
+    expect(parseMinutes('1h 30m')).toBe(90);
+    expect(parseMinutes('1h30')).toBe(90);
+    expect(parseMinutes('1h 75m')).toBeNull();
+    expect(parseMinutes('0')).toBeNull();
+    expect(parseMinutes('25h')).toBeNull();
+    expect(parseMinutes('soon')).toBeNull();
+    expect(parseMinutes('')).toBeNull();
   });
 });

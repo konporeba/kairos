@@ -426,31 +426,31 @@ Compute estimates from actual times. Plans use them for tasks you haven't sized,
 
 #### Automated
 
-- [x] 1.1 Migration applies cleanly
-- [x] 1.2 Database tests pass, including time_entries
-- [x] 1.3 Unit tests pass, including time-entry helpers and engine timer actions
-- [x] 1.4 Type checking passes
-- [x] 1.5 Linting passes
+- [x] 1.1 Migration applies cleanly — a32303c
+- [x] 1.2 Database tests pass, including time_entries — a32303c
+- [x] 1.3 Unit tests pass, including time-entry helpers and engine timer actions — a32303c
+- [x] 1.4 Type checking passes — a32303c
+- [x] 1.5 Linting passes — a32303c
 
 #### Manual
 
-- [x] 1.6 Timer rows sync to a second signed-in browser
+- [x] 1.6 Timer rows sync to a second signed-in browser — a32303c
 
 ### Phase 2: Timer on screen
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass, including formatting helpers and the long-run decision
-- [ ] 2.2 Type checking passes
-- [ ] 2.3 Linting passes
-- [ ] 2.4 Web build succeeds
+- [x] 2.1 Unit tests pass, including formatting helpers and the long-run decision
+- [x] 2.2 Type checking passes
+- [x] 2.3 Linting passes
+- [x] 2.4 Web build succeeds
 
 #### Manual
 
-- [ ] 2.5 A timer survives closing and reopening the app
-- [ ] 2.6 Starting a second timer stops the first, with the toast
-- [ ] 2.7 Today bar shows, stops and opens the task
-- [ ] 2.8 Long-run prompt records the expected minutes
+- [x] 2.5 A timer survives closing and reopening the app
+- [x] 2.6 Starting a second timer stops the first, with the toast
+- [x] 2.7 Today bar shows, stops and opens the task
+- [x] 2.8 Long-run prompt records the expected minutes
 
 ### Phase 3: "How long did this take?"
 

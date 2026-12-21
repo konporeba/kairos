@@ -111,6 +111,52 @@ export function elapsedMinutes(entry: Pick<TimeEntry, 'startedAt'>, now: Date): 
   return Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 60_000) : 0;
 }
 
+/** Seconds a running timer has run so far, at `now` (0 if it starts later). */
+export function elapsedSeconds(entry: Pick<TimeEntry, 'startedAt'>, now: Date): number {
+  const ms = now.getTime() - Date.parse(entry.startedAt);
+  return Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0;
+}
+
+/** True when stopping this run now should first ask "keep 4 h or enter the real time?". */
+export function isLongRun(entry: Pick<TimeEntry, 'startedAt'>, now: Date): boolean {
+  return elapsedMinutes(entry, now) > TIMER_CAP_MINUTES;
+}
+
+/** A running clock: "0:05", "12:34", "1:02:03". */
+export function formatClock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/** Short minutes: "<1m", "25m", "2h", "1h 25m". */
+export function shortMinutes(minutes: number): string {
+  const n = Math.max(0, Math.round(minutes));
+  if (n === 0) return '<1m';
+  const h = Math.floor(n / 60);
+  const m = n % 60;
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
+/**
+ * Minutes the owner typed: "45", "45m", "2h", "1.5h", "1h 30m", "1h30". Null when it is not a
+ * time or not 1–1440 minutes.
+ */
+export function parseMinutes(text: string): number | null {
+  const t = text.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!t) return null;
+  let m = /^(\d{1,4}) ?(?:m|min|mins)?$/.exec(t);
+  if (m) return entryMinutes(Number(m[1]));
+  m = /^(\d{1,2}(?:[.,]\d+)?) ?h(?:ours?|rs?)?$/.exec(t);
+  if (m) return entryMinutes(Number(m[1].replace(',', '.')) * 60);
+  m = /^(\d{1,2}) ?h(?:ours?|rs?)? ?(\d{1,2}) ?(?:m|min|mins)?$/.exec(t);
+  if (m && Number(m[2]) < 60) return entryMinutes(Number(m[1]) * 60 + Number(m[2]));
+  return null;
+}
+
 /** The owner's running timer (the newest, if devices briefly disagree), or null. */
 export function openTimer<T extends TimeEntry>(entries: T[]): T | null {
   let open: T | null = null;

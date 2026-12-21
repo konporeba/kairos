@@ -14,10 +14,11 @@ import { TagChip } from '@/components/tag-chip';
 import { TaskChecklist } from '@/components/task-checklist';
 import { TaskSource } from '@/components/task-source';
 import { TaskSubtasks } from '@/components/task-subtasks';
+import { TaskTimer } from '@/components/task-timer';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { ThemedView } from '@/components/themed-view';
-import { showUndo } from '@/components/undo-toast';
+import { showUndo, UndoToast } from '@/components/undo-toast';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -74,6 +75,7 @@ export default function TaskDetailScreen() {
             </ThemedText>
           </ThemedView>
         )}
+        <UndoToast />
       </SafeAreaView>
     </ThemedView>
   );
@@ -571,6 +573,8 @@ function TaskEditor({ task, onSorted }: { task: PendingTask; onSorted: () => voi
           </ThemedText>
         ) : null}
       </View>
+
+      <TaskTimer task={task} />
 
       {error ? (
         <ThemedText type="small" role="alert" style={{ color: theme.accent }}>

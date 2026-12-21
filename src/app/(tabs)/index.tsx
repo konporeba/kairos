@@ -11,6 +11,7 @@ import { MeetingEditor } from '@/components/meeting-editor';
 import { OverloadBanner } from '@/components/overload-banner';
 import { PlanSlot } from '@/components/plan-slot';
 import { RolloverNote } from '@/components/rollover-note';
+import { RunningTimerBar } from '@/components/running-timer-bar';
 import { TaskRow } from '@/components/task-row';
 import { TaskScreen } from '@/components/task-screen';
 import { TimeZonePrompt } from '@/components/time-zone-prompt';
@@ -109,6 +110,7 @@ export default function TodayScreen() {
               ) : null}
             </ThemedView>
           </ThemedView>
+          <RunningTimerBar />
           <JobWarning />
           <TimeZonePrompt />
           <DueNow now={now} />
