@@ -556,13 +556,13 @@ Changes decided while triaging `reviews/impl-review.md`. Where they differ from 
 
 #### Automated
 
-- [ ] 5.1 CI on `main` passes
-- [ ] 5.2 Production `job_runs` shows `close-day` ok within 2 hours of deploy
+- [x] 5.1 CI on `main` passes — 20e4ba8
+- [x] 5.2 Production `job_runs` shows `close-day` ok within 2 hours of deploy
 
 #### Manual
 
-- [ ] 5.3 iPhone: the wrap-up push arrives at work end; one-tap approve moves tasks to the next work day
-- [ ] 5.4 After a skipped evening, the next morning shows the same moves
-- [ ] 5.5 After the first night, the streak sheet shows yesterday's outcome
-- [ ] 5.6 After the first weekend, Friday's open tasks moved once to Monday (1 postponement each)
-- [ ] 5.7 Account → scheduled jobs shows "Plan streak" healthy
+- [x] 5.3 iPhone: the wrap-up push arrives at work end; one-tap approve moves tasks to the next work day
+- [x] 5.4 After a skipped evening, the next morning shows the same moves
+- [x] 5.5 After the first night, the streak sheet shows yesterday's outcome
+- [x] 5.6 After the first weekend, Friday's open tasks moved once to Monday (1 postponement each)
+- [x] 5.7 Account → scheduled jobs shows "Plan streak" healthy
