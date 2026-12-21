@@ -63,3 +63,27 @@ Automated checks, all rerun: 579 unit tests, 580 database tests, function tests,
 - **Detail**: Today's cards scroll instead of staying fixed; the web build calls the browser's clipboard directly instead of expo-clipboard; long toast buttons sit below the message. All three were needed, reported to the owner and named in or covered by the phase commits, but the plan doesn't record them.
 - **Fix**: Add a short addendum to the plan.
 - **Decision**: FIXED (2026-12-21)
+
+## Follow-up review (2026-12-21)
+
+Scope: the two commits made after the review above, `06b70a8` (review fixes) and `8642f02` (notification fix). Reviewed by the session that wrote them. F2 and F3 hold; F1 was only partly fixed.
+
+### F5 — An evening task with logged time still frees time that isn't there
+
+- **Severity**: ⚠️ WARNING
+- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
+- **Dimension**: Safety & Quality
+- **Location**: src/lib/forecast.ts:133
+- **Detail**: Today's capacity counts the full slot of a task set for after work hours, while time already logged shortens that task's effort. The difference looks free. Confirmed: at 17:30 with work ending at 17:00, a 2 h task at 19:00 with 1 h logged makes another task's good case "today" instead of tomorrow. The late date, which is the promised one, stayed right.
+- **Fix**: Count a slot only inside the work window, and take the same minutes off that task's own effort today, with tests.
+- **Decision**: FIXED (2026-12-21)
+
+### F6 — "Send test" doesn't show why it was refused
+
+- **Severity**: OBSERVATION
+- **Impact**: 🏃 LOW — quick decision; fix is obvious and narrowly scoped
+- **Dimension**: Safety & Quality
+- **Location**: src/components/reminder-devices.tsx:26
+- **Detail**: The function now returns the push service's reason, but the Account screen shows only the status, and a test send is stored nowhere. For tests the reason is still lost.
+- **Fix**: Show the reason after the status.
+- **Decision**: FIXED (2026-12-21)

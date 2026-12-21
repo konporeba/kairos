@@ -210,6 +210,42 @@ describe('free time', () => {
     expect(range(task({ ...Q2, durationMinutes: 350 }), [morning], at(11)).early).toBe(TUE);
   });
 
+  describe('a task set for today outside the free work time', () => {
+    const evening = (over: Partial<Task> = {}) => task({ ...Q2, startDate: MON, startTime: '19:00', durationMinutes: 120, ...over });
+    const at = (h: number, m = 0) => new Date(2026, 11, 21, h, m);
+
+    it('frees no time for others, with or without logged time', () => {
+      const own = evening();
+      for (const minutes of [0, 60, 120]) {
+        const timeEntries = minutes ? [run(own.id, minutes)] : [];
+        expect(days(range(task({ ...Q2, durationMinutes: 30 }), [own], { now: at(17, 30), timeEntries }))[0]).toBe(TUE);
+      }
+    });
+
+    it('takes no work time from others either', () => {
+      expect(range(task({ ...Q2, durationMinutes: 540 }), [evening()]).early).toBe(MON);
+      expect(range(task({ ...Q2, durationMinutes: 545 }), [evening()]).early).toBe(TUE);
+    });
+
+    it('counts a slot over a meeting, or over another task, once', () => {
+      const ten = () => evening({ startTime: '10:00', durationMinutes: 60 });
+      const one = ten();
+      const meetings = [...KNOWN, meeting(MON, '10:00', '11:00')];
+      const timeEntries = [run(one.id, 45)];
+      expect(range(task({ ...Q2, durationMinutes: 480 }), [one], { meetings, timeEntries }).early).toBe(MON);
+      expect(range(task({ ...Q2, durationMinutes: 485 }), [one], { meetings, timeEntries }).early).toBe(TUE);
+      expect(range(task({ ...Q2, durationMinutes: 480 }), [ten(), ten()]).early).toBe(MON);
+      expect(range(task({ ...Q2, durationMinutes: 485 }), [ten(), ten()]).early).toBe(TUE);
+    });
+
+    it('as a subtask, still makes its parent ready today', () => {
+      const parent = task({ ...Q2, durationMinutes: null });
+      expect(range(parent, [evening({ parentId: parent.id })], { now: at(17, 30) }).early).toBe(MON);
+      const sized = task({ ...Q2, durationMinutes: 120 });
+      expect(range(sized, [evening({ parentId: sized.id })], { now: at(17, 30) }).early).toBe(MON);
+    });
+  });
+
   it('keeps 20% of each day for new work in the bad case', () => {
     const lookup = similar(9, { minutes: 435, high: 435 });
     expect(days(range(task({ ...Q2, durationMinutes: null }), [], { estimates: lookup }))).toEqual([MON, TUE]);

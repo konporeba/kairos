@@ -412,7 +412,7 @@ Today recomputes every minute. Build the context once per change of inputs and f
 - **Today's cards scroll with the plan.** They were in the fixed header, where several cards on a phone pushed the capture field and the toast off the screen. Only the title and the running timer stay fixed. "Wrap up" sits where its card opens, and a meeting is edited next to the plan.
 - **The web build calls the browser's clipboard directly** (`src/lib/copy-text.web.ts`). `expo-clipboard` reports success on the web even when the browser refuses, which would record a promise for text that was never copied. It stays installed for the native build (`src/lib/copy-text.ts`).
 - **Long toast buttons go below the message** (`src/components/undo-toast.tsx`).
-- **Today's capacity counts only the part of a placed slot still ahead of now**, not its full minutes as Phase 1 says (review F1).
+- **Today's capacity counts only the part of a placed slot still ahead of now and in free work time**, not its full minutes as Phase 1 says. A slot after work, during a meeting or over another task gives no capacity, and those minutes come off that task's own effort instead (review F1, F5).
 - **A subtask set at a time on a later day adds no effort to its parent**, because that day's capacity already leaves it out (review F3).
 
 ## Progress
