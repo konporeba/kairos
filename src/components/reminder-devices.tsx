@@ -23,7 +23,7 @@ function shortDate(iso: string | null): string {
 function testLine(result: TestResult): string {
   if (result.ok) return `${result.label}: sent`;
   if (result.gone) return `${result.label}: no longer subscribed — removed`;
-  return `${result.label}: failed${result.status ? ` (${result.status})` : ''}`;
+  return `${result.label}: failed${result.status ? ` (${[result.status, result.reason].filter(Boolean).join(' ')})` : ''}`;
 }
 
 /**

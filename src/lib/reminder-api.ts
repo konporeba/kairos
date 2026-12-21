@@ -15,7 +15,7 @@ export type ReminderDevice = {
   failureCount: number;
 };
 
-export type TestResult = { id: string; label: string; ok: boolean; status: number; gone: boolean };
+export type TestResult = { id: string; label: string; ok: boolean; status: number; gone: boolean; reason?: string };
 
 /** The server's VAPID public key (base64url), or null when offline or not configured. */
 export async function fetchPublicKey(): Promise<string | null> {
