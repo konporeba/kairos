@@ -1614,6 +1614,8 @@ describe('Timers and time answers (S-19)', () => {
     await sync.startTimer(A);
     clock.now = at(22);
     expect(await sync.stopTimer()).toEqual({ taskId: A, minutes: 240 });
+    // "Keep 4 h": the run ends at the 4-hour mark, as on completion.
+    expect(sync.getState().timeEntries.find((e) => e.taskId === A)?.endedAt).toBe(at(12).toISOString());
     await sync.startTimer(B);
     clock.now = at(23, 30);
     expect(await sync.stopTimer({ realMinutes: 50 })).toEqual({ taskId: B, minutes: 50 });
@@ -1652,6 +1654,21 @@ describe('Timers and time answers (S-19)', () => {
     // No timer time: nothing extra.
     const plain = (await sync.capture('Call Anna')) as string;
     expect(await sync.complete(plain, true)).toEqual({});
+    sync.stop();
+  });
+
+  it('stopping a named run does nothing once another run is the running one', async () => {
+    const clock = { now: at(9) };
+    const { sync } = await engine(clock);
+    await sync.startTimer(A);
+    const first = sync.getState().timeEntries[0].id;
+    clock.now = at(9, 10);
+    await sync.startTimer(B);
+    clock.now = at(9, 20);
+    expect(await sync.stopTimer({ id: first, realMinutes: 50 })).toBeNull();
+    expect(sync.getState().timeEntries.find((e) => e.taskId === B)?.endedAt).toBeNull();
+    const second = sync.getState().timeEntries.find((e) => e.taskId === B)!.id;
+    expect(await sync.stopTimer({ id: second })).toEqual({ taskId: B, minutes: 10 });
     sync.stop();
   });
 

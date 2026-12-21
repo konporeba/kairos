@@ -3,6 +3,7 @@ import {
   applyChanges,
   formatDue,
   formatDuration,
+  isCurrentTask,
   listTasks,
   localDay,
   startedToday,
@@ -404,6 +405,19 @@ describe('task retention on the device', () => {
     expect(keep({ completedAt: at(6, 11) })).toBe(false);
     expect(keep({ deletedAt: at(10) })).toBe(true);
     expect(keep({ deletedAt: at(1) })).toBe(false);
+  });
+
+  it('keeps completed tasks with logged time for a year, as history only (S-19)', () => {
+    const keep = (over: Partial<Task>) => taskEntity.keep(task(over), NOW);
+    expect(keep({ completedAt: at(1, 10, 0, 6), hasTime: true })).toBe(true);
+    expect(keep({ completedAt: at(1, 10, 0, 6) })).toBe(false);
+    expect(keep({ completedAt: '2025-12-01T10:00:00Z', hasTime: true })).toBe(false);
+    expect(keep({ completedAt: at(1, 10, 0, 6), deletedAt: at(2, 10, 0, 6), hasTime: true })).toBe(false);
+    // Screens still see only the last week.
+    expect(isCurrentTask(task({ completedAt: at(1, 10, 0, 6), hasTime: true }), NOW)).toBe(false);
+    expect(isCurrentTask(task({ completedAt: at(10) }), NOW)).toBe(true);
+    const [, completed] = taskEntity.fullFetchFilters(NOW);
+    expect(completed).toMatch(/^completed_at\.is\.null,completed_at\.gte\.[^,]+,and\(has_time\.is\.true,completed_at\.gte\.2025-12-14/);
   });
 });
 

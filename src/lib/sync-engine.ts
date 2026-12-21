@@ -29,9 +29,9 @@ import {
 } from '@/lib/sync-model';
 import type { Tag, TagFields } from '@/lib/tags';
 import { keepGap, nextDue, parseRepeat } from '@/lib/recurrence';
-import { idSet, localDay, type PendingTask, type Task, type TaskFields, waitingName } from '@/lib/tasks';
+import { idSet, isCurrentTask, localDay, type PendingTask, type Task, type TaskFields, waitingName } from '@/lib/tasks';
 import { type WeekPlan, type WeekPlanFields, weekPlanOf } from '@/lib/week-plans';
-import { elapsedMinutes, entryMinutes, openTimer, runMinutes, TIMER_CAP_MINUTES, type TimeEntry, timeSpent } from '@/lib/time-entries';
+import { cappedEnd, elapsedMinutes, entryMinutes, openTimer, runMinutes, TIMER_CAP_MINUTES, type TimeEntry, timeSpent } from '@/lib/time-entries';
 import { randomUuid } from '@/lib/uuid';
 import { defaultFollowUp, waitingFields } from '@/lib/waiting';
 
@@ -116,7 +116,10 @@ export type SyncState = 'idle' | 'syncing' | 'offline' | 'failing';
 
 export type SyncEngineState = {
   loaded: boolean;
+  /** Open tasks and those completed or deleted in the last 7 days: what the screens show. */
   tasks: PendingTask[];
+  /** All tasks the device keeps, including a year of completed tasks with logged time (S-19), for estimates. */
+  taskHistory: PendingTask[];
   folders: Pending<Folder>[];
   lists: Pending<List>[];
   tags: Pending<Tag>[];
@@ -208,11 +211,18 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
   let visible: VisibleRows = overlayAll(rows, []);
   let state: SyncEngineState = compute();
 
+  /** The tasks screens show: older completed tasks with logged time are history only. */
+  function currentTasks(all: PendingTask[]): PendingTask[] {
+    const at = now();
+    return all.every((t) => isCurrentTask(t, at)) ? all : all.filter((t) => isCurrentTask(t, at));
+  }
+
   function compute(): SyncEngineState {
     visible = overlayAll(rows, outbox);
     return {
       loaded,
-      tasks: visible.task,
+      tasks: currentTasks(visible.task),
+      taskHistory: visible.task,
       folders: visible.folder,
       lists: visible.list,
       tags: visible.tag,
@@ -774,8 +784,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       if (open && (open.taskId === id || openTask?.parentId === id)) {
         const at = now();
         const capped = elapsedMinutes(open, at) > TIMER_CAP_MINUTES;
-        const end = capped ? new Date(Date.parse(open.startedAt) + TIMER_CAP_MINUTES * 60_000) : at;
-        closed = { ...open, endedAt: end.toISOString() };
+        closed = { ...open, endedAt: cappedEnd(open, at.toISOString()) };
         specs.push({ entity: 'time_entry', rowId: open.id, fields: { ended_at: closed.endedAt } });
         if (capped && open.taskId === id) result.timerCapped = true;
       }
@@ -905,25 +914,29 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       const specs: EditSpec[] = [];
       let stopped: { taskId: string; minutes: number } | undefined;
       if (open) {
-        specs.push({ entity: 'time_entry', rowId: open.id, fields: { ended_at: at } });
-        stopped = { taskId: open.taskId, minutes: runMinutes({ ...open, endedAt: at }) };
+        const end = cappedEnd(open, at);
+        specs.push({ entity: 'time_entry', rowId: open.id, fields: { ended_at: end } });
+        stopped = { taskId: open.taskId, minutes: runMinutes({ ...open, endedAt: end }) };
       }
       specs.push({ entity: 'time_entry', rowId: newId(), fields: { task_id: taskId, kind: 'timer', started_at: at } });
       await enqueueMany(specs);
       return stopped ? { stopped } : {};
     },
     /**
-     * Stops the running timer. `realMinutes`: the real time the owner entered for a run over
-     * the 4-hour cap. Resolves with what was stopped, or null when no timer runs.
+     * Stops the running timer. `id`: the run the owner meant; nothing happens when that run is no
+     * longer the running one (a sync brought a newer run in). `realMinutes`: the real time the
+     * owner entered for a run over the 4-hour cap. Resolves with what was stopped, or null.
      */
-    async stopTimer(opts: { realMinutes?: number } = {}): Promise<{ taskId: string; minutes: number } | null> {
+    async stopTimer(opts: { id?: string; realMinutes?: number } = {}): Promise<{ taskId: string; minutes: number } | null> {
       await ready;
       const open = openTimer(visible.time_entry);
-      if (!open) return null;
+      if (!open || (opts.id !== undefined && open.id !== opts.id)) return null;
       const at = now().toISOString();
       const real = opts.realMinutes === undefined ? null : entryMinutes(opts.realMinutes);
-      await enqueue('time_entry', open.id, real === null ? { ended_at: at } : { ended_at: at, minutes: real });
-      return { taskId: open.taskId, minutes: runMinutes({ ...open, endedAt: at, minutes: real }) };
+      // Without the real time, a run past 4 hours ends at the 4-hour mark (as on completion).
+      const end = real === null ? cappedEnd(open, at) : at;
+      await enqueue('time_entry', open.id, real === null ? { ended_at: end } : { ended_at: end, minutes: real });
+      return { taskId: open.taskId, minutes: runMinutes({ ...open, endedAt: end, minutes: real }) };
     },
     /** Records how long a task took (an answer). False when the minutes are not 1–1440. */
     async logTime(taskId: string, minutes: number): Promise<boolean> {

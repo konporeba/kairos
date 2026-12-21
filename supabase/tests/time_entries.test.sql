@@ -1,8 +1,8 @@
--- S-19 phase 1: the time log. Owner-only (RLS and column grants), written through
+-- S-19: the time log. Owner-only (RLS and column grants), written through
 -- apply_changes by the owner, never the AI; one open timer at a time; values normalised.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(23);
 
 insert into auth.users (id, aud, role, email)
 values
@@ -49,6 +49,20 @@ select is(
   (select ended_at from public.time_entries where id = 'e1000000-0000-4000-8000-000000000001'),
   '2026-12-21T09:30:00Z'::timestamptz,
   'starting a second timer stops the first at the new start'
+);
+
+-- A real stop made earlier on an offline device still wins over that automatic close (F3).
+select lives_ok(
+  $$ select public.apply_changes('[
+       {"id": "c1000000-0000-4000-8000-000000000020", "entity": "time_entry", "row_id": "e1000000-0000-4000-8000-000000000001",
+        "edited_at": "2026-12-21T09:20:00Z", "source": "owner", "fields": {"ended_at": "2026-12-21T09:20:00Z"}}
+     ]'::jsonb) $$,
+  'a late real stop syncs'
+);
+select is(
+  (select ended_at from public.time_entries where id = 'e1000000-0000-4000-8000-000000000001'),
+  '2026-12-21T09:20:00Z'::timestamptz,
+  'the real stop wins over the automatic close'
 );
 
 -- An offline device starts an older run later: it is closed at the newer run's start.
@@ -143,7 +157,7 @@ select throws_ok(
         "edited_at": "2026-12-21T10:00:00Z", "source": "owner",
         "fields": {"task_id": "a2000000-0000-4000-8000-000000000001", "kind": "answer", "started_at": "2026-12-21T10:00:00Z", "minutes": 30}}
      ]'::jsonb) $$,
-  '42501',
+  '22023',
   'time can only be logged on your own task',
   'time cannot be logged on another owner''s task'
 );
@@ -166,8 +180,12 @@ select throws_ok(
 select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}', true);
 select is((select count(*)::int from public.time_entries), 0, 'another owner sees no entries');
 
--- Deleting a task for good removes its entries.
+-- Logging time marks the task, so devices keep it as estimate history (review fix F1).
 reset role;
+select ok((select has_time from public.tasks where id = 'a1000000-0000-4000-8000-000000000001'), 'a task with logged time is marked');
+select ok(not (select has_time from public.tasks where id = 'a2000000-0000-4000-8000-000000000001'), 'a task without logged time is not');
+
+-- Deleting a task for good removes its entries.
 delete from public.tasks where id = 'a1000000-0000-4000-8000-000000000002';
 select is(
   (select count(*)::int from public.time_entries where task_id = 'a1000000-0000-4000-8000-000000000002'),

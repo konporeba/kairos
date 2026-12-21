@@ -58,6 +58,8 @@ export type Task = {
   meetingNoteId: string | null;
   /** The words in the meeting notes it came from, at most 500 characters. Plain text. */
   sourceQuote: string | null;
+  /** Time was logged on it (S-19; set by the server): kept a year after completion, for estimates. */
+  hasTime?: boolean;
   /** Device time of capture (ISO). */
   capturedAt: string;
   /** Per field (server field names), the time of the edit that set it (ISO). */
@@ -132,6 +134,7 @@ export type TaskRow = {
   followed_up_on?: string | null;
   meeting_note_id?: string | null;
   source_quote?: string | null;
+  has_time?: boolean | null;
   field_edited_at: Record<string, string> | null;
   field_source?: Record<string, Source> | null;
 };
@@ -167,6 +170,7 @@ export function taskFromRow(row: TaskRow): Task {
     followedUpOn: row.followed_up_on ?? null,
     meetingNoteId: row.meeting_note_id ?? null,
     sourceQuote: sourceQuote(row.source_quote),
+    ...(row.has_time ? { hasTime: true } : {}),
     fieldEditedAt: row.field_edited_at ?? {},
     fieldSource: row.field_source ?? {},
   };
@@ -293,6 +297,17 @@ const EMPTY_REMINDERS: Reminder[] = [];
 const WAITING_FIELDS = new Set(['waiting_for', 'follow_up_on', 'follow_up_count', 'followed_up_on']);
 
 const COMPLETED_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
+/** Completed tasks with logged time stay on the device this long, as history for estimates (S-19). */
+const TIMED_KEPT_MS = 365 * 24 * 60 * 60 * 1000;
+
+/**
+ * Open tasks, plus those completed or deleted in the last 7 days: what the screens show. The
+ * device also keeps older completed tasks with logged time (`taskEntity.keep`), for estimates only.
+ */
+export function isCurrentTask(task: Pick<Task, 'completedAt' | 'deletedAt'>, now: Date): boolean {
+  const recent = (iso: string | null) => iso === null || now.getTime() - Date.parse(iso) <= COMPLETED_KEPT_MS;
+  return recent(task.completedAt) && recent(task.deletedAt);
+}
 
 /** Tasks as the sync engine sees them. Rules here match the server's sync.apply_task_change. */
 export const taskEntity: EntityDef<Task> = {
@@ -301,7 +316,7 @@ export const taskEntity: EntityDef<Task> = {
   columns:
     'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, keywords, ' +
     'completed_at, deleted_at, captured_at, board_status, reminders, repeat_rule, repeat_from, repeat_of, ' +
-    'waiting_for, follow_up_on, follow_up_count, followed_up_on, meeting_note_id, source_quote, field_edited_at, field_source, updated_at',
+    'waiting_for, follow_up_on, follow_up_count, followed_up_on, meeting_note_id, source_quote, has_time, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
   create(id, fields) {
@@ -446,14 +461,24 @@ export const taskEntity: EntityDef<Task> = {
           sourceQuote,
         };
   },
-  // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them).
+  // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them),
+  // plus completed tasks with logged time from the last year (history for estimates, S-19).
   keep(task, now) {
-    const recent = (iso: string | null) => iso === null || now.getTime() - Date.parse(iso) <= COMPLETED_KEPT_MS;
-    return recent(task.completedAt) && recent(task.deletedAt);
+    if (isCurrentTask(task, now)) return true;
+    return (
+      task.hasTime === true &&
+      task.deletedAt === null &&
+      task.completedAt !== null &&
+      now.getTime() - Date.parse(task.completedAt) <= TIMED_KEPT_MS
+    );
   },
   fullFetchFilters(now) {
     const since = new Date(now.getTime() - COMPLETED_KEPT_MS).toISOString();
-    return [`deleted_at.is.null,deleted_at.gte.${since}`, `completed_at.is.null,completed_at.gte.${since}`];
+    const timedSince = new Date(now.getTime() - TIMED_KEPT_MS).toISOString();
+    return [
+      `deleted_at.is.null,deleted_at.gte.${since}`,
+      `completed_at.is.null,completed_at.gte.${since},and(has_time.is.true,completed_at.gte.${timedSince})`,
+    ];
   },
 };
 

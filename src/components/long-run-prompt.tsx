@@ -11,24 +11,22 @@ import { elapsedMinutes, isLongRun, openTimer, parseMinutes, TIMER_CAP_MINUTES, 
 const CAP_HOURS = TIMER_CAP_MINUTES / 60;
 
 /**
- * Asked before a run longer than 4 hours is stopped (S-19): keep 4 h, or enter the real time.
- * Nothing is written until the owner answers, so the device never learns the uncapped length.
+ * Asked before a run longer than 4 hours is stopped (S-19): keep 4 h (the run ends at the
+ * 4-hour mark), or enter the real time. Nothing is written until the owner answers.
  */
 export function LongRunPrompt({ entry, onDone }: { entry: TimeEntry; onDone: () => void }) {
   const theme = useTheme();
-  const { stopTimer, timeEntries } = useTasks();
+  const { stopTimer } = useTasks();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const hours = Math.floor(elapsedMinutes(entry, new Date()) / 60);
 
   async function finish(realMinutes?: number) {
-    // Stop only this run: if another device stopped it meanwhile, there is nothing left to do.
-    if (openTimer(timeEntries)?.id === entry.id) {
-      try {
-        await stopTimer(realMinutes === undefined ? {} : { realMinutes });
-      } catch {
-        return setError("Couldn't save on this device. Try again.");
-      }
+    // Stops only this run: if another device stopped it, or a newer run synced in, nothing happens.
+    try {
+      await stopTimer(realMinutes === undefined ? { id: entry.id } : { id: entry.id, realMinutes });
+    } catch {
+      return setError("Couldn't save on this device. Try again.");
     }
     onDone();
   }
@@ -87,16 +85,26 @@ export function LongRunPrompt({ entry, onDone }: { entry: TimeEntry; onDone: () 
  * next to the Stop control.
  */
 export function useStopControl(): { open: TimeEntry | null; stop: () => void; prompt: ReactNode } {
+  const theme = useTheme();
   const { timeEntries, stopTimer } = useTasks();
   const open = openTimer(timeEntries);
   const [asking, setAsking] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
   const stop = () => {
     if (!open) return;
+    setFailed(false);
     if (isLongRun(open, new Date())) setAsking(open.id);
-    else void stopTimer();
+    else stopTimer({ id: open.id }).catch(() => setFailed(true));
   };
-  const prompt = open && asking === open.id ? <LongRunPrompt entry={open} onDone={() => setAsking(null)} /> : null;
+  const prompt =
+    open && asking === open.id ? (
+      <LongRunPrompt entry={open} onDone={() => setAsking(null)} />
+    ) : failed ? (
+      <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        Couldn&apos;t save on this device. Try again.
+      </ThemedText>
+    ) : null;
   return { open, stop, prompt };
 }
 

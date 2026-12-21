@@ -5,10 +5,7 @@ import { useTasks } from '@/hooks/use-tasks';
 import { dayLabel } from '@/lib/calendar-import';
 import type { CompleteResult } from '@/lib/sync-engine';
 import type { PendingTask } from '@/lib/tasks';
-import { shortMinutes } from '@/lib/time-entries';
-
-/** Quick answers to "how long did this take?" besides the timer total. */
-export const QUICK_MINUTES = [15, 30, 60, 120];
+import { timePicks as picksFor } from '@/lib/time-picks';
 
 /** "Done · next on Thu 17 Dec" for a repeating task, "Done · that was the last one" when it ended. */
 export function doneMessage(result: CompleteResult): string {
@@ -18,24 +15,20 @@ export function doneMessage(result: CompleteResult): string {
 }
 
 /**
- * "How long did this take?" quick picks for a completion (S-19), offered only when the task has
- * timer time: the timer total first ("25m (timer)", or "(capped)" past 4 hours), then 15m · 30m ·
- * 1h · 2h, each logged as the owner's answer, and "Other", which opens the task's "Time spent".
- * Ignoring them writes nothing: the timer total stays the task's actual time.
+ * "How long did this take?" quick picks for a completion (S-19; see time-picks.ts): each logs
+ * the owner's answer, "Other" opens the task's "Time spent". Ignoring them writes nothing: the
+ * timer total stays the task's actual time.
  */
 export function timePicks(
   taskId: string,
   result: CompleteResult,
   logTime: (taskId: string, minutes: number) => Promise<boolean>,
 ): ToastAction[] {
-  const total = result.timerMinutes;
-  if (!total) return [];
-  const log = (minutes: number) => () => void logTime(taskId, minutes);
-  return [
-    { label: `${shortMinutes(total)} (${result.timerCapped ? 'capped' : 'timer'})`, run: log(total) },
-    ...QUICK_MINUTES.map((m) => ({ label: shortMinutes(m), run: log(m) })),
-    { label: 'Other', run: () => router.push({ pathname: '/task/[id]', params: { id: taskId, focus: 'time' } }) },
-  ];
+  return picksFor(
+    result,
+    (minutes) => void logTime(taskId, minutes),
+    () => router.push({ pathname: '/task/[id]', params: { id: taskId, focus: 'time' } }),
+  );
 }
 
 /**

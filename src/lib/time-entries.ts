@@ -117,6 +117,12 @@ export function elapsedSeconds(entry: Pick<TimeEntry, 'startedAt'>, now: Date): 
   return Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0;
 }
 
+/** Where a run stopped at `at` ends: `at`, or the 4-hour mark when it ran longer. */
+export function cappedEnd(entry: Pick<TimeEntry, 'startedAt'>, at: string): string {
+  const cap = Date.parse(entry.startedAt) + TIMER_CAP_MINUTES * 60_000;
+  return Date.parse(at) > cap ? new Date(cap).toISOString() : at;
+}
+
 /** True when stopping this run now should first ask "keep 4 h or enter the real time?". */
 export function isLongRun(entry: Pick<TimeEntry, 'startedAt'>, now: Date): boolean {
   return elapsedMinutes(entry, now) > TIMER_CAP_MINUTES;
