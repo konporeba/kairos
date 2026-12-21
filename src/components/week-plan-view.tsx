@@ -12,6 +12,7 @@ import { useWeekPlan } from '@/hooks/use-week-plan';
 import { dayLabel } from '@/lib/calendar-import';
 import { formatMinutes } from '@/lib/overload';
 import type { PendingTask } from '@/lib/tasks';
+import { shortMinutes } from '@/lib/time-entries';
 import { needsWeekApproval, shortDay, type WeekDay, type WeekDraft, type WeekTaskSlot } from '@/lib/week-plan';
 import type { WeekPlanFields } from '@/lib/week-plans';
 
@@ -320,7 +321,7 @@ function TaskSlotView({
   const draftable = slot.kind === 'proposed' || slot.kind === 'moved';
   const movable = draftable || (slot.kind === 'kept' && !slot.fixed);
   const time = slot.start ? `~${slot.start}–${slot.end}` : 'No gap';
-  const notes = [slot.reason, slot.estimated ? '~30m' : null, slot.isNew ? 'New' : null].filter(Boolean).join(' · ');
+  const notes = [slot.reason, slot.estimated ? `~${shortMinutes(slot.minutes)}` : null, slot.isNew ? 'New' : null].filter(Boolean).join(' · ');
 
   const choose = (day: string) => {
     setOpen(false);

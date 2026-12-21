@@ -21,7 +21,7 @@
 //   5. Undated Q2, best hours only, oldest capture first; one that doesn't fit is not planned.
 // Non-work days get no proposed or carried tasks; tasks already given to them still show.
 import { dayGaps, type DayGaps, type Range } from '@/lib/day-gaps';
-import { type DayPlanResult, endOf, hhmmOf, type MeetingSlot, taskLength, usableHours } from '@/lib/day-plan';
+import { type DayPlanResult, endOf, type EstimateLookup, hhmmOf, lengthOf, type MeetingSlot, usableHours } from '@/lib/day-plan';
 import { type Meeting, meetingsOn } from '@/lib/meetings';
 import { addDays } from '@/lib/postponements';
 import { type Quadrant, quadrantOf } from '@/lib/priority';
@@ -55,8 +55,10 @@ export type WeekTaskSlot<T extends Task = Task> = {
   /** Preview "HH:MM"; empty for a task that found no gap. */
   start: string;
   end: string;
-  /** Planned with the 30-minute default (the task has no duration). */
+  /** Planned without a length of the owner's: a learned estimate, else the 30-minute default. */
   estimated: boolean;
+  /** Minutes it is planned for. */
+  minutes: number;
   /** At its own start time that day. */
   fixed: boolean;
   /** One line, fixed wording: "Due Thu 24", "Important · best hours", "Your day"… */
@@ -101,6 +103,8 @@ export type WeekPlanInput<T extends Task> = {
   stored: WeekApproval | null;
   draft: WeekDraft;
   now: Date;
+  /** Learned estimates for tasks without a length (S-19); none by default. */
+  estimates?: EstimateLookup;
 };
 
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -143,6 +147,7 @@ export function placeGiven<T extends Task>(
   gaps: DayGaps,
   now: Date,
   quadrant: (t: T) => Quadrant = (t) => quadrantOf(t, now).quadrant,
+  length: (t: T) => { minutes: number } = lengthOf(),
 ): { placed: { task: T; start: number }[]; unplaced: T[] } {
   const dueAt = (t: T) => (t.dueDate === date ? hhmm(t.dueTime) : null);
   const ordered = [...tasks].sort(
@@ -156,7 +161,7 @@ export function placeGiven<T extends Task>(
   const placed: { task: T; start: number }[] = [];
   const unplaced: T[] = [];
   for (const task of ordered) {
-    const { minutes } = taskLength(task);
+    const { minutes } = length(task);
     const due = dueAt(task);
     let at: number | null = due ? gaps.fit(minutes, { endBy: minutesOf(due) }) : null;
     if (at === null && quadrant(task) === 2) at = gaps.fit(minutes, { best: true });
@@ -173,6 +178,7 @@ export function placeGiven<T extends Task>(
 
 export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlanResult<T> {
   const { tasks, meetings, settings, today, stored, draft, now } = input;
+  const length = lengthOf(input.estimates);
   const dates = weekPlanDays(now);
   const hours = usableHours(settings);
   const work: Range = { start: minutesOf(hours.workStart), end: minutesOf(hours.workEnd) };
@@ -226,7 +232,7 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
     for (const t of open) {
       const at = t.startDate === date ? hhmm(t.startTime) : null;
       if (!at) continue;
-      const { minutes, estimated } = taskLength(t);
+      const { minutes, estimated } = length(t);
       const start = minutesOf(at);
       day.gaps.take({ start, end: start + minutes });
       day.slots.push({
@@ -235,6 +241,7 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
         start: at,
         end: endOf(start + minutes),
         estimated,
+        minutes,
         fixed: true,
         reason: `At ${at}`,
         isNew: false,
@@ -246,13 +253,14 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
   const workDays = days.filter((d) => d.workDay);
 
   const slotFor = (task: T, kind: WeekSlotKind, reason: string, start: number | null): WeekTaskSlot<T> => {
-    const { minutes, estimated } = taskLength(task);
+    const { minutes, estimated } = length(task);
     return {
       kind,
       task,
       start: start === null ? '' : hhmmOf(start),
       end: start === null ? '' : endOf(start + minutes),
       estimated,
+      minutes,
       fixed: false,
       reason,
       isNew: false,
@@ -261,7 +269,7 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
 
   /** Earliest start on `day`: by its due time on its due day, Q2 in best hours first. */
   const fitOn = (day: Day, task: T, strictDue: boolean, bestOnly = false): number | null => {
-    const { minutes } = taskLength(task);
+    const { minutes } = length(task);
     const due = task.dueDate === day.date ? hhmm(task.dueTime) : null;
     const endBy = due ? minutesOf(due) : undefined;
     if (bestOnly) return day.gaps.fit(minutes, { best: true, endBy });
@@ -279,7 +287,7 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
       day.unslotted.push(slot);
       return;
     }
-    if (!taken) day.gaps.take({ start, end: start + taskLength(task).minutes });
+    if (!taken) day.gaps.take({ start, end: start + length(task).minutes });
     day.slots.push(slot);
   };
 
@@ -291,7 +299,7 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
   // today's overflow on the first work day.
   for (const day of days) {
     const kept = open.filter((t) => t.startDate === day.date && !hhmm(t.startTime));
-    const { placed, unplaced } = placeGiven(day.date, kept, day.gaps, now, quadrant);
+    const { placed, unplaced } = placeGiven(day.date, kept, day.gaps, now, quadrant, length);
     for (const p of placed) put(day, p.task, 'kept', 'Your day', p.start, false, true);
     for (const t of unplaced) put(day, t, 'kept', 'Your day', null);
   }
@@ -380,7 +388,7 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
   const undated = toPlace.filter((t) => t.dueDate == null).sort(byCapture);
   for (const t of undated.filter((u) => quadrant(u) === 1)) {
     for (const d of workDays) {
-      const at = d.gaps.fit(taskLength(t).minutes);
+      const at = d.gaps.fit(length(t).minutes);
       if (at !== null) {
         propose(d, t, at, 'Urgent & important');
         break;
@@ -389,7 +397,7 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
   }
   for (const t of undated.filter((u) => quadrant(u) === 2)) {
     for (const d of workDays) {
-      const at = d.gaps.fit(taskLength(t).minutes, { best: true });
+      const at = d.gaps.fit(length(t).minutes, { best: true });
       if (at !== null) {
         propose(d, t, at, 'Important · best hours');
         break;
@@ -403,7 +411,7 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
       a.start < b.start ? -1 : a.start > b.start ? 1 : a.kind === 'meeting' ? -1 : b.kind === 'meeting' ? 1 : 0,
     ),
     freeMinutes: day.workDay ? gaps.freeMinutes() : 0,
-    overMinutes: day.unslotted.reduce((sum, s) => sum + taskLength(s.task).minutes, 0),
+    overMinutes: day.unslotted.reduce((sum, s) => sum + length(s.task).minutes, 0),
   }));
   return {
     days: result,

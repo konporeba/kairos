@@ -7,6 +7,7 @@ import { WIDE } from '@/components/matrix-view';
 import { MeetingEditor } from '@/components/meeting-editor';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { useEstimates } from '@/hooks/use-estimates';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { addDays, type Block, calendarDay, layoutColumns } from '@/lib/calendar-view';
@@ -110,6 +111,7 @@ function BlockView({ block, column, columns, onMeeting }: { block: Block<Pending
 export function CalendarView({ now }: { now: Date }) {
   const theme = useTheme();
   const { tasks, meetings, dayPlans, settings } = useTasks();
+  const estimates = useEstimates();
   const wide = useWindowDimensions().width >= WIDE;
   const height = useWindowDimensions().height;
   const today = localDay(now);
@@ -125,14 +127,17 @@ export function CalendarView({ now }: { now: Date }) {
   const first = mode === 'multi' && wide ? mondayOf(anchor) : anchor;
 
   const stored = useMemo(() => planFor(dayPlans, today), [dayPlans, today]);
-  const plan = useMemo(() => buildDayPlan({ tasks, meetings, settings, plan: stored, now }), [tasks, meetings, settings, stored, now]);
+  const plan = useMemo(
+    () => buildDayPlan({ tasks, meetings, settings, plan: stored, now, estimates }),
+    [tasks, meetings, settings, stored, now, estimates],
+  );
   const onToday = useMemo(() => new Set(todayTasks(tasks, now).map((t) => t.id)), [tasks, now]);
   const days = useMemo(
     () =>
       Array.from({ length: count }, (_, i) =>
-        calendarDay(addDays(first, i), { tasks, meetings, plan, now, settings, onToday }),
+        calendarDay(addDays(first, i), { tasks, meetings, plan, now, settings, onToday, estimates }),
       ),
-    [first, count, tasks, meetings, plan, now, settings, onToday],
+    [first, count, tasks, meetings, plan, now, settings, onToday, estimates],
   );
   const hours = usableHours(settings);
   const nowTop = ((now.getHours() * 60 + now.getMinutes()) / 60) * HOUR;

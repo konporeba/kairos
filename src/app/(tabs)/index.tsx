@@ -18,6 +18,7 @@ import { TimeZonePrompt } from '@/components/time-zone-prompt';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useEstimates } from '@/hooks/use-estimates';
 import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -50,15 +51,16 @@ export default function TodayScreen() {
   const theme = useTheme();
   const { tasks, meetings, dayPlans, settings, weekPlan, loaded, saveDayPlan } = useTasks();
   const now = useNow();
+  const estimates = useEstimates();
   const date = localDay(now);
   const stored = useMemo(() => planFor(dayPlans, date), [dayPlans, date]);
   const plan = useMemo(
-    () => buildDayPlan({ tasks, meetings, settings, plan: stored, now }),
-    [tasks, meetings, settings, stored, now],
+    () => buildDayPlan({ tasks, meetings, settings, plan: stored, now, estimates }),
+    [tasks, meetings, settings, stored, now, estimates],
   );
   const overload = useMemo(
-    () => overloadOf({ tasks, meetings, settings, plan: stored, now }, plan),
-    [tasks, meetings, settings, stored, now, plan],
+    () => overloadOf({ tasks, meetings, settings, plan: stored, now, estimates }, plan),
+    [tasks, meetings, settings, stored, now, estimates, plan],
   );
   const week = useWeekPlan(now, undefined, plan);
   const weekNew = weekPlan?.approvedAt ? week.newTaskIds.length : 0;
@@ -164,7 +166,7 @@ export default function TodayScreen() {
                       : undefined,
                   pin: (at) => setPin(slot.task.id, at),
                   pinProblem: (at) => {
-                    const minutes = slot.task.durationMinutes || 30;
+                    const minutes = slot.minutes;
                     if (!pinFits(minutesOf(at), minutes, plan.hours)) {
                       return `Pick a time inside your work day (${plan.hours.workStart}–${plan.hours.workEnd}).`;
                     }

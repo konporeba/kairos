@@ -9,7 +9,7 @@
 // from the due date, up to 60 days ahead), read-only; they never feed a plan or the overload
 // check. Pure.
 import { dayGaps } from '@/lib/day-gaps';
-import { type DayPlanResult, taskMinutes, usableHours } from '@/lib/day-plan';
+import { type DayPlanResult, type EstimateLookup, lengthOf, taskMinutes, usableHours } from '@/lib/day-plan';
 import { type Meeting, meetingsOn } from '@/lib/meetings';
 import { occurrences, parseRepeat } from '@/lib/recurrence';
 import { hhmm, minutesOf, type Settings } from '@/lib/settings';
@@ -87,6 +87,7 @@ export function calendarDay<T extends Task>(
     now,
     settings,
     onToday: onTodayIds,
+    estimates,
   }: {
     tasks: T[];
     meetings: Meeting[];
@@ -95,6 +96,8 @@ export function calendarDay<T extends Task>(
     settings?: Pick<Settings, 'workStart' | 'workEnd' | 'bestStart' | 'bestEnd'>;
     /** Ids of the tasks on Today (see `todayTasks`); pass it to compute it once for several days. */
     onToday?: Set<string>;
+    /** Learned estimates for tasks without a length (S-19), as the planners use them. */
+    estimates?: EstimateLookup;
   },
 ): CalendarDay<T> {
   if (date === localDay(now) && plan && plan.date === date) {
@@ -135,7 +138,7 @@ export function calendarDay<T extends Task>(
         kind: 'task',
         task: t,
         start: at,
-        end: hhmmOf(start + taskMinutes(t)),
+        end: hhmmOf(start + taskMinutes(t, estimates)),
         fixed: true,
         fill: false,
         conflict: false,
@@ -155,14 +158,14 @@ export function calendarDay<T extends Task>(
       { start: minutesOf(hours.bestStart), end: minutesOf(hours.bestEnd) },
       blocks.map((b) => ({ start: minutesOf(b.start), end: minutesOf(b.end) })),
     );
-    const { placed, unplaced } = placeGiven(date, toPlan, gaps, now);
+    const { placed, unplaced } = placeGiven(date, toPlan, gaps, now, undefined, lengthOf(estimates));
     allDay.push(...unplaced);
     for (const { task, start } of placed) {
       blocks.push({
         kind: 'task',
         task,
         start: hhmmOf(start),
-        end: hhmmOf(start + taskMinutes(task)),
+        end: hhmmOf(start + taskMinutes(task, estimates)),
         fixed: false,
         fill: false,
         conflict: false,
@@ -179,7 +182,7 @@ export function calendarDay<T extends Task>(
       if (!occursOn(t, date, today)) continue;
       const at = hhmm(t.dueTime);
       if (at) {
-        blocks.push({ kind: 'occurrence', task: t, start: at, end: hhmmOf(minutesOf(at) + taskMinutes(t)) });
+        blocks.push({ kind: 'occurrence', task: t, start: at, end: hhmmOf(minutesOf(at) + taskMinutes(t, estimates)) });
       } else {
         upcoming.push(t);
       }

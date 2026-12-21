@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import { useEstimates } from '@/hooks/use-estimates';
 import { useTasks } from '@/hooks/use-tasks';
 import { buildDayPlan, type DayPlanResult } from '@/lib/day-plan';
 import { planFor } from '@/lib/day-plans';
@@ -19,14 +20,15 @@ export function useWeekPlan(
   todayPlan?: DayPlanResult<PendingTask>,
 ): WeekPlanResult<PendingTask> {
   const { tasks, meetings, dayPlans, settings, weekPlan } = useTasks();
+  const estimates = useEstimates();
   const date = localDay(now);
   const storedDay = useMemo(() => planFor(dayPlans, date), [dayPlans, date]);
   const ownPlan = useMemo(
-    () => todayPlan ?? buildDayPlan({ tasks, meetings, settings, plan: storedDay, now }),
-    [todayPlan, tasks, meetings, settings, storedDay, now],
+    () => todayPlan ?? buildDayPlan({ tasks, meetings, settings, plan: storedDay, now, estimates }),
+    [todayPlan, tasks, meetings, settings, storedDay, now, estimates],
   );
   return useMemo(
-    () => buildWeekPlan({ tasks, meetings, settings, today: ownPlan, stored: weekPlan, draft, now }),
-    [tasks, meetings, settings, ownPlan, weekPlan, draft, now],
+    () => buildWeekPlan({ tasks, meetings, settings, today: ownPlan, stored: weekPlan, draft, now, estimates }),
+    [tasks, meetings, settings, ownPlan, weekPlan, draft, now, estimates],
   );
 }

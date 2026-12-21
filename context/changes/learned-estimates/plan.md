@@ -456,30 +456,30 @@ Compute estimates from actual times. Plans use them for tasks you haven't sized,
 
 #### Automated
 
-- [x] 3.1 Unit tests pass, including completion stops the timer and newest-answer-wins
-- [x] 3.2 Type checking passes
-- [x] 3.3 Linting passes
-- [x] 3.4 Web build succeeds
+- [x] 3.1 Unit tests pass, including completion stops the timer and newest-answer-wins — 08c556c
+- [x] 3.2 Type checking passes — 08c556c
+- [x] 3.3 Linting passes — 08c556c
+- [x] 3.4 Web build succeeds — 08c556c
 
 #### Manual
 
-- [x] 3.5 Timed completion offers the timer total, stops the timer and records a picked answer
-- [x] 3.6 Stopping then completing still shows the picks; untimed completion shows none
-- [x] 3.7 Ignoring the toast writes nothing; Undo still works
-- [x] 3.8 "Other" opens Time spent ready to type
+- [x] 3.5 Timed completion offers the timer total, stops the timer and records a picked answer — 08c556c
+- [x] 3.6 Stopping then completing still shows the picks; untimed completion shows none — 08c556c
+- [x] 3.7 Ignoring the toast writes nothing; Undo still works — 08c556c
+- [x] 3.8 "Other" opens Time spent ready to type — 08c556c
 
 ### Phase 4: Learned estimates
 
 #### Automated
 
-- [ ] 4.1 Unit tests pass for estimates, planner precedence and the hint threshold
-- [ ] 4.2 Type checking passes
-- [ ] 4.3 Linting passes
-- [ ] 4.4 Web build succeeds
-- [ ] 4.5 Database and function tests still pass
+- [x] 4.1 Unit tests pass for estimates, planner precedence and the hint threshold
+- [x] 4.2 Type checking passes
+- [x] 4.3 Linting passes
+- [x] 4.4 Web build succeeds
+- [x] 4.5 Database and function tests still pass
 
 #### Manual
 
-- [ ] 4.6 An unsized keyword task shows the learned estimate in the plan and on its screen
-- [ ] 4.7 The hint appears on a sized task and "Use N" updates the plan slot
-- [ ] 4.8 Tasks without history still show ~30m
+- [x] 4.6 An unsized keyword task shows the learned estimate in the plan and on its screen
+- [x] 4.7 The hint appears on a sized task and "Use N" updates the plan slot
+- [x] 4.8 Tasks without history still show ~30m

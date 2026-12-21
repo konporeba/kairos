@@ -102,7 +102,7 @@ export function dayCapacity<T extends Task>(date: string, input: OverloadInput<T
   for (const m of meetingsOn(input.meetings, date)) busy.push([minutesOf(m.startsAt), minutesOf(m.endsAt)]);
   for (const t of input.tasks) {
     const at = fixedAt(t, date);
-    if (at !== null) busy.push([at, at + taskMinutes(t)]);
+    if (at !== null) busy.push([at, at + taskMinutes(t, input.estimates)]);
   }
   // Minutes of the window not covered by any busy range.
   busy.sort((a, b) => a[0] - b[0]);
@@ -196,13 +196,13 @@ export function overloadOf<T extends Task>(input: OverloadInput<T>, plan?: DayPl
   let overMinutes = 0;
   const dayOver = first.overflow.length > 0 && !dayIsOver(first, now);
   if (dayOver) {
-    overMinutes = first.overflow.reduce((sum, t) => sum + taskMinutes(t), 0);
+    overMinutes = first.overflow.reduce((sum, t) => sum + taskMinutes(t, input.estimates), 0);
     const placed = first.slots.filter((s): s is TaskSlot<T> => s.kind === 'task' && deferrable(s.task, now, s));
     const pool: Candidate<T>[] = [
       ...placed.map((s) => s.task),
       ...first.overflow.filter((t) => deferrable(t, now)),
     ]
-      .map((task) => ({ task, at: 0, minutes: taskMinutes(task), quadrant: quadrant(task) }))
+      .map((task) => ({ task, at: 0, minutes: taskMinutes(task, input.estimates), quadrant: quadrant(task) }))
       .sort(byLeastImportant);
     let left = new Set<string>();
     for (const c of pool) {
@@ -213,7 +213,7 @@ export function overloadOf<T extends Task>(input: OverloadInput<T>, plan?: DayPl
     // Put back every task whose deferral doesn't reduce what is left over (all of them that are
     // not needed when it fits; the ones that don't help when it can't fit, e.g. a Q1 task longer
     // than any gap).
-    const overBy = (p: DayPlanResult<T>) => p.overflow.reduce((sum, t) => sum + taskMinutes(t), 0);
+    const overBy = (p: DayPlanResult<T>) => p.overflow.reduce((sum, t) => sum + taskMinutes(t, input.estimates), 0);
     const chosen = pool.filter((c) => left.has(c.task.id));
     for (const c of [...chosen].reverse()) {
       const without = new Set([...left].filter((id) => id !== c.task.id));
@@ -229,25 +229,25 @@ export function overloadOf<T extends Task>(input: OverloadInput<T>, plan?: DayPl
   // The next 7 days, by deadline, after today's suggested deferrals.
   const days = Array.from({ length: WEEK_DAYS }, (_, i) => addDays(today, i));
   const placedToday = finalPlan.slots.filter((s): s is TaskSlot<T> => s.kind === 'task' && !s.fill);
-  const placedMinutes = placedToday.reduce((sum, s) => sum + taskMinutes(s.task), 0);
+  const placedMinutes = placedToday.reduce((sum, s) => sum + taskMinutes(s.task, input.estimates), 0);
   const onToday = new Set([...placedToday.map((s) => s.task.id), ...finalPlan.overflow.map((t) => t.id)]);
   const deferredToday = new Set(dayTasks.map((c) => c.task.id));
   const load = days.map(() => 0);
   // Best-hours fillers are optional, so their time counts as free.
-  const fillMinutes = finalPlan.slots.reduce((sum, s) => (s.kind === 'task' && s.fill ? sum + taskMinutes(s.task) : sum), 0);
+  const fillMinutes = finalPlan.slots.reduce((sum, s) => (s.kind === 'task' && s.fill ? sum + taskMinutes(s.task, input.estimates) : sum), 0);
   const cap = days.map((d, i) =>
     i === 0 ? finalPlan.freeMinutes + placedMinutes + fillMinutes : dayCapacity(d, input),
   );
   load[0] = placedMinutes;
   const carryTo = days.findIndex((d, i) => i > 0 && isWorkDay(d, input.settings));
-  if (carryTo > 0) load[carryTo] += finalPlan.overflow.reduce((sum, t) => sum + taskMinutes(t), 0);
+  if (carryTo > 0) load[carryTo] += finalPlan.overflow.reduce((sum, t) => sum + taskMinutes(t, input.estimates), 0);
   const futureTasks: Candidate<T>[] = [];
   for (const t of input.tasks) {
     if (t.completedAt || t.deletedAt || isWaiting(t) || onToday.has(t.id) || deferredToday.has(t.id) || !t.dueDate) continue;
     const at = days.indexOf(t.dueDate);
     if (at <= 0) continue;
     if (days.some((d) => fixedAt(t, d) !== null)) continue; // reserves its own time
-    const minutes = taskMinutes(t);
+    const minutes = taskMinutes(t, input.estimates);
     load[at] += minutes;
     futureTasks.push({ task: t, at, minutes, quadrant: quadrant(t) });
   }
@@ -258,7 +258,7 @@ export function overloadOf<T extends Task>(input: OverloadInput<T>, plan?: DayPl
     const pool: Candidate<T>[] = [
       ...placedToday
         .filter((s) => deferrable(s.task, now, s))
-        .map((s) => ({ task: s.task, at: 0, minutes: taskMinutes(s.task), quadrant: quadrant(s.task) })),
+        .map((s) => ({ task: s.task, at: 0, minutes: taskMinutes(s.task, input.estimates), quadrant: quadrant(s.task) })),
       ...futureTasks.filter((c) => deferrable(c.task, now)),
     ].sort(byLeastImportant);
     const removed: Candidate<T>[] = [];

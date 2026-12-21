@@ -10,6 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 import type { Slot } from '@/lib/day-plan';
 import { typedTime } from '@/lib/settings';
 import type { PendingTask } from '@/lib/tasks';
+import { shortMinutes } from '@/lib/time-entries';
 
 export type SlotActions = {
   /** Undefined when the task can't move that way. */
@@ -73,7 +74,7 @@ export function PlanSlot({
     slot.fixed ? 'At its start time' : null,
     slot.pinned ? 'Pinned' : null,
     slot.fill ? 'Fills free best hours' : null,
-    slot.estimated ? '~30m' : null,
+    slot.estimated ? `~${shortMinutes(slot.minutes)}` : null,
     slot.isNew ? 'New' : null,
   ].filter((n): n is string => n !== null);
 

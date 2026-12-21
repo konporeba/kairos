@@ -12,6 +12,7 @@ import { type WaitingDraft, WaitingField } from '@/components/waiting-field';
 import { Choice } from '@/components/choice';
 import { TagChip } from '@/components/tag-chip';
 import { TaskChecklist } from '@/components/task-checklist';
+import { TaskEstimate } from '@/components/task-estimate';
 import { TaskSource } from '@/components/task-source';
 import { TaskSubtasks } from '@/components/task-subtasks';
 import { TaskTimer } from '@/components/task-timer';
@@ -252,6 +253,12 @@ function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; foc
         setWaiting((was) => ({ ...was, followUp: typeof value === 'string' ? value : null, phrase: '' }));
         break;
     }
+  }
+
+  /** "Use N" saved the learned estimate as the length: show it, as the form's starting value. */
+  function takeEstimate(minutes: number) {
+    setDurationText(String(minutes));
+    setInitial((was) => ({ ...was, task: { ...was.task, durationMinutes: minutes } }));
   }
 
   const toggleTag = (id: string) =>
@@ -578,6 +585,7 @@ function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; foc
             A whole number of minutes, more than 0
           </ThemedText>
         ) : null}
+        <TaskEstimate task={task} onUse={takeEstimate} />
       </View>
 
       <TaskTimer task={task} focusTimeSpent={focusTimeSpent} />

@@ -13,9 +13,11 @@
 //   5. Time left in the best hours is filled with open, undated important-not-urgent tasks
 //      (oldest capture first).
 // Each task takes one free gap from now on (it is not split); a task that fits nowhere is
-// listed as not fitting. A task without a duration counts as 30 minutes. Gaps: day-gaps.ts.
+// listed as not fitting. A task without a duration counts as its learned estimate (S-19), else
+// 30 minutes. Gaps: day-gaps.ts.
 import { dayGaps, overlaps, type Range } from '@/lib/day-gaps';
 import type { DayPlan } from '@/lib/day-plans';
+import type { Estimate } from '@/lib/estimates';
 import { type Meeting, meetingsOn } from '@/lib/meetings';
 import { type Quadrant, quadrantOf } from '@/lib/priority';
 import { DEFAULT_HOURS, hhmm, minutesOf, type Settings } from '@/lib/settings';
@@ -35,8 +37,10 @@ export type TaskSlot<T extends Task = Task> = {
   fixed: boolean;
   /** Placed at the time the owner pinned. */
   pinned: boolean;
-  /** Planned with the 30-minute default (the task has no duration). */
+  /** Planned without a length of the owner's: a learned estimate, else the 30-minute default. */
   estimated: boolean;
+  /** Minutes it is planned for. */
+  minutes: number;
   /** Not on Today: pulled in to fill free best hours. */
   fill: boolean;
   /** Arrived after the plan was approved. */
@@ -68,7 +72,12 @@ export type PlanInput<T extends Task> = {
   settings: Pick<Settings, 'workStart' | 'workEnd' | 'bestStart' | 'bestEnd'>;
   plan: DayPlan | null;
   now: Date;
+  /** Learned estimates for tasks without a length (S-19); none by default. */
+  estimates?: EstimateLookup;
 };
+
+/** A task's learned estimate, if any (estimates.ts). */
+export type EstimateLookup = (task: Task) => Estimate | null;
 
 const DAY_END = 24 * 60;
 
@@ -102,19 +111,31 @@ export function usableHours(settings: PlanInput<Task>['settings']): DayPlanResul
   return { workStart, workEnd, bestStart, bestEnd };
 }
 
-/** Minutes the planner gives a task (its duration, else the 30-minute default). */
-export function taskMinutes(task: Task): number {
-  return taskLength(task).minutes;
+/** Minutes the planner gives a task (its duration, else its learned estimate, else 30). */
+export function taskMinutes(task: Task, estimates?: EstimateLookup): number {
+  return taskLength(task, estimates?.(task)).minutes;
 }
 
-/** Duration in minutes, and whether it is the default. */
-export function taskLength(task: Task): { minutes: number; estimated: boolean } {
-  return task.durationMinutes && task.durationMinutes > 0
-    ? { minutes: task.durationMinutes, estimated: false }
-    : { minutes: DEFAULT_TASK_MINUTES, estimated: true };
+/**
+ * A task's length in minutes: the owner's duration, else the learned estimate (S-19), else the
+ * 30-minute default. `estimated`: not the owner's; `learned`: from the estimate.
+ */
+export function taskLength(
+  task: Task,
+  estimate?: Estimate | null,
+): { minutes: number; estimated: boolean; learned: boolean } {
+  if (task.durationMinutes && task.durationMinutes > 0) return { minutes: task.durationMinutes, estimated: false, learned: false };
+  if (estimate) return { minutes: estimate.minutes, estimated: true, learned: true };
+  return { minutes: DEFAULT_TASK_MINUTES, estimated: true, learned: false };
 }
 
-export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, now }: PlanInput<T>): DayPlanResult<T> {
+/** `taskLength` with a planner's estimates. */
+export function lengthOf(estimates?: EstimateLookup) {
+  return (task: Task) => taskLength(task, estimates?.(task));
+}
+
+export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, now, estimates }: PlanInput<T>): DayPlanResult<T> {
+  const length = lengthOf(estimates);
   const date = localDay(now);
   const hours = usableHours(settings);
   const nowMin = now.getHours() * 60 + now.getMinutes() + (now.getSeconds() > 0 ? 1 : 0);
@@ -142,7 +163,7 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
   }
 
   const taskSlot = (task: T, start: number, extra: Partial<TaskSlot<T>> = {}): TaskSlot<T> => {
-    const { minutes, estimated } = taskLength(task);
+    const { minutes, estimated } = length(task);
     return {
       kind: 'task',
       task,
@@ -151,6 +172,7 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
       fixed: false,
       pinned: false,
       estimated,
+      minutes,
       fill: false,
       isNew: false,
       conflict: false,
@@ -163,7 +185,7 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
   for (const task of open) {
     const at = task.startDate === date ? hhmm(task.startTime) : null;
     if (!at) continue;
-    const range = { start: minutesOf(at), end: minutesOf(at) + taskLength(task).minutes };
+    const range = { start: minutesOf(at), end: minutesOf(at) + length(task).minutes };
     const conflict = meetingRanges.some((r) => overlaps(r, range)) || fixedRanges.some((r) => overlaps(r, range));
     fixedRanges.push(range);
     gaps.take(range);
@@ -177,7 +199,7 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
     if (placed.has(task.id)) continue;
     const pin = hhmm(todayPlan?.pins[task.id]);
     if (!pin) continue;
-    const range = { start: minutesOf(pin), end: minutesOf(pin) + taskLength(task).minutes };
+    const range = { start: minutesOf(pin), end: minutesOf(pin) + length(task).minutes };
     if (!pinFits(range.start, range.end - range.start, hours) || range.end <= nowMin) continue;
     const conflict = gaps.clashes(range);
     gaps.take(range);
@@ -212,7 +234,7 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
   // earlier than the one before it (when it can; else it takes any free time rather than not fit).
   let after = work.start;
   const place = (task: T, isNew: boolean, inOrder = false) => {
-    const { minutes } = taskLength(task);
+    const { minutes } = length(task);
     const start = (inOrder ? pick(after) : null) ?? pick();
     if (start === null) {
       overflow.push(task);
@@ -255,7 +277,7 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
           )
           .sort((a, b) => Date.parse(a.capturedAt) - Date.parse(b.capturedAt) || (a.id < b.id ? -1 : 1));
   for (const task of fillers) {
-    const { minutes } = taskLength(task);
+    const { minutes } = length(task);
     if (!gaps.hasBestTime()) break; // best hours full
     const start = gaps.fit(minutes, { best: true });
     if (start === null) continue;
