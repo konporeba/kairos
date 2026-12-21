@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
+import type { ReactElement, ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, type RefreshControlProps, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CaptureBar } from '@/components/capture-bar';
@@ -18,6 +18,7 @@ export function TaskScreen({
   listId = null,
   tagIds,
   projectId = null,
+  refreshControl,
 }: {
   header: ReactNode;
   children: ReactNode;
@@ -26,6 +27,8 @@ export function TaskScreen({
   tagIds?: string[];
   /** The project a capture here joins (on a project's screen). */
   projectId?: string | null;
+  /** Pull to refresh (iPhone; the web shows no pull). */
+  refreshControl?: ReactElement<RefreshControlProps>;
 }) {
   return (
     <ThemedView style={styles.container}>
@@ -39,7 +42,8 @@ export function TaskScreen({
             style={styles.flex}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag">
+            keyboardDismissMode="on-drag"
+            refreshControl={refreshControl}>
             {children}
           </ScrollView>
           <UndoToast />

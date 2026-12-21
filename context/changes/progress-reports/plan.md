@@ -479,28 +479,28 @@ One tap writes a takeaway for each section.
 
 #### Automated
 
-- [x] 2.1 Migrations apply cleanly
-- [x] 2.2 Database tests pass
-- [x] 2.3 Unit tests pass
-- [x] 2.4 Type checking passes
-- [x] 2.5 Linting passes
+- [x] 2.1 Migrations apply cleanly — caa1a43
+- [x] 2.2 Database tests pass — caa1a43
+- [x] 2.3 Unit tests pass — caa1a43
+- [x] 2.4 Type checking passes — caa1a43
+- [x] 2.5 Linting passes — caa1a43
 
 ### Phase 3: Reports screen
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass
-- [ ] 3.2 Type checking passes
-- [ ] 3.3 Linting passes
-- [ ] 3.4 Web build succeeds
+- [x] 3.1 Unit tests pass
+- [x] 3.2 Type checking passes
+- [x] 3.3 Linting passes
+- [x] 3.4 Web build succeeds
 
 #### Manual
 
-- [ ] 3.5 Weekly and monthly numbers match a count by hand for one week and one month
-- [ ] 3.6 Tapping a period changes the breakdown and the top postponed tasks
-- [ ] 3.7 Sparse data shows the notes, not errors
-- [ ] 3.8 Offline, Planned vs done and Estimates show and the other sections offer Retry
-- [ ] 3.9 The page reads well at iPhone width, in light and dark, and with VoiceOver on the bars
+- [x] 3.5 Weekly and monthly numbers match a count by hand for one week and one month
+- [x] 3.6 Tapping a period changes the breakdown and the top postponed tasks
+- [x] 3.7 Sparse data shows the notes, not errors
+- [x] 3.8 Offline, Planned vs done and Estimates show and the other sections offer Retry
+- [x] 3.9 The page reads well at iPhone width, in light and dark, and with VoiceOver on the bars
 
 ### Phase 4: AI takeaways
 

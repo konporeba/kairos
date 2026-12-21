@@ -127,12 +127,12 @@ export function parseReportSummary(value: unknown): ReportSummary | null {
 
 /**
  * The first `n` rows by completed, then postponed (ties keep the given order: the server's,
- * by name), and the rest summed as "Other".
+ * by name), and the rest, summed as "Other".
  */
 export function topRows<T extends { completed: number; postponed: number }>(
   rows: readonly T[],
   n = 5,
-): { shown: T[]; other: { count: number; completed: number; postponed: number } } {
+): { shown: T[]; rest: T[]; other: { count: number; completed: number; postponed: number } } {
   const sorted = rows
     .map((row, i) => ({ row, i }))
     .sort((a, b) => b.row.completed - a.row.completed || b.row.postponed - a.row.postponed || a.i - b.i)
@@ -140,6 +140,7 @@ export function topRows<T extends { completed: number; postponed: number }>(
   const rest = sorted.slice(n);
   return {
     shown: sorted.slice(0, n),
+    rest,
     other: {
       count: rest.length,
       completed: rest.reduce((sum, r) => sum + r.completed, 0),
@@ -275,4 +276,94 @@ export function estimateAccuracy(periods: readonly ReportPeriod[], tasks: readon
       enough: all.length >= MIN_ACCURACY_SAMPLES,
     },
   };
+}
+
+// --- Words on the page -----------------------------------------------------------------------
+
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function dayMonth(date: string): string {
+  const [, m, d] = date.split('-').map(Number);
+  return `${d} ${MONTH_SHORT[m - 1]}`;
+}
+
+/** Under a bar: "5 Jan" for a week, "Jan" for a month. */
+export function columnLabel(range: ReportRange, period: Pick<ReportPeriod, 'start'>): string {
+  return range === 'week' ? dayMonth(period.start) : MONTH_SHORT[Number(period.start.slice(5, 7)) - 1];
+}
+
+/** "Week of 5 Jan", "Jan 2027". */
+export function periodLabel(range: ReportRange, period: Pick<ReportPeriod, 'start'>): string {
+  return range === 'week' ? `Week of ${dayMonth(period.start)}` : `${MONTH_SHORT[Number(period.start.slice(5, 7)) - 1]} ${period.start.slice(0, 4)}`;
+}
+
+/** "this week", "this month" (as a period is called in a sentence). */
+export function periodNoun(range: ReportRange): string {
+  return range === 'week' ? 'week' : 'month';
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** "12 done · 3 more than the week before" ("so far" for the current period). */
+export function completionLine(range: ReportRange, completed: readonly number[], at: number, current: boolean): string {
+  const now = `${completed[at]} done${current ? ' so far' : ''}`;
+  if (at === 0) return now;
+  const diff = completed[at] - completed[at - 1];
+  const before = `the ${periodNoun(range)} before`;
+  if (diff === 0) return `${now} · same as ${before}`;
+  return `${now} · ${Math.abs(diff)} ${diff > 0 ? 'more' : 'fewer'} than ${before}`;
+}
+
+/** "31 of 40 planned (78%) · plan hit 3 days, missed 1 · 1 rest day, 2 without a plan". */
+export function plannedLine(p: PlannedDone): string {
+  const parts: string[] = [];
+  if (p.share === null) parts.push('No approved plans');
+  else {
+    parts.push(`${p.done} of ${p.planned} planned (${Math.round(p.share * 100)}%)`);
+    parts.push(`plan hit ${plural(p.hit, 'day')}, missed ${p.missed}`);
+  }
+  const other = [
+    p.rest > 0 ? plural(p.rest, 'rest day') : null,
+    p.freeze > 0 ? plural(p.freeze, 'freeze', 'freezes') : null,
+    p.off > 0 ? plural(p.off, 'day off', 'days off') : null,
+    p.unplanned > 0 ? `${p.unplanned} without a plan` : null,
+  ].filter((s): s is string => s !== null);
+  if (other.length > 0) parts.push(other.join(', '));
+  return parts.join(' · ');
+}
+
+/** "7 postpones, 12 days slipped · 5 automatic". */
+export function postponesLine(p: SummaryPeriod['postpones']): string {
+  if (p.count === 0) return 'No postpones';
+  const head = `${plural(p.count, 'postpone')}, ${plural(p.days, 'day')} slipped`;
+  return p.auto > 0 ? `${head} · ${p.auto} automatic` : head;
+}
+
+/** "8 of 11 within 25% · tasks take 1.3× the estimate". */
+export function estimatesLine(a: Accuracy, range: ReportRange): string {
+  if (a.samples === 0 || a.ratio === null) return `No timed tasks this ${periodNoun(range)}`;
+  return `${a.within} of ${a.samples} within 25% · tasks take ${a.ratio.toFixed(1)}× the estimate`;
+}
+
+/** "Needs 5 timed tasks — 3 so far". */
+export function estimatesNote(total: AccuracyReport['total']): string | null {
+  return total.enough ? null : `Needs ${MIN_ACCURACY_SAMPLES} timed tasks — ${total.samples} so far`;
+}
+
+/** "Yours 5/6 · Learned 2/3 · Default 1/2" (sources with samples only). */
+export function sourceSplit(bySource: AccuracyReport['total']['bySource']): string {
+  const names: [EstimateSource, string][] = [
+    ['owner', 'Yours'],
+    ['learned', 'Learned'],
+    ['default', 'Default'],
+  ];
+  return names
+    .filter(([s]) => bySource[s].samples > 0)
+    .map(([s, name]) => `${name} ${bySource[s].within}/${bySource[s].samples}`)
+    .join(' · ');
+}
+
+/** "Shared dates kept: 4 of 5". */
+export function promisesLine(p: SummaryPeriod['promises']): string {
+  return p.due === 0 ? 'No shared dates due' : `Shared dates kept: ${p.kept} of ${p.due}`;
 }

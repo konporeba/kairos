@@ -14,18 +14,20 @@ import { isActive } from '@/lib/projects';
 import { tagCounts } from '@/lib/tags';
 import { isWaiting } from '@/lib/waiting';
 
-function NavRow({ label, count, href, indent = false }: { label: string; count: number; href: string; indent?: boolean }) {
+function NavRow({ label, count, href, indent = false }: { label: string; count?: number; href: string; indent?: boolean }) {
   const theme = useTheme();
   return (
     <Pressable
       role="link"
-      accessibilityLabel={`${label}, ${count} open`}
+      accessibilityLabel={count === undefined ? label : `${label}, ${count} open`}
       onPress={() => router.push(href as never)}
       style={[styles.row, { borderBottomColor: theme.backgroundSelected }, indent && styles.indent]}>
       <ThemedText>{label}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {count}
-      </ThemedText>
+      {count === undefined ? null : (
+        <ThemedText type="small" themeColor="textSecondary">
+          {count}
+        </ThemedText>
+      )}
     </Pressable>
   );
 }
@@ -141,6 +143,7 @@ export default function ListsScreen() {
       <NavRow label="Waiting" count={tasks.filter(isWaiting).length} href="/waiting" />
       <NavRow label="Meetings" count={meetingNotes.length} href="/meeting-notes" />
       <NavRow label="Projects" count={projects.filter(isActive).length} href="/projects" />
+      <NavRow label="Reports" href="/reports" />
 
       {tree.folders.map(({ folder, lists: inFolder }) => {
         const open = !collapsed.has(folder.id);

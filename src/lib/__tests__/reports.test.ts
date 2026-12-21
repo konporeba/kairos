@@ -1,10 +1,19 @@
 import type { PlanDay } from '@/lib/plan-days';
 import {
+  columnLabel,
+  completionLine,
   defaultPeriod,
   estimateAccuracy,
+  estimatesLine,
+  estimatesNote,
   parseReportSummary,
+  periodLabel,
+  plannedLine,
   plannedVsDone,
+  postponesLine,
+  promisesLine,
   reportPeriods,
+  sourceSplit,
   topRows,
 } from '@/lib/reports';
 import type { Task } from '@/lib/tasks';
@@ -184,8 +193,9 @@ describe('topRows', () => {
 
   it('shows the top 5 by done, then postponed, ties in the given order, and sums the rest', () => {
     const rows = [row('a', 1, 0), row('b', 3, 0), row('c', 3, 2), row('d', 1, 0), row('e', 0, 4), row('f', 1, 1), row('g', 0, 1)];
-    const { shown, other } = topRows(rows);
+    const { shown, rest, other } = topRows(rows);
     expect(shown.map((r) => r.name)).toEqual(['c', 'b', 'f', 'a', 'd']);
+    expect(rest.map((r) => r.name)).toEqual(['e', 'g']);
     expect(other).toEqual({ count: 2, completed: 0, postponed: 5 });
   });
 
@@ -219,5 +229,44 @@ describe('parseReportSummary', () => {
   it('is null for anything else', () => {
     expect(parseReportSummary(null)).toBeNull();
     expect(parseReportSummary({ range: 'day', today: '2027-01-06', periods: [] })).toBeNull();
+  });
+});
+
+describe('words', () => {
+  it('names periods', () => {
+    expect(columnLabel('week', { start: '2027-01-04' })).toBe('4 Jan');
+    expect(columnLabel('month', { start: '2027-01-01' })).toBe('Jan');
+    expect(periodLabel('week', { start: '2027-01-04' })).toBe('Week of 4 Jan');
+    expect(periodLabel('month', { start: '2026-12-01' })).toBe('Dec 2026');
+  });
+
+  it('compares completion with the period before', () => {
+    expect(completionLine('week', [9, 12], 1, false)).toBe('12 done · 3 more than the week before');
+    expect(completionLine('month', [9, 7], 1, true)).toBe('7 done so far · 2 fewer than the month before');
+    expect(completionLine('week', [4, 4], 1, false)).toBe('4 done · same as the week before');
+    expect(completionLine('week', [4], 0, false)).toBe('4 done');
+  });
+
+  it('describes planned vs done', () => {
+    expect(
+      plannedLine({ planned: 40, done: 31, share: 31 / 40, hit: 3, missed: 1, rest: 1, freeze: 0, off: 0, unplanned: 2 }),
+    ).toBe('31 of 40 planned (78%) · plan hit 3 days, missed 1 · 1 rest day, 2 without a plan');
+    expect(plannedLine({ planned: 0, done: 0, share: null, hit: 0, missed: 0, rest: 2, freeze: 1, off: 1, unplanned: 0 })).toBe(
+      'No approved plans · 2 rest days, 1 freeze, 1 day off',
+    );
+  });
+
+  it('describes postpones, estimates and shared dates', () => {
+    expect(postponesLine({ count: 7, days: 12, owner: 2, auto: 5, top: [] })).toBe('7 postpones, 12 days slipped · 5 automatic');
+    expect(postponesLine({ count: 1, days: 1, owner: 1, auto: 0, top: [] })).toBe('1 postpone, 1 day slipped');
+    expect(postponesLine({ count: 0, days: 0, owner: 0, auto: 0, top: [] })).toBe('No postpones');
+    expect(estimatesLine({ samples: 11, within: 8, ratio: 1.26 }, 'week')).toBe('8 of 11 within 25% · tasks take 1.3× the estimate');
+    expect(estimatesLine({ samples: 0, within: 0, ratio: null }, 'month')).toBe('No timed tasks this month');
+    const bySource = { owner: { samples: 6, within: 5 }, learned: { samples: 3, within: 2 }, default: { samples: 0, within: 0 } };
+    expect(sourceSplit(bySource)).toBe('Yours 5/6 · Learned 2/3');
+    expect(estimatesNote({ samples: 3, within: 2, ratio: 1, bySource, enough: false })).toBe('Needs 5 timed tasks — 3 so far');
+    expect(estimatesNote({ samples: 5, within: 2, ratio: 1, bySource, enough: true })).toBeNull();
+    expect(promisesLine({ due: 5, kept: 4 })).toBe('Shared dates kept: 4 of 5');
+    expect(promisesLine({ due: 0, kept: 0 })).toBe('No shared dates due');
   });
 });
