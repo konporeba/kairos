@@ -355,29 +355,29 @@ Within Supabase Free: one function invocation per tool call (far below 500k/mont
 
 #### Automated
 
-- [x] 2.1 Lint, typecheck, unit tests and web build pass
-- [x] 2.2 Local auth exposes OAuth discovery with `registration_endpoint`
+- [x] 2.1 Lint, typecheck, unit tests and web build pass — 84b53eb
+- [x] 2.2 Local auth exposes OAuth discovery with `registration_endpoint` — 84b53eb
 
 #### Manual
 
-- [x] 2.3 Consent screen: Allow returns a code, Deny returns an error
-- [x] 2.4 Signed out, consent asks for sign-in first and returns to the request
-- [x] 2.5 Access token carries `sub` = owner and `client_id`
+- [x] 2.3 Consent screen: Allow returns a code, Deny returns an error — 84b53eb
+- [x] 2.4 Signed out, consent asks for sign-in first and returns to the request — 84b53eb
+- [x] 2.5 Access token carries `sub` = owner and `client_id` — 84b53eb
 
 ### Phase 3: The MCP server
 
 #### Automated
 
-- [ ] 3.1 Function tests pass (tools, validation, cap, repeat copy, auth rejection): `npm run test:functions`
-- [ ] 3.2 Unit tests pass, including the recurrence copy guard: `npm test`
-- [ ] 3.3 Database tests still pass: `npm run test:db`
-- [ ] 3.4 Lint and typecheck pass
+- [x] 3.1 Function tests pass (tools, validation, cap, repeat copy, auth rejection): `npm run test:functions`
+- [x] 3.2 Unit tests pass, including the recurrence copy guard: `npm test`
+- [x] 3.3 Database tests still pass: `npm run test:db`
+- [x] 3.4 Lint and typecheck pass
 
 #### Manual
 
-- [ ] 3.5 Claude Code against local `kairos-mcp`: list, create, override owner date, complete repeat, delete with subtasks
-- [ ] 3.6 Owner app token gets 401
-- [ ] 3.7 Created tasks are sorted without overwriting tool-set fields
+- [x] 3.5 Claude Code against local `kairos-mcp`: list, create, override owner date, complete repeat, delete with subtasks
+- [x] 3.6 Owner app token gets 401
+- [x] 3.7 Created tasks are sorted without overwriting tool-set fields
 
 ### Phase 4: App control, grouped undo, docs
 

@@ -55,7 +55,9 @@ as $$
 $$;
 
 revoke execute on function sync.is_tool_token() from public;
-grant usage on schema sync to anon;
+-- PostgREST runs the pre-request check below as the request's role, so every role it serves
+-- (anon, authenticated, and service_role for the edge functions) needs to reach it.
+grant usage on schema sync to anon, service_role;
 grant execute on function sync.is_tool_token() to anon, authenticated, service_role;
 
 -- PostgREST runs this before every request: a tool token may only use kairos-mcp.

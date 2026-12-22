@@ -5,7 +5,7 @@
 -- one the owner reads and writes as before.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(13);
 
 select is_empty(
   $$ select t.tablename from pg_tables t
@@ -21,6 +21,15 @@ select isnt_empty(
 select isnt_empty(
   $$ select 1 from pg_roles where rolname = 'authenticator' and 'pgrst.db_pre_request=sync.check_request' = any (rolconfig) $$,
   'PostgREST runs the tool-token check before every request');
+
+-- PostgREST runs the check as the request's role: each role it serves must be able to call it,
+-- or every request of that role fails (the edge functions use service_role).
+select lives_ok($$ set local role anon; select sync.check_request(); $$, 'anon requests pass the check');
+reset role;
+select lives_ok($$ set local role service_role; select sync.check_request(); $$, 'service role requests (edge functions) pass the check');
+reset role;
+select ok(has_schema_privilege('service_role', 'sync', 'usage') and has_function_privilege('service_role', 'sync.check_request()', 'execute'),
+  'the service role can reach the check');
 
 insert into auth.users (id, aud, role, email) values
   ('1c000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'tg-owner@example.com');

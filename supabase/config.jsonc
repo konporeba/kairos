@@ -458,6 +458,10 @@
 
   // Every function checks its callers itself (the owner's JWT or the cron secret header).
   "functions": {
+    // S-18: MCP server for the owner's AI tools; checks for an OAuth tool token itself.
+    "kairos-mcp": {
+      "verify_jwt": false
+    },
     "ai-sort": {
       "verify_jwt": false
     },
