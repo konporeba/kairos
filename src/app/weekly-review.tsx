@@ -48,7 +48,7 @@ function firstSentence(text: string): string {
 export default function WeeklyReviewScreen() {
   const theme = useTheme();
   const now = useNow();
-  const { loaded, settings, weeklyReviews, weekPlan, saveWeeklyReview } = useTasks();
+  const { loaded, settings, weeklyReviews, saveWeeklyReview } = useTasks();
   const params = useLocalSearchParams<{ week?: string }>();
   const current = useMemo(() => reviewWeek(now, settings, weeklyReviews), [now, settings, weeklyReviews]);
   const asked = weekParam(params.week);
@@ -83,19 +83,26 @@ export default function WeeklyReviewScreen() {
   useEffect(() => {
     if (!loaded || past || openedFor.current === weekStart) return;
     openedFor.current = weekStart;
-    if (!review?.openedAt) void saveWeeklyReview(weekStart, { opened_at: new Date().toISOString() });
+    if (review?.openedAt) return;
+    // Not stored on this device: try again the next time the screen settles on this week.
+    saveWeeklyReview(weekStart, { opened_at: new Date().toISOString() }).catch(() => {
+      openedFor.current = null;
+    });
   }, [loaded, past, weekStart, review?.openedAt, saveWeeklyReview]);
 
   // Finished only from the last step: approving the week there, or Finish review.
   const [finishedHere, setFinishedHere] = useState<string | null>(null);
+  const [finishProblem, setFinishProblem] = useState<string | null>(null);
   const finished = !!review?.finishedAt || finishedHere === weekStart;
   const finish = () => {
     if (finished) return;
     setFinishedHere(weekStart);
-    void saveWeeklyReview(weekStart, { finished_at: new Date().toISOString() });
+    setFinishProblem(null);
+    saveWeeklyReview(weekStart, { finished_at: new Date().toISOString() }).catch(() => {
+      setFinishedHere(null);
+      setFinishProblem("Couldn't save on this device. Try again.");
+    });
   };
-  const week = useWeekPlan(now);
-  const approvalNeeded = needsWeekApproval(week, weekPlan);
 
   const earlier = useMemo(
     () =>
@@ -139,35 +146,13 @@ export default function WeeklyReviewScreen() {
               Loading…
             </ThemedText>
           ) : shown === 0 ? (
-            <WeeklyReviewSummary review={review} figures={figures} live={live !== null} soFar={soFar} loading={loading} />
+            <WeeklyReviewSummary review={review} figures={figures} live={live !== null} soFar={soFar} loading={loading} now={now} />
           ) : shown === 1 ? (
             <WeeklyReviewWins figures={figures} live={live !== null} asOf={asOf} />
           ) : shown === 2 ? (
             <WeeklyReviewSlipped weekStart={weekStart} now={now} followUps={!past} />
           ) : (
-            <View style={styles.plan}>
-              {finished ? (
-                <ThemedText type="smallBold" role="status">
-                  ✓ Review done
-                </ThemedText>
-              ) : !approvalNeeded ? (
-                <View style={styles.finishRow}>
-                  <Pressable role="button" onPress={finish} style={[styles.finish, { backgroundColor: theme.accent }]}>
-                    <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
-                      Finish review
-                    </ThemedText>
-                  </Pressable>
-                  <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
-                    Next week is already planned.
-                  </ThemedText>
-                </View>
-              ) : (
-                <ThemedText type="small" themeColor="textSecondary">
-                  Approve the plan to finish the review.
-                </ThemedText>
-              )}
-              <WeekPlanView now={now} onApproved={finish} />
-            </View>
+            <NextWeekStep now={now} finished={finished} problem={finishProblem} onFinish={finish} />
           )}
 
           <View style={styles.nav}>
@@ -217,6 +202,46 @@ export default function WeeklyReviewScreen() {
         <UndoToast />
       </SafeAreaView>
     </ThemedView>
+  );
+}
+
+/**
+ * Step 4: the week plan, whose approval finishes the review; Finish review when next week needs
+ * no approval. Its own component, so the plan is built only while this step is shown.
+ */
+function NextWeekStep({ now, finished, problem, onFinish }: { now: Date; finished: boolean; problem: string | null; onFinish: () => void }) {
+  const theme = useTheme();
+  const { weekPlan } = useTasks();
+  const approvalNeeded = needsWeekApproval(useWeekPlan(now), weekPlan);
+  return (
+    <View style={styles.plan}>
+      {problem ? (
+        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+          {problem}
+        </ThemedText>
+      ) : null}
+      {finished ? (
+        <ThemedText type="smallBold" role="status">
+          ✓ Review done
+        </ThemedText>
+      ) : !approvalNeeded ? (
+        <View style={styles.finishRow}>
+          <Pressable role="button" onPress={onFinish} style={[styles.finish, { backgroundColor: theme.accent }]}>
+            <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
+              Finish review
+            </ThemedText>
+          </Pressable>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
+            Next week is already planned.
+          </ThemedText>
+        </View>
+      ) : (
+        <ThemedText type="small" themeColor="textSecondary">
+          Approve the plan to finish the review.
+        </ThemedText>
+      )}
+      <WeekPlanView now={now} onApproved={onFinish} />
+    </View>
   );
 }
 

@@ -1,4 +1,4 @@
--- S-27 phases 1 and 4: the weekly review (migrations 20270109090000–20270109120000). The review day and
+-- S-27 phases 1 and 4: the weekly review (migrations 20270109090000–20270109140000). The review day and
 -- time sync as settings; weekly_reviews rows sync with first-write-wins opened/finished, on a
 -- shared id; sync.week_review_figures agrees with report_summary and orders wins and slipped
 -- tasks by the stated rules; the weekly-summary job makes one summary and at most one push per
@@ -6,7 +6,7 @@
 -- Monday of last week.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(40);
 
 insert into auth.users (id, aud, role, email) values
   ('27000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'wr-owner@example.com'),
@@ -133,6 +133,14 @@ select throws_ok(
   $$ select pg_temp.review_change((select id from rid), '{"opened_at": "2027-01-02T09:00:00Z"}', '2027-01-02T09:00:00Z', 'ai') $$,
   '22023', 'the AI may not change a weekly review', 'the AI never writes a review');
 
+-- Review fix F1 (20270109130000_weekly_review_grants.sql): no way around the sync rules through the API.
+select throws_ok($$ update public.weekly_reviews set summary_text = 'mine' $$, '42501', null,
+  'the owner cannot write the server''s fields directly');
+select throws_ok($$ update public.weekly_reviews set week_start = week_start - 7 $$, '42501', null,
+  'the owner cannot move a review''s week directly');
+select throws_ok($$ insert into public.weekly_reviews (id, week_start, summary_status) values (gen_random_uuid(), pg_temp.l() - 14, 'ok') $$,
+  '42501', null, 'the owner cannot insert a summary directly');
+
 select set_config('request.jwt.claims', '{"sub":"27000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
 select is_empty($$ select 1 from public.weekly_reviews $$, 'another owner sees no reviews');
 -- The row is invisible to them, so it can only be a new row of theirs, which needs their own id.
@@ -219,6 +227,52 @@ select is_empty(
   $$ select 1 from public.weekly_reviews w join j on j.owner = w.owner_id where w.summary_status <> 'ok' $$,
   'a week is summarised once');
 update public.weekly_reviews set summary_status = 'pending' where owner_id in (select owner from j);
+
+-- Review fix F10: the day moved to one earlier this week, after last week was summarised as
+-- usual. This week's summary is made at once; a push only if that moment is under 2 hours old
+-- (on a Monday just after midnight the earliest moment this week is that recent).
+-- A new owner here, so the earlier runs made nothing for them.
+insert into auth.users (id, aud, role, email)
+values ('27000000-0000-4000-8000-000000000014', 'authenticated', 'authenticated', 'wr-moved@example.com');
+create temporary table m as
+  select greatest(date_trunc('week', now() at time zone 'Europe/Warsaw') + interval '1 minute',
+                  date_trunc('minute', (now() at time zone 'Europe/Warsaw') - interval '3 hours')) as at;
+insert into public.owner_settings (owner_id, review_day, review_time, field_edited_at, field_source)
+select '27000000-0000-4000-8000-000000000014', extract(isodow from at::date)::smallint, at::time, '{}', '{}' from m;
+insert into public.weekly_reviews (id, owner_id, week_start, summarised_at, summary_status)
+select sync.weekly_review_id('27000000-0000-4000-8000-000000000014', date_trunc('week', at)::date - 7),
+       '27000000-0000-4000-8000-000000000014', date_trunc('week', at)::date - 7, now() - interval '5 days', 'ok'
+from m;
+select jobs.weekly_summary_due(false);
+select results_eq(
+  $$ select week_start, summary_status from public.weekly_reviews
+     where owner_id = '27000000-0000-4000-8000-000000000014' and summarised_at > now() - interval '1 minute' $$,
+  $$ select date_trunc('week', at)::date, 'pending' from m $$,
+  'a review day moved earlier this week makes this week''s summary at once');
+select is(
+  (select count(*)::int from public.reminder_sends where owner_id = '27000000-0000-4000-8000-000000000014'),
+  (select case when at at time zone 'Europe/Warsaw' > now() - interval '2 hours' then 1 else 0 end from m),
+  'and pushes only if that moment is under 2 hours old');
+
+-- Review fix F2 (20270109140000_weekly_summary_health.sql): the hourly run says when the text is
+-- stuck. 11: still pending 2 hours after its summary. 12: failed. 13: written.
+update public.weekly_reviews set summarised_at = now() - interval '2 hours' where owner_id = '27000000-0000-4000-8000-000000000011';
+update public.weekly_reviews set summary_status = 'failed' where owner_id = '27000000-0000-4000-8000-000000000012';
+update public.weekly_reviews set summary_status = 'ok' where owner_id = '27000000-0000-4000-8000-000000000013';
+select jobs.weekly_summary_due(true);
+select ok(
+  exists (select 1 from public.job_runs where owner_id = '27000000-0000-4000-8000-000000000011' and job_name = 'weekly-summary'
+          and status = 'failed' and detail like 'Summary text not written for week of % (still waiting an hour after the summary)'),
+  'a text still pending an hour after the summary makes the hourly run failed');
+select ok(
+  exists (select 1 from public.job_runs where owner_id = '27000000-0000-4000-8000-000000000012' and job_name = 'weekly-summary'
+          and status = 'failed' and detail like 'Summary text not written for week of % (Retry on the weekly review)'),
+  'a failed text keeps the hourly run failed, so the warning does not clear by itself');
+select results_eq(
+  $$ select status, detail from public.job_runs where owner_id = '27000000-0000-4000-8000-000000000013' and job_name = 'weekly-summary' $$,
+  $$ values ('ok', 'Checking for the weekly summary every 5 minutes') $$,
+  'with the text written the hourly run is ok');
+update public.weekly_reviews set summary_status = 'pending', summarised_at = now() where owner_id in (select owner from j);
 
 -- Missing setup is a failed run, not a silent gap.
 delete from vault.secrets where name = 'kairos_weekly_summary_url';

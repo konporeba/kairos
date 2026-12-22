@@ -1,7 +1,7 @@
 ---
 change_id: weekly-review
 title: Weekly review
-status: implementing
+status: impl_reviewed
 created: 2026-12-21
 updated: 2026-12-21
 ---
@@ -15,3 +15,4 @@ Roadmap S-27 (FR-033): a weekly summary ready at a set time with a notification,
 - `weekly-summary` and `send-reminders` deployed (`npx supabase functions deploy … --yes`), before the migrations so the job never posted to a missing function.
 - Migrations 20270109090000–20270109120000 applied (`npx supabase db push --remote`). Four, not three: Phase 4 added `20270109120000_weekly_review_wins.sql` (the full wins list for "and N more").
 - Vault `kairos_weekly_summary_url` created (`vault.create_secret`, via `npx supabase db query --remote`); `kairos_cron_secret` already existed. Cron job `weekly-summary` is scheduled every 5 minutes.
+- Review fixes (b047238): `weekly-summary` deployed again (attempt claims, guarded saves, owner filter), then migrations 20270109130000–20270109150000 applied (column grants, job health, insert race).

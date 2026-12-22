@@ -39,11 +39,15 @@ export type SummaryDeps = {
   /** One owner's row for a week, or null (another owner's week is null too). */
   row: (owner: string, weekStart: string) => Promise<ReviewRow | null>;
   /**
-   * Sets summary_attempts to `to` if it is still `from`: false when another run took this
-   * attempt, so two sweeps never write one week twice.
+   * Sets an owner's row's summary_attempts to `to` if it is still `from`: false when another run
+   * took this attempt. Every claim moves the count up, so no two writers ever hold one attempt.
    */
-  claimAttempt: (id: string, from: number, to: number) => Promise<boolean>;
-  save: (id: string, fields: Saved) => Promise<void>;
+  claimAttempt: (id: string, owner: string, from: number, to: number) => Promise<boolean>;
+  /**
+   * Stores an outcome on an owner's row, never over text already written. With `attempt`, only
+   * while that attempt is still the latest claim (a failure never undoes a later writer's run).
+   */
+  save: (id: string, owner: string, fields: Saved, attempt?: number) => Promise<void>;
   logRun: (owner: string, status: 'ok' | 'failed', detail: string) => Promise<void>;
 };
 
@@ -122,30 +126,31 @@ export async function writeSummary(client: Anthropic, figures: unknown): Promise
 export type Outcome = 'ok' | 'pending' | 'failed' | 'skipped';
 
 /**
- * One attempt at a week's text. The attempt is claimed first (`from` → `from + 1`); a quiet week
- * gets QUIET_WEEK without a call. On failure the row stays pending while attempts are left, and
- * is marked failed (with a failed weekly-summary run) on the last one.
+ * One attempt at a week's text. The attempt is claimed first (`n` → `n + 1`, for a sweep and a
+ * Retry alike); a quiet week gets QUIET_WEEK without a call. On failure the row stays pending
+ * while the job's attempts are left, and is marked failed (with a failed weekly-summary run) from
+ * the last one on, so a failed Retry shows Retry again.
  */
-export async function summarise(deps: SummaryDeps, row: ReviewRow, from = row.summary_attempts): Promise<Outcome> {
-  const attempt = from + 1;
-  if (!(await deps.claimAttempt(row.id, row.summary_attempts, attempt))) return 'skipped';
+export async function summarise(deps: SummaryDeps, row: ReviewRow): Promise<Outcome> {
+  const attempt = row.summary_attempts + 1;
+  if (!(await deps.claimAttempt(row.id, row.owner_id, row.summary_attempts, attempt))) return 'skipped';
   if (isQuietWeek(row.figures)) {
-    await deps.save(row.id, { summary_text: QUIET_WEEK, summary_model: QUIET_MODEL, summary_status: 'ok' });
+    await deps.save(row.id, row.owner_id, { summary_text: QUIET_WEEK, summary_model: QUIET_MODEL, summary_status: 'ok' });
     return 'ok';
   }
   try {
     const { text, model } = await writeSummary(deps.client(), row.figures);
-    await deps.save(row.id, { summary_text: text, summary_model: model, summary_status: 'ok' });
+    await deps.save(row.id, row.owner_id, { summary_text: text, summary_model: model, summary_status: 'ok' });
     return 'ok';
   } catch (error) {
     const why = error instanceof ProviderError ? `${error.provider}: ${error.message}` : 'writing failed';
     console.error('weekly-summary:', why); // never the figures
     if (attempt >= MAX_ATTEMPTS) {
-      await deps.save(row.id, { summary_text: null, summary_model: null, summary_status: 'failed' });
+      await deps.save(row.id, row.owner_id, { summary_text: null, summary_model: null, summary_status: 'failed' }, attempt);
       await deps.logRun(row.owner_id, 'failed', `Summary text not written for week of ${weekLabel(row.week_start)} (${why})`.slice(0, 500));
       return 'failed';
     }
-    await deps.save(row.id, { summary_text: null, summary_model: null, summary_status: 'pending' });
+    await deps.save(row.id, row.owner_id, { summary_text: null, summary_model: null, summary_status: 'pending' }, attempt);
     return 'pending';
   }
 }
@@ -165,9 +170,9 @@ export async function sweep(deps: SummaryDeps): Promise<SweepReport> {
 const WEEK = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * The owner's Retry for a week whose text is pending or failed: a fresh run of attempts (the
- * first one now; the job's sweep makes the rest while it stays pending). Status and body for
- * the reply.
+ * The owner's Retry for a week whose text is pending or failed: one more attempt now, not capped
+ * (the cap is the job's). A failure leaves it pending while the job has attempts left, else
+ * failed. Status and body for the reply.
  */
 export async function retry(deps: SummaryDeps, owner: string, body: unknown): Promise<{ status: number; body: unknown }> {
   const weekStart = (body as { week_start?: unknown } | null)?.week_start;
@@ -175,7 +180,7 @@ export async function retry(deps: SummaryDeps, owner: string, body: unknown): Pr
   const row = await deps.row(owner, weekStart);
   if (!row || !row.summary_status) return { status: 404, body: { error: 'no summary for that week' } };
   if (row.summary_status === 'ok') return { status: 409, body: { error: 'the summary is already written' } };
-  const outcome = await summarise(deps, row, 0);
+  const outcome = await summarise(deps, row);
   if (outcome === 'skipped') return { status: 409, body: { error: 'the summary is being written' } };
   const after = await deps.row(owner, weekStart);
   return {
