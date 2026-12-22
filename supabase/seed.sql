@@ -52,3 +52,5 @@ select vault.create_secret('http://host.docker.internal:55321/functions/v1/send-
 select vault.create_secret('http://host.docker.internal:55321/functions/v1/meeting-notes', 'kairos_meeting_notes_url');
 -- Local only: where the weekly-summary job posts weeks waiting for their AI text (S-27).
 select vault.create_secret('http://host.docker.internal:55321/functions/v1/weekly-summary', 'kairos_weekly_summary_url');
+-- Local only: where the research sweep posts runs the app didn't finish (S-28).
+select vault.create_secret('http://host.docker.internal:55321/functions/v1/task-research', 'kairos_task_research_url');

@@ -70,8 +70,8 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-25 | projects-goals-health        | link projects to goals and see each project's health                   | S-20           | FR-017                           | done |
 | S-26 | progress-reports             | see a reporting page with an AI takeaway per section                   | S-06, S-19     | FR-032                           | done        |
 | S-27 | weekly-review                | get a weekly summary and finish a guided review by approving next week | S-09, S-26     | FR-033                           | in-progress |
-| S-28 | local-recommendations        | get the top 3 researched options for a task that needs outside info    | S-04           | FR-036                           | proposed |
-| S-29 | purchase-options             | pick from proposed product options for a purchase task                 | S-28           | FR-037                           | proposed |
+| S-28 | local-recommendations        | get the top 3 researched options for a task that needs outside info    | S-04           | FR-036                           | in-progress |
+| S-29 | purchase-options             | pick from proposed product options for a purchase task                 | S-28           | FR-037                           | in-progress |
 
 ## Streams
 
@@ -483,7 +483,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Unknowns:**
   - What makes an option "top" — rating, distance, price, availability? (PRD Open Question 5) — Owner: user. Block: no.
 - **Risk:** Researches only tasks that need it, to avoid noise and cost; never acts outside the app.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-29: Purchase options
 
@@ -495,7 +495,8 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Reuses S-28's research; the app never places orders or pays (Non-Goals).
-- **Status:** proposed
+- **Delivered by:** `local-recommendations`, built together with S-28 at the owner's request (2026-12-22); close this item by hand when that change archives.
+- **Status:** in-progress
 
 ## Backlog Handoff
 
