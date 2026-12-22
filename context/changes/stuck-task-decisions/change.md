@@ -1,7 +1,7 @@
 ---
 change_id: stuck-task-decisions
 title: Stuck task decisions
-status: implementing
+status: implemented
 created: 2026-12-22
 updated: 2026-12-22
 archived_at: null

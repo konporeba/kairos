@@ -382,13 +382,13 @@ The migration is additive (a nullable column and a new function), so existing ta
 
 #### Automated
 
-- [x] 4.1 Unit tests for `breakdown.ts`: `npm test`
-- [x] 4.2 `npm run typecheck`, `npx expo lint`, `npm run build:web`
+- [x] 4.1 Unit tests for `breakdown.ts`: `npm test` — 35fda48
+- [x] 4.2 `npm run typecheck`, `npx expo lint`, `npm run build:web` — 35fda48
 
 #### Manual
 
-- [x] 4.3 Break down from the Stuck card: steps saved, first due today, prompt gone, AI activity lists them
-- [x] 4.4 Undo removes untouched steps; a completed step is kept
-- [x] 4.5 Break down on a subtask adds siblings
-- [x] 4.6 AI unavailable: empty editor, owner-written steps save without an AI log
-- [x] 4.7 Editor usable on the iPhone Home Screen app with the keyboard up
+- [x] 4.3 Break down from the Stuck card: steps saved, first due today, prompt gone, AI activity lists them — 35fda48
+- [x] 4.4 Undo removes untouched steps; a completed step is kept — 35fda48
+- [x] 4.5 Break down on a subtask adds siblings — 35fda48
+- [x] 4.6 AI unavailable: empty editor, owner-written steps save without an AI log — 35fda48
+- [x] 4.7 Editor usable on the iPhone Home Screen app with the keyboard up — 35fda48
