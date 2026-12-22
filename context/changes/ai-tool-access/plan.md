@@ -383,13 +383,13 @@ Within Supabase Free: one function invocation per tool call (far below 500k/mont
 
 #### Automated
 
-- [x] 4.1 Unit tests pass (`agentBatches`, labels, batch undo incl. subtasks): `npm test`
-- [x] 4.2 Lint, typecheck and web build pass
-- [x] 4.3 All database and function tests pass
+- [x] 4.1 Unit tests pass (`agentBatches`, labels, batch undo incl. subtasks): `npm test` — 8bedf2c
+- [x] 4.2 Lint, typecheck and web build pass — 8bedf2c
+- [x] 4.3 All database and function tests pass — 8bedf2c
 
 #### Manual
 
-- [x] 4.4 AI activity groups a tool's call; Undo all works and keeps changed-since fields
-- [x] 4.5 Undo of a tool's delete restores task and subtasks
-- [x] 4.6 Account lists the tool with last used; Disconnect cuts it off
-- [x] 4.7 Both screens fit and read well on the iPhone Home Screen app
+- [x] 4.4 AI activity groups a tool's call; Undo all works and keeps changed-since fields — 8bedf2c
+- [x] 4.5 Undo of a tool's delete restores task and subtasks — 8bedf2c
+- [x] 4.6 Account lists the tool with last used; Disconnect cuts it off — 8bedf2c
+- [x] 4.7 Both screens fit and read well on the iPhone Home Screen app — 8bedf2c
