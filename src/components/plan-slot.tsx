@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { RolloverNote } from '@/components/rollover-note';
+import { StuckNote } from '@/components/stuck-note';
 import { TaskRow } from '@/components/task-row';
 import { ThemedText } from '@/components/themed-text';
 import { TimeInput } from '@/components/time-input';
@@ -105,6 +106,7 @@ export function PlanSlot({
           <View style={styles.task}>
             <TaskRow task={slot.task} now={now} />
             <RolloverNote task={slot.task} now={now} />
+            <StuckNote task={slot.task} />
           </View>
           {actions && !slot.fixed && !slot.fill ? (
             <Pressable

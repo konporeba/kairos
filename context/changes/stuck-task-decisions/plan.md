@@ -341,30 +341,30 @@ The migration is additive (a nullable column and a new function), so existing ta
 
 #### Automated
 
-- [x] 1.1 Migration applies cleanly: `npm run db:reset`
-- [x] 1.2 pgTAP: decision stamp, AI refusal, stamp past new postponement (move and roll-over reschedule), RLS
-- [x] 1.3 Unit tests for `isStuck` and `bookSlotFields`: `npm test`
-- [x] 1.4 `npm run typecheck`, `npx expo lint`
+- [x] 1.1 Migration applies cleanly: `npm run db:reset` — ca8f4a6
+- [x] 1.2 pgTAP: decision stamp, AI refusal, stamp past new postponement (move and roll-over reschedule), RLS — ca8f4a6
+- [x] 1.3 Unit tests for `isStuck` and `bookSlotFields`: `npm test` — ca8f4a6
+- [x] 1.4 `npm run typecheck`, `npx expo lint` — ca8f4a6
 
 #### Manual
 
-- [x] 1.5 Stuck card shows at 3 postponements; Keep as is hides it; another postponement brings it back
-- [x] 1.6 Book a slot moves start and due, counts +1, card stays hidden, fixed slot in Thursday's plan
-- [x] 1.7 Hand off makes it waiting-for and hides the card
-- [x] 1.8 Delete and Undo restore the task and subtasks
+- [x] 1.5 Stuck card shows at 3 postponements; Keep as is hides it; another postponement brings it back — ca8f4a6
+- [x] 1.6 Book a slot moves start and due, counts +1, card stays hidden, fixed slot in Thursday's plan — ca8f4a6
+- [x] 1.7 Hand off makes it waiting-for and hides the card — ca8f4a6
+- [x] 1.8 Delete and Undo restore the task and subtasks — ca8f4a6
 
 ### Phase 2: Prompt on Today and in the weekly review
 
 #### Automated
 
-- [ ] 2.1 Today and weekly review tests pass, with the stuck slipped-task test: `npm test`
-- [ ] 2.2 `npm run typecheck`, `npx expo lint`
+- [x] 2.1 Today and weekly review tests pass, with the stuck slipped-task test: `npm test`
+- [x] 2.2 `npm run typecheck`, `npx expo lint`
 
 #### Manual
 
-- [ ] 2.3 "Stuck · decide" under stuck tasks on Today and in the plan; Keep as is removes it
-- [ ] 2.4 Slipped step offers the decisions; a decided task leaves the list
-- [ ] 2.5 Decisions work offline and stay hidden after sync
+- [x] 2.3 "Stuck · decide" under stuck tasks on Today and in the plan; Keep as is removes it
+- [x] 2.4 Slipped step offers the decisions; a decided task leaves the list
+- [x] 2.5 Decisions work offline and stay hidden after sync
 
 ### Phase 3: AI breakdown on the server
 

@@ -1,4 +1,4 @@
-import type { Postponement } from '@/lib/postponements';
+import { isStuck, type Postponement } from '@/lib/postponements';
 import type { Task } from '@/lib/tasks';
 import {
   asOfLabel,
@@ -146,6 +146,14 @@ describe('slippedTasks (sync.week_review_figures "slipped")', () => {
   it('a postponement belongs to its local day: Sunday 23:30 is last week, Monday 00:10 this week', () => {
     const edge = [post('a', 1, '2027-01-03T22:30:00Z'), post('e', 1, '2027-01-03T23:10:00Z')];
     expect(slippedTasks(tasks, edge, L, 'Europe/Warsaw').map((s) => s.task.id)).toEqual(['e']);
+  });
+
+  it('a stuck task (S-21) is still listed, and is stuck, so the step offers its decisions', () => {
+    const stuck = task('s', { title: 'S stuck', stuckDecidedAt: null });
+    const three = [1, 2, 3].map((d) => post('s', 1, at(d), d));
+    const listed = slippedTasks([stuck], three, L, 'Europe/Warsaw');
+    expect(listed.map((x) => `${x.task.title} ${x.count}`)).toEqual(['S stuck 3']);
+    expect(isStuck(listed[0].task, three)).toBe(true);
   });
 });
 
