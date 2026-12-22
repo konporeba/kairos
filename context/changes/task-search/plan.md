@@ -318,23 +318,23 @@ The search field, the result sections, the read-only older rows with Reopen, and
 
 #### Automated
 
-- [x] 1.1 Unit tests pass: `npm test`
-- [x] 1.2 Type checking passes: `npm run typecheck`
-- [x] 1.3 Linting passes: `npx expo lint`
+- [x] 1.1 Unit tests pass: `npm test` — 6ffb6a9
+- [x] 1.2 Type checking passes: `npm run typecheck` — 6ffb6a9
+- [x] 1.3 Linting passes: `npx expo lint` — 6ffb6a9
 
 ### Phase 2: Server search for older completed tasks
 
 #### Automated
 
-- [ ] 2.1 Migration applies cleanly: `npm run db:reset`
-- [ ] 2.2 Database tests pass, including RLS guard: `npm run test:db`
-- [ ] 2.3 Unit tests pass: `npm test`
-- [ ] 2.4 Type checking passes: `npm run typecheck`
-- [ ] 2.5 Linting passes: `npx expo lint`
+- [x] 2.1 Migration applies cleanly: `npm run db:reset`
+- [x] 2.2 Database tests pass, including RLS guard: `npm run test:db`
+- [x] 2.3 Unit tests pass: `npm test`
+- [x] 2.4 Type checking passes: `npm run typecheck`
+- [x] 2.5 Linting passes: `npx expo lint`
 
 #### Manual
 
-- [ ] 2.6 `search_completed_tasks('zolty')` as the seeded owner returns an old completed "Żółty …" task
+- [x] 2.6 `search_completed_tasks('zolty')` as the seeded owner returns an old completed "Żółty …" task
 
 ### Phase 3: Search UI on the List tab
 
