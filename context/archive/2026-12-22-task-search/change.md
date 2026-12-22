@@ -1,9 +1,10 @@
 ---
 change_id: task-search
 title: Task search
-status: impl_reviewed
+status: archived
 created: 2026-12-22
 updated: 2026-12-22
+archived_at: 2026-12-22T19:55:48Z
 ---
 
 ## Notes
