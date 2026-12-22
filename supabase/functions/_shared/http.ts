@@ -34,12 +34,49 @@ export function adminClient(): SupabaseClient {
   });
 }
 
-/** The signed-in owner's id from the request's Bearer JWT, or null. */
-export async function ownerOf(db: SupabaseClient, req: Request): Promise<string | null> {
-  const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+function bearer(req: Request): string {
+  return req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+}
+
+/**
+ * The OAuth client a token was issued to (an AI tool, S-18), or null for the app's own session.
+ * Reads the payload only: call it on a token `auth.getUser` has already accepted.
+ */
+export function tokenClientId(token: string): string | null {
+  try {
+    const part = token.split('.')[1] ?? '';
+    const payload = JSON.parse(new TextDecoder().decode(
+      Uint8Array.from(atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=')), (c) => c.charCodeAt(0)),
+    )) as { client_id?: unknown };
+    return typeof payload.client_id === 'string' && payload.client_id !== '' ? payload.client_id : null;
+  } catch {
+    return null;
+  }
+}
+
+async function userOf(db: SupabaseClient, token: string): Promise<string | null> {
   if (!token) return null;
   const { data, error } = await db.auth.getUser(token);
   return error || !data?.user ? null : data.user.id;
+}
+
+/**
+ * The signed-in owner's id from the request's Bearer JWT, or null. An AI tool's token (S-18)
+ * is refused: tools reach Kairos only through kairos-mcp, which logs what they change.
+ */
+export async function ownerOf(db: SupabaseClient, req: Request): Promise<string | null> {
+  const token = bearer(req);
+  if (tokenClientId(token) !== null) return null;
+  return await userOf(db, token);
+}
+
+/** The owner and the AI tool behind a request to kairos-mcp (S-18), or null for any other token. */
+export async function toolOf(db: SupabaseClient, req: Request): Promise<{ owner: string; clientId: string } | null> {
+  const token = bearer(req);
+  const clientId = tokenClientId(token);
+  if (clientId === null) return null;
+  const owner = await userOf(db, token);
+  return owner === null ? null : { owner, clientId };
 }
 
 /** Compares in time independent of where the strings differ. */

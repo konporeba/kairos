@@ -60,7 +60,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-15 | notes-and-attachments        | add notes and attachments to a task                                   | S-02           | FR-013                           | proposed |
 | S-16 | duplicate-merge-suggestions  | confirm AI-suggested merges of the same item from different sources    | S-13           | FR-006                           | proposed |
 | S-17 | chat-with-tasks              | chat with tasks to ask and change things, also from inside a task      | S-04           | FR-010, FR-038                   | proposed |
-| S-18 | ai-tool-access               | let the owner's AI tools read, create, update, complete and plan tasks | S-04           | FR-008                           | proposed |
+| S-18 | ai-tool-access               | let the owner's AI tools read, create, update, complete and plan tasks | S-04           | FR-008                           | in-progress |
 | S-19 | learned-estimates            | time a task and see estimates improve from real durations              | S-05           | FR-016, FR-026                   | done        |
 | S-20 | ready-by-forecast            | get a ready-by date range with confidence and copy it for a client     | S-19           | FR-025                           | done |
 | S-21 | stuck-task-decisions         | decide on a repeatedly postponed task, including an AI breakdown       | S-06           | FR-029, FR-009                   | done        |
@@ -362,7 +362,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Opens the data to outside agents; relies on S-04's change log so a misbehaving tool can be rolled back.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-19: Learned estimates
 

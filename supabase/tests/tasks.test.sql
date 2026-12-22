@@ -11,8 +11,9 @@ values
 
 select policies_are(
   'public', 'tasks',
-  array['owner can read own tasks', 'owner can insert own tasks', 'owner can update own tasks'],
-  'tasks has select/insert/update policies and no delete policy'
+  -- 'no tool tokens' is restrictive (S-18): it narrows the others and permits nothing itself.
+  array['owner can read own tasks', 'owner can insert own tasks', 'owner can update own tasks', 'no tool tokens'],
+  'tasks has select/insert/update policies, the tool-token guard, and no delete policy'
 );
 
 -- (a) owner
