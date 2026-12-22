@@ -3,7 +3,7 @@ project: "Task Manager"
 version: 1
 status: active
 created: 2026-12-13
-updated: 2026-12-21
+updated: 2026-12-22
 prd_version: 1
 main_goal: quality
 top_blocker: none
@@ -63,7 +63,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-18 | ai-tool-access               | let the owner's AI tools read, create, update, complete and plan tasks | S-04           | FR-008                           | proposed |
 | S-19 | learned-estimates            | time a task and see estimates improve from real durations              | S-05           | FR-016, FR-026                   | done        |
 | S-20 | ready-by-forecast            | get a ready-by date range with confidence and copy it for a client     | S-19           | FR-025                           | done |
-| S-21 | stuck-task-decisions         | decide on a repeatedly postponed task, including an AI breakdown       | S-06           | FR-029, FR-009                   | proposed |
+| S-21 | stuck-task-decisions         | decide on a repeatedly postponed task, including an AI breakdown       | S-06           | FR-029, FR-009                   | in-progress |
 | S-22 | wrap-up-and-streaks          | close the day in one tap and keep a plan streak with rest days         | S-06           | FR-030, FR-031                   | done        |
 | S-23 | task-search                  | search all tasks                                                       | S-02           | FR-014                           | proposed |
 | S-24 | habits                       | track habits with check-ins and streaks                                | F-01, F-02     | FR-015                           | proposed |
@@ -398,7 +398,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Needs honest postpone counts from S-06; the breakdown is a proposal the owner edits, never saved silently.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-22: Wrap-up and streaks
 

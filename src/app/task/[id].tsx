@@ -9,6 +9,7 @@ import { PostponeHistory } from '@/components/postpone-history';
 import { ReadyBy } from '@/components/ready-by';
 import { ReminderField } from '@/components/reminder-field';
 import { RepeatField } from '@/components/repeat-field';
+import { StuckDecisions } from '@/components/stuck-decisions';
 import { type WaitingDraft, WaitingField } from '@/components/waiting-field';
 import { Choice } from '@/components/choice';
 import { type DateDraft, DateFields, resolveDate } from '@/components/date-fields';
@@ -28,6 +29,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { aiFieldsOf } from '@/lib/ai-changes';
 import { parseCapture } from '@/lib/capture-parser';
 import { liveListId, liveListIds, listTree } from '@/lib/lists';
+import { isStuck } from '@/lib/postponements';
 import { isActive, projectChoices, projectOf } from '@/lib/projects';
 import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
 import {
@@ -107,7 +109,8 @@ function parseKeywords(text: string): string[] {
 
 function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; focusTimeSpent: boolean; onSorted: () => void }) {
   const theme = useTheme();
-  const { update, remove, restore, folders, lists, tasks, tags, createTag, taskById, aiChanges, sortWithAi, settings, projects } = useTasks();
+  const { update, remove, restore, folders, lists, tasks, tags, createTag, taskById, aiChanges, sortWithAi, settings, projects, postponements } =
+    useTasks();
   const aiFields = aiFieldsOf(task, aiChanges);
   const parent = liveParent(task, taskById);
   const now = new Date();
@@ -343,6 +346,11 @@ function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; foc
       ) : null}
 
       <AiSuggestions task={task} onValue={takeAiValue} onDeleted={goBack} />
+
+      {/* S-21: a decision changes saved fields, so the form starts again from the saved task. */}
+      {isStuck(task, postponements) ? (
+        <StuckDecisions task={task} variant="card" onDone={(outcome) => (outcome === 'deleted' ? goBack() : onSorted())} />
+      ) : null}
 
       <TaskSource task={task} />
 
