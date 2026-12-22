@@ -10,7 +10,7 @@ export type AiChangeKind = 'applied' | 'suggested';
 export type AiChangeStatus = 'active' | 'undone' | 'accepted' | 'dismissed' | 'superseded';
 
 /** Task fields the AI may set (server field names). */
-export type AiField = 'title' | 'list_id' | 'tag_ids' | 'important' | 'urgent' | 'keywords';
+export type AiField = 'title' | 'list_id' | 'tag_ids' | 'important' | 'urgent' | 'keywords' | 'research_hint';
 
 export type AiChange = {
   id: string;
@@ -133,6 +133,7 @@ const FIELD_LABELS: Record<string, string> = {
   important: 'Importance',
   urgent: 'Urgency',
   keywords: 'Keywords',
+  research_hint: 'Research',
   due_date: 'Due date',
   created: 'Created',
   keep: 'Keep',
@@ -165,6 +166,8 @@ export function describeValue(
       return value === true ? 'Urgent' : value === false ? 'Not urgent' : 'By due date';
     case 'keywords':
       return Array.isArray(value) && value.length > 0 ? value.join(', ') : 'None';
+    case 'research_hint':
+      return value === 'nearby' ? 'Places nearby' : value === 'products' ? 'Products to buy' : value === 'topic' ? 'Find out how' : 'Not suggested';
     case 'due_date':
       return typeof value === 'string' ? dayLabel(value) : 'No date';
     case 'created': {

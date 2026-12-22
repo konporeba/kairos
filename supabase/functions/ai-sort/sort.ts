@@ -8,7 +8,7 @@
 import { type JevRequest, type JevResult, type Named, buildJevRequest, parseJevAnswers } from '../_shared/jev.ts';
 import type { TidyInput, TidyResult } from '../_shared/claude.ts';
 
-export type AiField = 'title' | 'list_id' | 'tag_ids' | 'important' | 'urgent' | 'keywords';
+export type AiField = 'title' | 'list_id' | 'tag_ids' | 'important' | 'urgent' | 'keywords' | 'research_hint';
 export type FieldGroup = 'list' | 'tags' | 'important' | 'urgent' | 'title' | 'keywords';
 
 export type TaskRow = {
@@ -21,6 +21,10 @@ export type TaskRow = {
   important: boolean | null;
   urgent: boolean | null;
   keywords: string[];
+  /** S-28: the research suggestion, its dismissal and completion (no hint on a done task). */
+  research_hint?: string | null;
+  research_dismissed_at?: string | null;
+  completed_at?: string | null;
   field_source: Record<string, string>;
   field_edited_at: Record<string, string>;
 };
@@ -150,8 +154,24 @@ export function decide(task: TaskRow, jev: JevResult | null, tidy: TidyResult | 
     if (!ownerSet(task, 'keywords') && keywords.length > 0 && !sameSet(keywords, task.keywords ?? [])) {
       out.push({ field: 'keywords', kind: 'applied', value: keywords, confidence: null, model: tidy.model });
     }
+    if (tidy.research !== null && mayHint(task)) {
+      out.push({ field: 'research_hint', kind: 'applied', value: tidy.research, confidence: null, model: tidy.model });
+    }
   }
   return out;
+}
+
+/**
+ * S-28: a research hint goes only on an open task with none yet, whose suggestion the owner has
+ * not dismissed or cleared (an Undo leaves the field the owner's). The server checks this too.
+ */
+export function mayHint(task: TaskRow): boolean {
+  return (
+    (task.research_hint ?? null) === null &&
+    (task.research_dismissed_at ?? null) === null &&
+    (task.completed_at ?? null) === null &&
+    !ownerSet(task, 'research_hint')
+  );
 }
 
 export type SortDeps = {
@@ -194,7 +214,10 @@ async function sortOne(deps: SortDeps, owner: string, task: TaskRow, ctx: Awaite
     // never leave the other request's failure unhandled (that would kill the worker).
     const [jev, tidy] = await Promise.all([
       (async () => (request ? parseJevAnswers(await deps.jev(request.body), request) : null))(),
-      (async () => (fixTitle || !ownerSet(task, 'keywords') ? await deps.tidy({ title: task.title, rawInput: task.raw_input, fixTitle }) : null))(),
+      (async () =>
+        fixTitle || !ownerSet(task, 'keywords') || mayHint(task)
+          ? await deps.tidy({ title: task.title, rawInput: task.raw_input, fixTitle })
+          : null)(),
     ]);
     const decisions = decide(task, jev, tidy, ctx.bands);
     if (decisions.length > 0) await deps.apply(owner, task.id, decisions, deps.newId());

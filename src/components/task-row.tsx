@@ -10,6 +10,7 @@ import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { statsByTask } from '@/lib/postponements';
 import { QUADRANT_LABEL, quadrantOf } from '@/lib/priority';
+import { kindLabel, researchSuggested } from '@/lib/research';
 import { tagsOf } from '@/lib/tags';
 import { formatDay, formatDue, liveParent, localDay, type PendingTask, startedToday } from '@/lib/tasks';
 import { daysLate, followUpLabel, isWaiting } from '@/lib/waiting';
@@ -39,6 +40,7 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
   const done = task.completedAt !== null;
   const { quadrant } = quadrantOf(task, now);
   const suggests = !done && suggestedTaskIds.has(task.id);
+  const research = researchSuggested(task);
   const postponed = statsByTask(postponements).get(task.id);
   const reminderCount = done ? 0 : (task.reminders ?? []).length;
   const waiting = isWaiting(task);
@@ -95,7 +97,7 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
             ))}
           </View>
         ) : null}
-        {due || started || suggests || postponed || reminderCount > 0 || waiting || task.pending ? (
+        {due || started || suggests || research || postponed || reminderCount > 0 || waiting || task.pending ? (
           <View style={styles.meta}>
             {due ? (
               <ThemedText
@@ -132,6 +134,11 @@ export function TaskRow({ task, now, hideParent = false }: { task: PendingTask; 
             {started ? (
               <ThemedText type="small" themeColor="textSecondary">
                 {started === 'Today' ? 'Starts today' : `Started ${started}`}
+              </ThemedText>
+            ) : null}
+            {research ? (
+              <ThemedText type="small" style={{ color: theme.accent }} accessibilityLabel={`The AI suggests research: ${kindLabel(research)}`}>
+                🔎 Research
               </ThemedText>
             ) : null}
             {suggests ? (

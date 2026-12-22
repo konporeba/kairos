@@ -70,8 +70,8 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-25 | projects-goals-health        | link projects to goals and see each project's health                   | S-20           | FR-017                           | done |
 | S-26 | progress-reports             | see a reporting page with an AI takeaway per section                   | S-06, S-19     | FR-032                           | done        |
 | S-27 | weekly-review                | get a weekly summary and finish a guided review by approving next week | S-09, S-26     | FR-033                           | in-progress |
-| S-28 | local-recommendations        | get the top 3 researched options for a task that needs outside info    | S-04           | FR-036                           | proposed |
-| S-29 | purchase-options             | pick from proposed product options for a purchase task                 | S-28           | FR-037                           | proposed |
+| S-28 | local-recommendations        | get the top 3 researched options for a task that needs outside info    | S-04           | FR-036                           | done |
+| S-29 | purchase-options             | pick from proposed product options for a purchase task                 | S-28           | FR-037                           | done |
 
 ## Streams
 
@@ -481,9 +481,9 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Parallel with:** S-05, S-17
 - **Blockers:** —
 - **Unknowns:**
-  - What makes an option "top" — rating, distance, price, availability? (PRD Open Question 5) — Owner: user. Block: no.
+  - ~~What makes an option "top" — rating, distance, price, availability? (PRD Open Question 5)~~ Resolved 2026-12-22 (S-28 planning): balanced ranking — rating weighted by review count, then distance, then availability — with a one-line reason per pick; products are distinct models, each with its best-priced shop.
 - **Risk:** Researches only tasks that need it, to avoid noise and cost; never acts outside the app.
-- **Status:** proposed
+- **Status:** done
 
 ### S-29: Purchase options
 
@@ -495,7 +495,8 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Reuses S-28's research; the app never places orders or pays (Non-Goals).
-- **Status:** proposed
+- **Delivered by:** `local-recommendations`, built together with S-28 at the owner's request (2026-12-22); closed with that change's archive (2026-12-22).
+- **Status:** done
 
 ## Backlog Handoff
 
@@ -582,3 +583,5 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **S-25: user can link tasks to projects and projects to goals, and see each project as on track, at risk (forecast misses its deadline) or stalled (14 days without a completed task).** — Archived 2026-12-21 → `context/archive/2026-12-21-projects-goals-health/`. Lesson: —.
 - **S-26: user can see a reporting page — completion, planned vs done, postpones, estimate accuracy, by list and project — with one AI-written takeaway per section.** — Archived 2026-12-21 → `context/archive/2026-12-21-progress-reports/`. Lesson: —.
 - **S-21: user is prompted after about 3 postponements to break the task down (as an editable AI proposal), hand it off, book a slot or delete it.** — Archived 2026-12-22 → `context/archive/2026-12-22-stuck-task-decisions/`. Lesson: —.
+- **S-28: user can get the top 3 researched options, near their home location, for a task that needs outside information, or request research on any task.** — Archived 2026-12-22 → `context/archive/2026-12-22-local-recommendations/`. Lesson: —.
+- **S-29: user can pick from proposed product options (price, shop, reviews, link) for a purchase task and complete the order themselves.** — Archived 2026-12-22 with `local-recommendations` (built together) → `context/archive/2026-12-22-local-recommendations/`. Lesson: —.

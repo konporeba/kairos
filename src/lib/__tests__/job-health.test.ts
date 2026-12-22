@@ -28,6 +28,10 @@ describe('JOBS', () => {
     expect(JOBS).toContainEqual({ name: 'close-day', label: 'Plan streak', intervalMs: HOUR_MS, graceMs: 2 * HOUR_MS });
   });
 
+  it('lists the research sweep (S-28): every 5 minutes with 30 min grace', () => {
+    expect(JOBS).toContainEqual({ name: 'research-sweep', label: 'Research', intervalMs: 5 * 60_000, graceMs: 30 * 60_000 });
+  });
+
   it('lists the weekly-summary job (S-27): hourly heartbeat with 2 h grace', () => {
     expect(JOBS).toContainEqual({ name: 'weekly-summary', label: 'Weekly summary', intervalMs: HOUR_MS, graceMs: 2 * HOUR_MS });
   });

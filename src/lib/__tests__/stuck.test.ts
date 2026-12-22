@@ -23,6 +23,8 @@ const task = (over: Partial<{ completedAt: string | null; deletedAt: string | nu
   deletedAt: null,
   waitingFor: null,
   stuckDecidedAt: null,
+  researchHint: null,
+  researchDismissedAt: null,
   ...over,
 });
 

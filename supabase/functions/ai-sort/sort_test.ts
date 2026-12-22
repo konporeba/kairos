@@ -8,6 +8,7 @@ import {
   type Decision,
   DEFAULT_BAND,
   isTitleFix,
+  mayHint,
   type SortDeps,
   sortOwnerTasks,
   sweepRun,
@@ -112,7 +113,7 @@ Deno.test('tags: sure ones are added, likely ones suggested on top, existing one
 });
 
 Deno.test('title: fixed only while exactly as captured, and only as a correction', () => {
-  const tidy = { model: 'claude-haiku-5-5', title: 'Call Bob re invoice', keywords: [] };
+  const tidy = { model: 'claude-haiku-5-5', title: 'Call Bob re invoice', keywords: [], research: null };
   assert.deepEqual(decide(task(), null, tidy, bands), [
     { field: 'title', kind: 'applied', value: 'Call Bob re invoice', confidence: null, model: 'claude-haiku-5-5' },
   ]);
@@ -128,11 +129,24 @@ Deno.test('title: fixed only while exactly as captured, and only as a correction
 });
 
 Deno.test('keywords: cleaned, at most five, skipped when unchanged', () => {
-  const tidy = { model: 'claude-haiku-5-5', title: null, keywords: [' Invoice', 'bob', 'invoice', '', 'call', 'money', 'billing', 'extra'] };
+  const tidy = { model: 'claude-haiku-5-5', title: null, research: null, keywords: [' Invoice', 'bob', 'invoice', '', 'call', 'money', 'billing', 'extra'] };
   assert.deepEqual(decide(task(), null, tidy, bands), [
     { field: 'keywords', kind: 'applied', value: ['Invoice', 'bob', 'call', 'money', 'billing'], confidence: null, model: 'claude-haiku-5-5' },
   ]);
   assert.deepEqual(decide(task({ keywords: ['bob', 'INVOICE'] }), null, { ...tidy, keywords: ['invoice', 'Bob'] }, bands), []);
+});
+
+Deno.test('research hint: only on an open task with none, not dismissed or cleared by the owner (S-28)', () => {
+  const tidy = { model: 'claude-haiku-5-5', title: null, keywords: [], research: 'nearby' as const };
+  const hint = { field: 'research_hint', kind: 'applied', value: 'nearby', confidence: null, model: 'claude-haiku-5-5' };
+  assert.deepEqual(decide(task(), null, tidy, bands), [hint]);
+  assert.deepEqual(decide(task(), null, { ...tidy, research: null }, bands), []);
+  assert.deepEqual(decide(task({ research_hint: 'topic' }), null, tidy, bands), []);
+  assert.deepEqual(decide(task({ research_dismissed_at: CAPTURED }), null, tidy, bands), []);
+  assert.deepEqual(decide(task({ completed_at: CAPTURED }), null, tidy, bands), []);
+  const undone = task({ field_source: { ...task().field_source, research_hint: 'owner' } });
+  assert.equal(mayHint(undone), false);
+  assert.deepEqual(decide(undone, null, tidy, bands), []);
 });
 
 type Call = [string, ...unknown[]];
@@ -146,7 +160,7 @@ function fakeDeps(tasks: TaskRow[], over: Partial<SortDeps> = {}): { deps: SortD
     },
     context: async () => ({ lists: [{ id: 'L-work', name: 'Work' }], tags: [], bands }),
     jev: async () => ({ model: 'jev-1.14.0', answers: { list: { type: 'choice', choice: 'list_0', confidence: 0.97 } } }),
-    tidy: async () => ({ model: 'claude-haiku-5-5', title: null, keywords: ['invoice'] }),
+    tidy: async () => ({ model: 'claude-haiku-5-5', title: null, keywords: ['invoice'], research: null }),
     apply: async (owner, taskId, decisions: Decision[]) => {
       calls.push(['apply', taskId, decisions.map((d) => `${d.field}:${d.kind}`)]);
     },
@@ -215,6 +229,26 @@ Deno.test('when the owner set every field Jev could answer, only Claude is asked
   assert.deepEqual(calls.at(-2), ['apply', 'task-1', ['keywords:applied']]);
 });
 
+Deno.test('Claude is still asked when only a research hint is open', async () => {
+  let tidyCalls = 0;
+  const owned = task({
+    title: 'mine',
+    keywords: ['x'],
+    field_source: { title: 'owner', captured_at: 'owner', keywords: 'owner' },
+    field_edited_at: { title: '2026-12-15T09:00:00.000Z', captured_at: CAPTURED, keywords: CAPTURED },
+  });
+  const { deps } = fakeDeps([owned], {
+    tidy: async () => {
+      tidyCalls++;
+      return { model: 'claude-haiku-5-5', title: null, keywords: [], research: null };
+    },
+  });
+  await sortOwnerTasks(deps, 'owner-1');
+  assert.equal(tidyCalls, 1);
+  await sortOwnerTasks({ ...deps, claim: async () => [{ ...owned, research_dismissed_at: CAPTURED }] }, 'owner-1');
+  assert.equal(tidyCalls, 1);
+});
+
 Deno.test('a provider that throws at once (missing key) fails the task cleanly', async () => {
   const { deps, calls } = fakeDeps([task()], {
     jev: () => Promise.reject(new ProviderError('jev', 'TYPESAFE_API_KEY is not set')),
@@ -234,7 +268,7 @@ Deno.test('past the run deadline, unstarted tasks are handed back, not held (rev
     now: () => clock,
     tidy: async () => {
       clock += 60_000; // each task takes a minute
-      return { model: 'claude-haiku-5-5', title: null, keywords: ['x'] };
+      return { model: 'claude-haiku-5-5', title: null, keywords: ['x'], research: null };
     },
   });
   const report = await sortOwnerTasks(deps, 'owner-1', { concurrency: 1, deadlineMs: 100_000 });

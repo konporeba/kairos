@@ -469,6 +469,9 @@
     "task-breakdown": {
       "verify_jwt": false
     },
+    "task-research": {
+      "verify_jwt": false
+    },
     "send-reminders": {
       "verify_jwt": false
     },
