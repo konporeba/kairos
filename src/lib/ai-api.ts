@@ -100,3 +100,37 @@ export async function readCalendar(body: {
     return null;
   }
 }
+
+const BREAKDOWN_TIMEOUT_MS = 20_000;
+
+/** Claude's proposed next steps for a task (S-21); empty when it had none to offer. */
+export type BreakdownProposal = { model: string; steps: { title: string }[] };
+
+/** Asks the task-breakdown function for steps. Null when it couldn't (offline, no key, provider down, bad reply). */
+export async function fetchBreakdown(taskId: string): Promise<BreakdownProposal | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke<BreakdownProposal>('task-breakdown', {
+      body: { taskId },
+      timeout: BREAKDOWN_TIMEOUT_MS,
+    });
+    if (error || !data || typeof data.model !== 'string' || !Array.isArray(data.steps)) return null;
+    return { model: data.model, steps: data.steps.filter((s) => typeof s?.title === 'string') };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Saves edited steps as subtasks (public.save_breakdown): logged as one AI batch when `model`
+ * is given, the owner's own steps when it is null. Resolves with the batch id; throws when the
+ * save failed (the editor keeps the text). Online only; sync afterwards to see the steps.
+ */
+export async function saveBreakdown(taskId: string, steps: { title: string; dueDate: string | null }[], model: string | null): Promise<string> {
+  const { data, error } = await supabase.rpc('save_breakdown', {
+    p_task: taskId,
+    p_steps: steps.map((s) => (s.dueDate ? { title: s.title, due_date: s.dueDate } : { title: s.title })),
+    p_model: model,
+  });
+  if (error || typeof data !== 'string') throw new Error(error?.message ?? 'save_breakdown returned no batch');
+  return data;
+}

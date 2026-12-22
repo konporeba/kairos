@@ -357,26 +357,26 @@ The migration is additive (a nullable column and a new function), so existing ta
 
 #### Automated
 
-- [x] 2.1 Today and weekly review tests pass, with the stuck slipped-task test: `npm test`
-- [x] 2.2 `npm run typecheck`, `npx expo lint`
+- [x] 2.1 Today and weekly review tests pass, with the stuck slipped-task test: `npm test` — a1e57e8
+- [x] 2.2 `npm run typecheck`, `npx expo lint` — a1e57e8
 
 #### Manual
 
-- [x] 2.3 "Stuck · decide" under stuck tasks on Today and in the plan; Keep as is removes it
-- [x] 2.4 Slipped step offers the decisions; a decided task leaves the list
-- [x] 2.5 Decisions work offline and stay hidden after sync
+- [x] 2.3 "Stuck · decide" under stuck tasks on Today and in the plan; Keep as is removes it — a1e57e8
+- [x] 2.4 Slipped step offers the decisions; a decided task leaves the list — a1e57e8
+- [x] 2.5 Decisions work offline and stay hidden after sync — a1e57e8
 
 ### Phase 3: AI breakdown on the server
 
 #### Automated
 
-- [ ] 3.1 `npm run test:functions` for `task-breakdown`
-- [ ] 3.2 `npm run test:db` for `save_breakdown`
-- [ ] 3.3 `npm run typecheck`, `npx expo lint`
+- [x] 3.1 `npm run test:functions` for `task-breakdown`
+- [x] 3.2 `npm run test:db` for `save_breakdown`
+- [x] 3.3 `npm run typecheck`, `npx expo lint`
 
 #### Manual
 
-- [ ] 3.4 A Polish task returns Polish steps on the local stack
+- [x] 3.4 A Polish task returns Polish steps on the local stack
 
 ### Phase 4: Breakdown editor
 
