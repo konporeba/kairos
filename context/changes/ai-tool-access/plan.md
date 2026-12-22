@@ -342,27 +342,27 @@ Within Supabase Free: one function invocation per tool call (far below 500k/mont
 
 #### Automated
 
-- [x] 1.1 Migrations apply cleanly: `npm run db:reset`
-- [x] 1.2 Database tests pass, including the new agent and guard tests: `npm run test:db`
-- [x] 1.3 Function tests pass (`ownerOf` / `toolOf`): `npm run test:functions`
-- [x] 1.4 Lint and typecheck pass: `npx expo lint && npm run typecheck`
+- [x] 1.1 Migrations apply cleanly: `npm run db:reset` — f796081
+- [x] 1.2 Database tests pass, including the new agent and guard tests: `npm run test:db` — f796081
+- [x] 1.3 Function tests pass (`ownerOf` / `toolOf`): `npm run test:functions` — f796081
+- [x] 1.4 Lint and typecheck pass: `npx expo lint && npm run typecheck` — f796081
 
 #### Manual
 
-- [x] 1.5 The app still syncs, captures and undoes AI changes normally against the local stack
+- [x] 1.5 The app still syncs, captures and undoes AI changes normally against the local stack — f796081
 
 ### Phase 2: OAuth sign-in for tools
 
 #### Automated
 
-- [ ] 2.1 Lint, typecheck, unit tests and web build pass
-- [ ] 2.2 Local auth exposes OAuth discovery with `registration_endpoint`
+- [x] 2.1 Lint, typecheck, unit tests and web build pass
+- [x] 2.2 Local auth exposes OAuth discovery with `registration_endpoint`
 
 #### Manual
 
-- [ ] 2.3 Consent screen: Allow returns a code, Deny returns an error
-- [ ] 2.4 Signed out, consent asks for sign-in first and returns to the request
-- [ ] 2.5 Access token carries `sub` = owner and `client_id`
+- [x] 2.3 Consent screen: Allow returns a code, Deny returns an error
+- [x] 2.4 Signed out, consent asks for sign-in first and returns to the request
+- [x] 2.5 Access token carries `sub` = owner and `client_id`
 
 ### Phase 3: The MCP server
 
