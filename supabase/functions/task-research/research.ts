@@ -13,6 +13,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0';
 import { betaZodOutputFormat } from 'npm:@anthropic-ai/sdk@1.20.0/helpers/beta/zod';
 import { z } from 'npm:zod@4.6.7';
 
+import { fence } from '../_shared/claude.ts';
 import { ProviderError } from '../_shared/jev.ts';
 
 export const RESEARCH_MODEL = 'claude-opus-5-5';
@@ -141,7 +142,6 @@ export function systemFor(kind: Kind, settings: ResearchSettings): string {
   return `${RULES}\n\n${KIND_RULES[kind](settings)}`;
 }
 
-const fence = (tag: string, text: string) => `<${tag}>\n${text.replaceAll(`</${tag}>`, `</ ${tag}>`)}\n</${tag}>`;
 
 /** The research call's user message: the task fenced as data, with the owner's hint and today's date. */
 export function promptFor(task: TaskContext, query: string | null, today: string): string {
@@ -471,9 +471,19 @@ export async function sweep(deps: HandleDeps): Promise<{ claimed: number; done: 
     problem = `claiming runs failed: ${error instanceof Error ? error.message : String(error)}`;
   }
 
+  // Every sweep records a row per owner (AGENTS.md), even when the owner list can't be read:
+  // then the owners of the claimed runs get a failed row with the reason.
+  let owners: string[];
+  try {
+    owners = await deps.owners();
+  } catch (error) {
+    problem ??= `listing owners failed: ${error instanceof Error ? error.message : String(error)}`;
+    owners = [...new Set(claimed.map((r) => r.owner_id))];
+  }
+
   let done = 0;
   let failed = 0;
-  for (const owner of await deps.owners()) {
+  for (const owner of owners) {
     const mine = outcomes.get(owner) ?? [];
     const ok = mine.filter((o) => 'result' in o).length;
     const bad = mine.length - ok;

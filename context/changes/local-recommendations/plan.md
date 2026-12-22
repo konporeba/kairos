@@ -471,6 +471,11 @@ Both sync like the other task fields.
 - Pattern: `supabase/functions/task-breakdown/` (server-side read, fenced task text, error mapping)
 - Pattern: `supabase/migrations/20261217120000_ai_sort.sql:110-121` (cron + `net.http_post`)
 
+## Addenda (implementation review, 2026-12-22)
+
+- **Retention keeps the pick:** pruning runs when a run finishes, not when research starts. A task keeps its newest finished run, the newest done run before it, and any run holding the owner's pick (`chosen_index`). So a task holds at most 3 runs, and a pinned choice survives re-runs. The task screen notes "Your pick … is from an older research run" in that case. This refines "No full history" and "Storage: only 2 result sets per task" above.
+- **Revised: 10 searches.** Each run allows up to 10 web searches (`MAX_SEARCHES`), not 6. The owner chose this after the Phase 2 live check, where the products run ran out of searches before finding 5 models. The 120 s deadline still bounds every run.
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.

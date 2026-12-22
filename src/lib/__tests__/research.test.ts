@@ -5,6 +5,7 @@ import {
   failureMessage,
   hasFailed,
   isActive,
+  isStalled,
   kindLabel,
   pickedDetail,
   placeFacts,
@@ -110,5 +111,17 @@ describe('the research suggestion (S-28)', () => {
   it('goes away once dismissed (or researched) and on a done task', () => {
     expect(researchSuggested({ ...open, researchDismissedAt: '2026-12-22T10:00:00Z' })).toBeNull();
     expect(researchSuggested({ ...open, completedAt: '2026-12-22T10:00:00Z' })).toBeNull();
+  });
+});
+
+describe('a stalled run (review F4)', () => {
+  const at = (iso: string) => new Date(iso);
+  const active = run('r', { status: 'queued', result: null, createdAt: '2026-12-22T10:00:00Z' });
+  it('stalls 6 minutes after it was queued', () => {
+    expect(isStalled(active, at('2026-12-22T10:05:59Z'))).toBe(false);
+    expect(isStalled(active, at('2026-12-22T10:06:00Z'))).toBe(true);
+  });
+  it('a finished run never stalls', () => {
+    expect(isStalled({ ...active, status: 'done' }, at('2026-12-23T10:00:00Z'))).toBe(false);
   });
 });

@@ -481,7 +481,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Parallel with:** S-05, S-17
 - **Blockers:** —
 - **Unknowns:**
-  - What makes an option "top" — rating, distance, price, availability? (PRD Open Question 5) — Owner: user. Block: no.
+  - ~~What makes an option "top" — rating, distance, price, availability? (PRD Open Question 5)~~ Resolved 2026-12-22 (S-28 planning): balanced ranking — rating weighted by review count, then distance, then availability — with a one-line reason per pick; products are distinct models, each with its best-priced shop.
 - **Risk:** Researches only tasks that need it, to avoid noise and cost; never acts outside the app.
 - **Status:** in-progress
 

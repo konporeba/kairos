@@ -1,7 +1,7 @@
 ---
 change_id: local-recommendations
 title: Research agent (local recommendations and purchase options)
-status: implemented
+status: impl_reviewed
 created: 2026-12-22
 updated: 2026-12-22
 archived_at: null

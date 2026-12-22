@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { researchRuns, type ResearchRun } from '@/lib/ai-api';
-import { isActive } from '@/lib/research';
+import { stallsAt } from '@/lib/research';
 
 /** How often a task screen asks for news while a run is being researched. */
 const POLL_MS = 4_000;
@@ -16,7 +16,8 @@ export type TaskResearchState = {
 
 /**
  * A task's research runs (S-28), read from the server while the task screen is open; refetched
- * every few seconds while a run is active, so results appear without leaving the screen. Not
+ * every few seconds while a run is active (until it has stalled), so results appear without
+ * leaving the screen. Not
  * synced to the device: research needs a connection.
  */
 export function useResearch(taskId: string): TaskResearchState {
@@ -46,12 +47,19 @@ export function useResearch(taskId: string): TaskResearchState {
     };
   }, [taskId]);
 
-  const active = isActive(runs?.[0]);
+  // Polls only while the newest run is active, and stops once it has stalled (review F4).
+  const stallAt = stallsAt(runs?.[0]);
   useEffect(() => {
-    if (!active) return;
+    if (stallAt === null) return;
+    const left = stallAt - Date.now();
+    if (left <= 0) return;
     const timer = setInterval(() => void reload(), POLL_MS);
-    return () => clearInterval(timer);
-  }, [active, reload]);
+    const stop = setTimeout(() => clearInterval(timer), left);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(stop);
+    };
+  }, [stallAt, reload]);
 
   return { runs, unreadable, reload };
 }

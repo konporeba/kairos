@@ -29,6 +29,7 @@ import {
   failureMessage,
   hasFailed,
   isActive,
+  isStalled,
   kindLabel,
   pickedDetail,
   placeFacts,
@@ -336,7 +337,9 @@ export function TaskResearch({ task, research }: { task: PendingTask; research: 
         <View style={styles.results} role="status">
           <ThemedText type="small">Researching… ({kindLabel(current.kind)})</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            Results appear here, usually within 2 minutes. You can leave this screen.
+            {isStalled(current, now)
+              ? 'Research is taking longer than usual. Check back later.'
+              : 'Results appear here, usually within 2 minutes. You can leave this screen.'}
           </ThemedText>
         </View>
       ) : null}

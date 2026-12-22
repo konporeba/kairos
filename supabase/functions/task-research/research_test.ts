@@ -311,3 +311,12 @@ Deno.test('the sweep records a failed run when claiming fails', async () => {
   assert.equal(logged[0].status, 'failed');
   assert.match(logged[0].detail, /^Sweep failed: claiming runs failed: db down/);
 });
+
+Deno.test('the sweep still records a failed run when the owners cannot be listed (review F1)', async () => {
+  const { d, logged, saved } = handleDeps({ runs: [row('r1')], ...topicOk() });
+  const result = await sweep({ ...d, owners: () => Promise.reject(new Error('auth down')) });
+  assert.deepEqual(result, { claimed: 1, done: 1, failed: 0 });
+  assert.equal(saved.length, 1);
+  assert.deepEqual(logged.map((r) => [r.owner_id, r.status]), [[OWNER, 'failed']]);
+  assert.match(logged[0].detail, /^Sweep failed: listing owners failed: auth down/);
+});

@@ -25,6 +25,25 @@ export function isActive(run: ResearchRun | null | undefined): boolean {
   return run?.status === 'queued' || run?.status === 'running';
 }
 
+/**
+ * How long a run may stay active before the screen stops asking for news (review F4): one sweep
+ * interval (5 min) plus the job's deadline, rounded up. A run still active after that is stuck.
+ */
+export const STALL_MS = 6 * 60_000;
+
+/** When a run counts as stalled (ms since the epoch); null for a run that isn't active. */
+export function stallsAt(run: ResearchRun | null | undefined): number | null {
+  if (!run || !isActive(run)) return null;
+  const started = Date.parse(run.createdAt);
+  return Number.isFinite(started) ? started + STALL_MS : null;
+}
+
+/** Whether an active run has gone on far longer than research takes. */
+export function isStalled(run: ResearchRun | null | undefined, now: Date): boolean {
+  const at = stallsAt(run);
+  return at !== null && now.getTime() >= at;
+}
+
 export type PickedOption = { run: ResearchRun; option: NearbyOption | ProductOption };
 
 /** The option the owner picked, with its run; null when none (or it can no longer be read). */

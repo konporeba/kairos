@@ -3,7 +3,7 @@
 -- (as Undo does); the dismissal is the owner's alone; a dismissed or completed task gets no hint.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(13);
 
 insert into auth.users (id, aud, role, email) values
   ('28400000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'rh-owner@example.com');
@@ -37,6 +37,10 @@ select is(
   'the AI sort writes the hint and logs it with before and after'
 );
 select is((select research_hint from public.tasks where id = 'e2840000-0000-4000-8000-000000000001'), 'nearby', 'the task carries the hint');
+select is_empty(
+  $$ select 1 from pg_temp.hint('e2840000-0000-4000-8000-000000000001', 'topic') $$,
+  'a hint is never replaced by another (review F3)'
+);
 select is_empty(
   $$ select 1 from pg_temp.hint('e2840000-0000-4000-8000-000000000003', 'topic', 'suggested') $$,
   'a hint is never a suggestion to accept'
