@@ -326,32 +326,32 @@ The search field, the result sections, the read-only older rows with Reopen, and
 
 #### Automated
 
-- [x] 2.1 Migration applies cleanly: `npm run db:reset`
-- [x] 2.2 Database tests pass, including RLS guard: `npm run test:db`
-- [x] 2.3 Unit tests pass: `npm test`
-- [x] 2.4 Type checking passes: `npm run typecheck`
-- [x] 2.5 Linting passes: `npx expo lint`
+- [x] 2.1 Migration applies cleanly: `npm run db:reset` — 4fa52c2
+- [x] 2.2 Database tests pass, including RLS guard: `npm run test:db` — 4fa52c2
+- [x] 2.3 Unit tests pass: `npm test` — 4fa52c2
+- [x] 2.4 Type checking passes: `npm run typecheck` — 4fa52c2
+- [x] 2.5 Linting passes: `npx expo lint` — 4fa52c2
 
 #### Manual
 
-- [x] 2.6 `search_completed_tasks('zolty')` as the seeded owner returns an old completed "Żółty …" task
+- [x] 2.6 `search_completed_tasks('zolty')` as the seeded owner returns an old completed "Żółty …" task — 4fa52c2
 
 ### Phase 3: Search UI on the List tab
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass: `npm test`
-- [ ] 3.2 Type checking passes: `npm run typecheck`
-- [ ] 3.3 Linting passes: `npx expo lint`
-- [ ] 3.4 Database tests still pass: `npm run test:db`
-- [ ] 3.5 Web build succeeds: `npm run build:web`
+- [x] 3.1 Unit tests pass: `npm test`
+- [x] 3.2 Type checking passes: `npm run typecheck`
+- [x] 3.3 Linting passes: `npx expo lint`
+- [x] 3.4 Database tests still pass: `npm run test:db`
+- [x] 3.5 Web build succeeds: `npm run build:web`
 
 #### Manual
 
-- [ ] 3.6 Polish examples ("piecyk gaz", "zolty") find their tasks on web
-- [ ] 3.7 Checklist-only hit shows "Matched in checklist" and sorts below a title hit
-- [ ] 3.8 Subtask shows its parent's title; deleted task never appears
-- [ ] 3.9 Offline: device results appear and the Older section says it couldn't search
-- [ ] 3.10 Online: an old completed task appears under Older completed; Reopen moves it to Open
-- [ ] 3.11 Clearing restores navigation rows; capture bar works while searching
-- [ ] 3.12 Layout works at 375 px with the keyboard open
+- [x] 3.6 Polish examples ("piecyk gaz", "zolty") find their tasks on web
+- [x] 3.7 Checklist-only hit shows "Matched in checklist" and sorts below a title hit
+- [x] 3.8 Subtask shows its parent's title; deleted task never appears
+- [x] 3.9 Offline: device results appear and the Older section says it couldn't search
+- [x] 3.10 Online: an old completed task appears under Older completed; Reopen moves it to Open
+- [x] 3.11 Clearing restores navigation rows; capture bar works while searching
+- [x] 3.12 Layout works at 375 px with the keyboard open
