@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -28,7 +29,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /**
  * The stuck-task prompt (S-21, FR-029) for a task postponed 3 times or more: break it down,
  * hand it off, book a slot, delete it, or keep it as is. Each choice but Delete records the
- * decision, so the prompt stays away until the task is postponed again. `compact` is one
+ * decision (Break down: when its steps are saved, see task-breakdown.tsx), so the prompt stays away until the task is postponed again. `compact` is one
  * "Stuck · decide" line (Today, the plan) that opens in place; `card` shows the choices at once
  * (task screen, weekly review). Show it only for a task `isStuck` says is stuck.
  */
@@ -36,10 +37,13 @@ export function StuckDecisions({
   task,
   variant,
   onDone,
+  onBreakdown,
 }: {
   task: PendingTask;
   variant: 'compact' | 'card';
   onDone?: (outcome: StuckOutcome) => void;
+  /** Opens the breakdown here (task screen); without it, Break down opens the task screen with it. */
+  onBreakdown?: () => void;
 }) {
   const theme = useTheme();
   const { tasks, postponements, update, remove, restore } = useTasks();
@@ -137,7 +141,11 @@ export function StuckDecisions({
 
       {mode === 'menu' ? (
         <View style={styles.row}>
-          {link('Break down', () => undefined, 'Break down with AI: coming soon', true)}
+          {link(
+            'Break down',
+            () => (onBreakdown ? onBreakdown() : router.push({ pathname: '/task/[id]', params: { id: task.id, breakdown: '1' } })),
+            `Break down with AI: ${task.title}`,
+          )}
           {link('Hand off', () => setMode('handoff'))}
           {link('Book a slot', () => setMode('slot'))}
           {link('Delete', () => void del())}

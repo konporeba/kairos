@@ -27,8 +27,8 @@ select ok(
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"18000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 
-create temp table batch_ (id uuid) on commit drop;
-insert into batch_ select public.save_breakdown(
+create temp table saved_ (ids uuid[]) on commit drop;
+insert into saved_ select public.save_breakdown(
   'e8000000-0000-4000-8000-000000000001',
   jsonb_build_array(
     jsonb_build_object('title', '  Znaleźć   serwis ', 'due_date', '2027-01-12'),
@@ -49,13 +49,13 @@ select results_eq(
 );
 select results_eq(
   $$ select count(*)::int, count(distinct batch_id)::int, bool_and(kind = 'applied' and field = 'created' and model = 'claude-haiku-5-5')
-     from public.ai_changes where batch_id = (select id from batch_) $$,
+     from public.ai_changes where row_id in (select unnest(ids) from saved_) $$,
   $$ values (3, 1, true) $$,
-  'one applied "created" change per step, all in one batch'
+  'one applied "created" change per step, all in one batch; the new ids are returned'
 );
 select is(
   (select after ->> 'title' from public.ai_changes a join public.tasks t on t.id = a.row_id
-   where a.batch_id = (select id from batch_) order by t.captured_at limit 1),
+   where a.row_id = (select ids[1] from saved_)),
   'Znaleźć serwis',
   'the log carries the saved title'
 );

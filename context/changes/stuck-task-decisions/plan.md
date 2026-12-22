@@ -370,25 +370,25 @@ The migration is additive (a nullable column and a new function), so existing ta
 
 #### Automated
 
-- [x] 3.1 `npm run test:functions` for `task-breakdown`
-- [x] 3.2 `npm run test:db` for `save_breakdown`
-- [x] 3.3 `npm run typecheck`, `npx expo lint`
+- [x] 3.1 `npm run test:functions` for `task-breakdown` — 42406ca
+- [x] 3.2 `npm run test:db` for `save_breakdown` — 42406ca
+- [x] 3.3 `npm run typecheck`, `npx expo lint` — 42406ca
 
 #### Manual
 
-- [x] 3.4 A Polish task returns Polish steps on the local stack
+- [x] 3.4 A Polish task returns Polish steps on the local stack — 42406ca
 
 ### Phase 4: Breakdown editor
 
 #### Automated
 
-- [ ] 4.1 Unit tests for `breakdown.ts`: `npm test`
-- [ ] 4.2 `npm run typecheck`, `npx expo lint`, `npm run build:web`
+- [x] 4.1 Unit tests for `breakdown.ts`: `npm test`
+- [x] 4.2 `npm run typecheck`, `npx expo lint`, `npm run build:web`
 
 #### Manual
 
-- [ ] 4.3 Break down from the Stuck card: steps saved, first due today, prompt gone, AI activity lists them
-- [ ] 4.4 Undo removes untouched steps; a completed step is kept
-- [ ] 4.5 Break down on a subtask adds siblings
-- [ ] 4.6 AI unavailable: empty editor, owner-written steps save without an AI log
-- [ ] 4.7 Editor usable on the iPhone Home Screen app with the keyboard up
+- [x] 4.3 Break down from the Stuck card: steps saved, first due today, prompt gone, AI activity lists them
+- [x] 4.4 Undo removes untouched steps; a completed step is kept
+- [x] 4.5 Break down on a subtask adds siblings
+- [x] 4.6 AI unavailable: empty editor, owner-written steps save without an AI log
+- [x] 4.7 Editor usable on the iPhone Home Screen app with the keyboard up

@@ -128,6 +128,8 @@ export function useTasks() {
     currentMeetings: () => engine.getState().meetings,
     /** A task as it is right now (for an Undo that runs after the screen changed or closed). */
     currentTask: (id: string) => engine.getState().tasks.find((t) => t.id === id),
+    /** The AI change log right now (for an Undo that runs after a sync, e.g. a saved breakdown). */
+    currentAiChanges: () => engine.getState().aiChanges,
     saveDayPlan: engine.saveDayPlan,
     pasteNote: engine.pasteNote,
     addMeetingTasks: engine.addMeetingTasks,

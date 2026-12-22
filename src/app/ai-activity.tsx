@@ -61,10 +61,17 @@ export default function AiActivityScreen() {
   const groups = recentApplied(aiChanges);
   const value = (c: AiChange, v: unknown) => describeValue(c.field, v, lists, tags);
   const titleOf = (c: AiChange) => taskById.get(c.rowId)?.title ?? 'A task no longer on this device';
-  /** A group's heading: the task, or for tasks made from a meeting (S-12) "Created from …". */
+  /**
+   * A group's heading: the task; for tasks made from a meeting (S-12) "Created from …"; for the
+   * steps of a breakdown (S-21: subtasks, not from a meeting) "Steps for …".
+   */
   const headingOf = (group: AiChange[]) => {
     if (!group.some(isCreated)) return titleOf(group[0]);
-    const noteId = group[0].batchId ?? taskById.get(group[0].rowId)?.meetingNoteId;
+    const made = taskById.get(group[0].rowId);
+    if (made && !made.meetingNoteId && made.parentId) {
+      return `Steps for “${taskById.get(made.parentId)?.title ?? 'a task'}”`;
+    }
+    const noteId = group[0].batchId ?? made?.meetingNoteId;
     const note = meetingNotes.find((n) => n.id === noteId);
     return `Created from ${note ? noteLabel(note, new Date()) : 'a meeting'}`;
   };

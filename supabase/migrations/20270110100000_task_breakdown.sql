@@ -10,11 +10,12 @@
 --   deletes those the owner has not worked on since. With no model (the AI was unavailable and
 --   the owner wrote the steps), they are the owner's and nothing is logged.
 -- * Only the owner's own live, open task; the definer writes ai_changes, which the device may
---   not. Steps are captured a millisecond apart so they list in the order given.
+--   not. Steps are captured a millisecond apart so they list in the order given. Returns the
+--   new tasks' ids, in order, for the device's Undo.
 -- Not destructive: adds one function.
 
 create function public.save_breakdown(p_task uuid, p_steps jsonb, p_model text default null)
-returns uuid
+returns uuid[]
 language plpgsql
 security definer
 set search_path = ''
@@ -35,6 +36,7 @@ declare
   v_id uuid;
   v_fields text[];
   v_n integer := 0;
+  v_ids uuid[] := '{}';
 begin
   if v_owner is null then
     raise exception 'sign in first' using errcode = '42501';
@@ -84,9 +86,10 @@ begin
               jsonb_build_object('title', v_title, 'due_date', v_due, 'waiting_for', null),
               v_model, 'applied', v_batch);
     end if;
+    v_ids := v_ids || v_id;
     v_n := v_n + 1;
   end loop;
-  return v_batch;
+  return v_ids;
 end;
 $$;
 comment on function public.save_breakdown(uuid, jsonb, text) is 'S-21: saves an edited breakdown as subtasks (siblings for a subtask); logged as one AI batch when a model is given.';

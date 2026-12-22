@@ -122,15 +122,16 @@ export async function fetchBreakdown(taskId: string): Promise<BreakdownProposal 
 
 /**
  * Saves edited steps as subtasks (public.save_breakdown): logged as one AI batch when `model`
- * is given, the owner's own steps when it is null. Resolves with the batch id; throws when the
- * save failed (the editor keeps the text). Online only; sync afterwards to see the steps.
+ * is given, the owner's own steps when it is null. Resolves with the new tasks' ids (for Undo);
+ * throws when the save failed (the editor keeps the text). Online only; sync afterwards to see
+ * the steps.
  */
-export async function saveBreakdown(taskId: string, steps: { title: string; dueDate: string | null }[], model: string | null): Promise<string> {
+export async function saveBreakdown(taskId: string, steps: { title: string; dueDate: string | null }[], model: string | null): Promise<string[]> {
   const { data, error } = await supabase.rpc('save_breakdown', {
     p_task: taskId,
     p_steps: steps.map((s) => (s.dueDate ? { title: s.title, due_date: s.dueDate } : { title: s.title })),
     p_model: model,
   });
-  if (error || typeof data !== 'string') throw new Error(error?.message ?? 'save_breakdown returned no batch');
-  return data;
+  if (error || !Array.isArray(data)) throw new Error(error?.message ?? 'save_breakdown returned no ids');
+  return data.filter((id): id is string => typeof id === 'string');
 }

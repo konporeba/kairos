@@ -14,6 +14,7 @@ import { type WaitingDraft, WaitingField } from '@/components/waiting-field';
 import { Choice } from '@/components/choice';
 import { type DateDraft, DateFields, resolveDate } from '@/components/date-fields';
 import { TagChip } from '@/components/tag-chip';
+import { TaskBreakdown } from '@/components/task-breakdown';
 import { TaskChecklist } from '@/components/task-checklist';
 import { TaskEstimate } from '@/components/task-estimate';
 import { TaskSource } from '@/components/task-source';
@@ -58,7 +59,8 @@ function goBack() {
 export default function TaskDetailScreen() {
   const theme = useTheme();
   // focus=time: opened from the completion toast's "Other", to type how long it took (S-19).
-  const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
+  // breakdown=1: opened from a stuck prompt's "Break down" (S-21), with the breakdown open.
+  const { id, focus, breakdown } = useLocalSearchParams<{ id: string; focus?: string; breakdown?: string }>();
   const { tasks, loaded } = useTasks();
   const task = tasks.find((t) => t.id === id && !t.deletedAt);
   // Bumped after "Sort with AI" so the form starts again from the sorted task.
@@ -77,6 +79,7 @@ export default function TaskDetailScreen() {
             key={`${task.id}:${version}`}
             task={task}
             focusTimeSpent={focus === 'time'}
+            openBreakdown={breakdown === '1'}
             onSorted={() => setVersion((v) => v + 1)}
           />
         ) : (
@@ -107,10 +110,22 @@ function parseKeywords(text: string): string[] {
   return out;
 }
 
-function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; focusTimeSpent: boolean; onSorted: () => void }) {
+function TaskEditor({
+  task,
+  focusTimeSpent,
+  openBreakdown,
+  onSorted,
+}: {
+  task: PendingTask;
+  focusTimeSpent: boolean;
+  openBreakdown: boolean;
+  onSorted: () => void;
+}) {
   const theme = useTheme();
-  const { update, remove, restore, folders, lists, tasks, tags, createTag, taskById, aiChanges, sortWithAi, settings, projects, postponements } =
+  const { update, remove, restore, folders, lists, tasks, tags, createTag, taskById, aiChanges, sortWithAi, settings, projects, postponements, syncState } =
     useTasks();
+  // S-21: the AI breakdown, open on request (or from a stuck prompt elsewhere).
+  const [breakingDown, setBreakingDown] = useState(openBreakdown && !task.completedAt);
   const aiFields = aiFieldsOf(task, aiChanges);
   const parent = liveParent(task, taskById);
   const now = new Date();
@@ -349,7 +364,12 @@ function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; foc
 
       {/* S-21: a decision changes saved fields, so the form starts again from the saved task. */}
       {isStuck(task, postponements) ? (
-        <StuckDecisions task={task} variant="card" onDone={(outcome) => (outcome === 'deleted' ? goBack() : onSorted())} />
+        <StuckDecisions
+          task={task}
+          variant="card"
+          onBreakdown={() => setBreakingDown(true)}
+          onDone={(outcome) => (outcome === 'deleted' ? goBack() : onSorted())}
+        />
       ) : null}
 
       <TaskSource task={task} />
@@ -368,6 +388,20 @@ function TaskEditor({ task, focusTimeSpent, onSorted }: { task: PendingTask; foc
       </View>
 
       <TaskChecklist task={task} />
+
+      {breakingDown ? (
+        <TaskBreakdown task={task} onClose={() => setBreakingDown(false)} />
+      ) : task.completedAt ? null : (
+        <Pressable
+          role="button"
+          accessibilityState={{ disabled: syncState === 'offline' }}
+          disabled={syncState === 'offline'}
+          onPress={() => setBreakingDown(true)}>
+          <ThemedText type="small" themeColor={syncState === 'offline' ? 'textSecondary' : undefined} style={syncState === 'offline' ? undefined : { color: theme.accent }}>
+            {syncState === 'offline' ? 'Break down needs a connection' : 'Break down with AI'}
+          </ThemedText>
+        </Pressable>
+      )}
 
       {/* One level only: a subtask has no subtasks of its own. */}
       {task.parentId ? null : <TaskSubtasks task={task} listId={currentList} />}
