@@ -340,18 +340,18 @@ The search field, the result sections, the read-only older rows with Reopen, and
 
 #### Automated
 
-- [x] 3.1 Unit tests pass: `npm test`
-- [x] 3.2 Type checking passes: `npm run typecheck`
-- [x] 3.3 Linting passes: `npx expo lint`
-- [x] 3.4 Database tests still pass: `npm run test:db`
-- [x] 3.5 Web build succeeds: `npm run build:web`
+- [x] 3.1 Unit tests pass: `npm test` — 4721788
+- [x] 3.2 Type checking passes: `npm run typecheck` — 4721788
+- [x] 3.3 Linting passes: `npx expo lint` — 4721788
+- [x] 3.4 Database tests still pass: `npm run test:db` — 4721788
+- [x] 3.5 Web build succeeds: `npm run build:web` — 4721788
 
 #### Manual
 
-- [x] 3.6 Polish examples ("piecyk gaz", "zolty") find their tasks on web
-- [x] 3.7 Checklist-only hit shows "Matched in checklist" and sorts below a title hit
-- [x] 3.8 Subtask shows its parent's title; deleted task never appears
-- [x] 3.9 Offline: device results appear and the Older section says it couldn't search
-- [x] 3.10 Online: an old completed task appears under Older completed; Reopen moves it to Open
-- [x] 3.11 Clearing restores navigation rows; capture bar works while searching
-- [x] 3.12 Layout works at 375 px with the keyboard open
+- [x] 3.6 Polish examples ("piecyk gaz", "zolty") find their tasks on web — 4721788
+- [x] 3.7 Checklist-only hit shows "Matched in checklist" and sorts below a title hit — 4721788
+- [x] 3.8 Subtask shows its parent's title; deleted task never appears — 4721788
+- [x] 3.9 Offline: device results appear and the Older section says it couldn't search — 4721788
+- [x] 3.10 Online: an old completed task appears under Older completed; Reopen moves it to Open — 4721788
+- [x] 3.11 Clearing restores navigation rows; capture bar works while searching — 4721788
+- [x] 3.12 Layout works at 375 px with the keyboard open — 4721788

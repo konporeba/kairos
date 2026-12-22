@@ -1,7 +1,7 @@
 ---
 change_id: task-search
 title: Task search
-status: implementing
+status: implemented
 created: 2026-12-22
 updated: 2026-12-22
 ---
