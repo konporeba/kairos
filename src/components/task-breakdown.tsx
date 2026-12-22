@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ActionButton } from '@/components/action-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
-import { showUndo } from '@/components/undo-toast';
+import { showActions, showUndo } from '@/components/undo-toast';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -29,7 +29,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  */
 export function TaskBreakdown({ task, onClose }: { task: PendingTask; onClose: () => void }) {
   const theme = useTheme();
-  const { postponements, update, sync, undoAi, remove, restore, currentAiChanges } = useTasks();
+  const { postponements, update, sync, undoAi, remove, restore, currentAiChanges, currentTask } = useTasks();
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -56,30 +56,58 @@ export function TaskBreakdown({ task, onClose }: { task: PendingTask; onClose: (
     const steps = toSave(proposal);
     if (steps.length === 0) return setProblem('Add at least one step.');
     setSaving(true);
+    let ids: string[];
     try {
-      const ids = await saveBreakdown(task.id, steps, proposal.model);
-      if (isStuck(task, postponements)) await update(task.id, keepFields(new Date()));
-      void sync();
-      showUndo(`Added ${plural(ids.length, 'step')}`, () => void undo(ids, proposal.model !== null));
-      onClose();
+      ids = await saveBreakdown(task.id, steps, proposal.model);
     } catch {
       setProblem("Couldn't save. Check the connection and try again.");
-    } finally {
       setSaving(false);
+      return;
     }
+    // Saved on the server: close now, so a retry can never save the steps twice. The stuck
+    // decision is a separate local write; if it fails only the stuck prompt stays.
+    let decided = true;
+    if (isStuck(task, postponements)) {
+      try {
+        await update(task.id, keepFields(new Date()));
+      } catch {
+        decided = false;
+      }
+    }
+    void sync();
+    const byAi = proposal.model !== null;
+    showUndo(
+      `Added ${plural(ids.length, 'step')}${decided ? '' : " — couldn't mark the task decided; choose Keep as is"}`,
+      () => void undo(ids, byAi),
+    );
+    onClose();
   }
 
-  /** Removes the saved steps: through the AI log for the AI's (those worked on since stay), directly for the owner's. */
+  /**
+   * Removes the saved steps: through the AI log for the AI's (those worked on since stay),
+   * directly for the owner's. Steps not on the device yet (the sync failed) can't be removed
+   * here: the owner is told to try again from AI activity.
+   */
   async function undo(ids: string[], byAi: boolean) {
     await sync();
+    let removed: string[];
+    let missing: number;
     if (byAi) {
       const wanted = new Set(ids);
-      const changes = currentAiChanges().filter((c) => isCreated(c) && wanted.has(c.rowId)).map((c) => c.id);
-      const { deletedTaskIds } = await undoAi(changes);
-      if (deletedTaskIds.length > 0) showUndo(`Removed ${plural(deletedTaskIds.length, 'step')}`, () => deletedTaskIds.forEach((id) => void restore(id)));
+      const changes = currentAiChanges().filter((c) => isCreated(c) && wanted.has(c.rowId));
+      missing = ids.length - new Set(changes.map((c) => c.rowId)).size;
+      removed = changes.length > 0 ? (await undoAi(changes.map((c) => c.id))).deletedTaskIds : [];
     } else {
-      for (const id of ids) await remove(id);
-      showUndo(`Removed ${plural(ids.length, 'step')}`, () => ids.forEach((id) => void restore(id)));
+      const here = ids.filter((id) => currentTask(id));
+      missing = ids.length - here.length;
+      for (const id of here) await remove(id);
+      removed = here;
+    }
+    const later = missing > 0 ? ` Couldn't undo ${plural(missing, 'step')} yet — try again from AI activity when online.` : '';
+    if (removed.length > 0) {
+      showUndo(`Removed ${plural(removed.length, 'step')}.${later}`, () => removed.forEach((id) => void restore(id)));
+    } else if (later) {
+      showActions(later.trim(), [{ label: 'Try again', run: () => void undo(ids, byAi) }]);
     }
   }
 

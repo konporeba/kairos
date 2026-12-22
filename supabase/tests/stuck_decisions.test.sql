@@ -3,7 +3,7 @@
 -- "postponements of this transaction" are those created at now().
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(11);
 
 insert into auth.users (id, aud, role, email)
 values
@@ -24,6 +24,13 @@ from (values
   ('e7000000-0000-4000-8000-000000000004', '17000000-0000-4000-8000-000000000001', 'decided offline, rolled over since'),
   ('e7000000-0000-4000-8000-000000000021', '17000000-0000-4000-8000-000000000002', 'other owner')
 ) as v(id, owner, title);
+
+-- Another device already decided later on task 5 (its stamp wins over this push's decision).
+insert into public.tasks (id, owner_id, title, raw_input, captured_at, due_date, stuck_decided_at, field_edited_at, field_source)
+values ('e7000000-0000-4000-8000-000000000005', '17000000-0000-4000-8000-000000000001', 'decided later elsewhere', 'decided later elsewhere',
+        now() - interval '10 days', (select d from today_), now() - interval '30 minutes',
+        jsonb_build_object('captured_at', now() - interval '10 days', 'due_date', now() - interval '10 days', 'stuck_decided_at', now() - interval '30 minutes'),
+        jsonb_build_object('captured_at', 'owner', 'due_date', 'owner', 'stuck_decided_at', 'owner'));
 
 -- Roll-overs (written by the job, before this save): a few minutes ago onto today for task 3, and
 -- one made while task 4's decision waited offline.
@@ -52,6 +59,11 @@ select public.apply_changes(jsonb_build_array(
     'edited_at', now() - interval '1 minute', 'source', 'owner',
     'fields', jsonb_build_object('start_date', (select d from today_) + 2, 'start_time', '09:00', 'due_date', (select d from today_) + 2,
                                  'stuck_decided_at', now() - interval '1 minute')),
+  -- Book a slot whose decision loses to the later one from another device.
+  jsonb_build_object('id', 'c7000000-0000-4000-8000-000000000005', 'entity', 'task', 'row_id', 'e7000000-0000-4000-8000-000000000005',
+    'edited_at', now() - interval '1 hour', 'source', 'owner',
+    'fields', jsonb_build_object('start_date', (select d from today_) + 2, 'start_time', '10:00', 'due_date', (select d from today_) + 2,
+                                 'stuck_decided_at', now() - interval '1 hour')),
   -- Decided yesterday on a device that was offline; the night's roll-over came after it.
   jsonb_build_object('id', 'c7000000-0000-4000-8000-000000000004', 'entity', 'task', 'row_id', 'e7000000-0000-4000-8000-000000000004',
     'edited_at', now() - interval '1 day', 'source', 'owner',
@@ -99,6 +111,13 @@ select ok(
    from public.tasks t join public.postponements p on p.task_id = t.id
    where t.id = 'e7000000-0000-4000-8000-000000000004' group by t.stuck_decided_at),
   'a roll-over made while the decision waited offline stays newer than it'
+);
+
+select ok(
+  (select t.stuck_decided_at >= max(p.created_at)
+   from public.tasks t join public.postponements p on p.task_id = t.id
+   where t.id = 'e7000000-0000-4000-8000-000000000005' group by t.stuck_decided_at),
+  'a booking whose decision lost to a later one from another device is still covered'
 );
 
 select throws_ok(

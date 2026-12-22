@@ -79,6 +79,7 @@ Deno.test('a proposal for the owner\'s task, in order, with the model', async ()
   assert.deepEqual(loads, [`${OWNER}:${TASK}`]);
   assert.equal(calls.length, 1);
   assert.match(calls[0].params.messages[0].content, /Umówić serwis piecyka gazowego/);
+  assert.deepEqual(calls[0].options, { timeout: 15_000, maxRetries: 0 }, 'one attempt, inside the device\'s wait');
 });
 
 Deno.test('a refusal or no usable step is an empty proposal', async () => {

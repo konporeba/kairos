@@ -108,7 +108,8 @@ export async function propose(deps: ProposeDeps, task: TaskContext): Promise<Pro
         output_config: { effort: 'low', format: zodOutputFormat(StepsSchema) },
         messages: [{ role: 'user', content: promptFor(task) }],
       },
-      { timeout: TIMEOUT_MS },
+      // One attempt: a retry would outlast the device's 20 s wait, so its answer is never used.
+      { timeout: TIMEOUT_MS, maxRetries: 0 },
     );
   } catch (error) {
     if (error instanceof ProviderError) throw error;

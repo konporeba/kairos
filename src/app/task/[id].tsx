@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -65,6 +65,12 @@ export default function TaskDetailScreen() {
   const task = tasks.find((t) => t.id === id && !t.deletedAt);
   // Bumped after "Sort with AI" so the form starts again from the sorted task.
   const [version, setVersion] = useState(0);
+  // breakdown=1 opens the breakdown once: a later reload of the form (a decision, Sort with AI)
+  // must not open it again and ask the AI again, so the flag is taken from the address.
+  const [breakdownOnOpen, setBreakdownOnOpen] = useState(breakdown === '1');
+  useEffect(() => {
+    if (breakdown === '1') router.setParams({ breakdown: undefined });
+  }, [breakdown]);
 
   return (
     <ThemedView style={styles.container}>
@@ -79,8 +85,11 @@ export default function TaskDetailScreen() {
             key={`${task.id}:${version}`}
             task={task}
             focusTimeSpent={focus === 'time'}
-            openBreakdown={breakdown === '1'}
-            onSorted={() => setVersion((v) => v + 1)}
+            openBreakdown={breakdownOnOpen}
+            onSorted={() => {
+              setBreakdownOnOpen(false);
+              setVersion((v) => v + 1);
+            }}
           />
         ) : (
           <ThemedView style={styles.section}>
@@ -125,7 +134,7 @@ function TaskEditor({
   const { update, remove, restore, folders, lists, tasks, tags, createTag, taskById, aiChanges, sortWithAi, settings, projects, postponements, syncState } =
     useTasks();
   // S-21: the AI breakdown, open on request (or from a stuck prompt elsewhere).
-  const [breakingDown, setBreakingDown] = useState(openBreakdown && !task.completedAt);
+  const [breakingDown, setBreakingDown] = useState(openBreakdown && !task.completedAt && syncState !== 'offline');
   const aiFields = aiFieldsOf(task, aiChanges);
   const parent = liveParent(task, taskById);
   const now = new Date();
@@ -368,6 +377,11 @@ function TaskEditor({
           task={task}
           variant="card"
           onBreakdown={() => setBreakingDown(true)}
+          // A decision reloads the form from the saved task (below): not over unsaved edits.
+          guard={() => {
+            const collected = collect();
+            return 'error' in collected || Object.keys(collected.fields).length > 0 ? 'Save or undo your changes first, then decide.' : null;
+          }}
           onDone={(outcome) => (outcome === 'deleted' ? goBack() : onSorted())}
         />
       ) : null}

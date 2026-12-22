@@ -297,8 +297,9 @@ begin
     -- S-21: a decision covers the postponement its own save just recorded (the trigger ran
     -- at the end of the update above; its created_at is this transaction's now()), so booking
     -- a slot does not prompt again at once. Only this transaction's: a roll-over made while the
-    -- decision waited offline still brings the prompt back.
-    if v_apply ->> 'stuck_decided_at' is not null then
+    -- decision waited offline still brings the prompt back. Also when this decision lost to a
+    -- later one from another device (not in v_apply): this save's booking is still covered.
+    if v_fields ->> 'stuck_decided_at' is not null then
       update public.tasks t set
         stuck_decided_at = greatest(t.stuck_decided_at,
           (select max(p.created_at) from public.postponements p where p.task_id = v_id and p.created_at >= now()))

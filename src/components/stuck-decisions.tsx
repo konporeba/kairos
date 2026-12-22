@@ -38,15 +38,20 @@ export function StuckDecisions({
   variant,
   onDone,
   onBreakdown,
+  guard,
 }: {
   task: PendingTask;
   variant: 'compact' | 'card';
   onDone?: (outcome: StuckOutcome) => void;
   /** Opens the breakdown here (task screen); without it, Break down opens the task screen with it. */
   onBreakdown?: () => void;
+  /** Why a decision can't be saved right now (the task screen: unsaved edits), or null. */
+  guard?: () => string | null;
 }) {
   const theme = useTheme();
-  const { tasks, postponements, update, remove, restore } = useTasks();
+  const { tasks, postponements, update, remove, restore, syncState } = useTasks();
+  // The breakdown asks the AI: not offline (the other choices save on the device).
+  const offline = syncState === 'offline';
   const [mode, setMode] = useState<Mode>(variant === 'card' ? 'menu' : 'closed');
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -69,6 +74,8 @@ export function StuckDecisions({
 
   async function save(fields: TaskFields) {
     if (saving) return;
+    const blocked = guard?.();
+    if (blocked) return setProblem(blocked);
     setSaving(true);
     try {
       await update(task.id, fields);
@@ -142,9 +149,10 @@ export function StuckDecisions({
       {mode === 'menu' ? (
         <View style={styles.row}>
           {link(
-            'Break down',
+            offline ? 'Break down needs a connection' : 'Break down',
             () => (onBreakdown ? onBreakdown() : router.push({ pathname: '/task/[id]', params: { id: task.id, breakdown: '1' } })),
-            `Break down with AI: ${task.title}`,
+            offline ? 'Break down needs a connection' : `Break down with AI: ${task.title}`,
+            offline,
           )}
           {link('Hand off', () => setMode('handoff'))}
           {link('Book a slot', () => setMode('slot'))}

@@ -1,7 +1,7 @@
 -- S-21 phase 3: public.save_breakdown — the owner's edited AI breakdown saved as subtasks.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(15);
 
 insert into auth.users (id, aud, role, email)
 values
@@ -17,6 +17,7 @@ values
   ('e8000000-0000-4000-8000-000000000002', '18000000-0000-4000-8000-000000000001', 'Stuck subtask', 'Stuck subtask', now() - interval '9 days', 'e8000000-0000-4000-8000-000000000001', null, null, null, '{}', '{}'),
   ('e8000000-0000-4000-8000-000000000003', '18000000-0000-4000-8000-000000000001', 'Done', 'Done', now() - interval '9 days', null, null, now(), null, '{}', '{}'),
   ('e8000000-0000-4000-8000-000000000004', '18000000-0000-4000-8000-000000000001', 'Deleted', 'Deleted', now() - interval '9 days', null, null, null, now(), '{}', '{}'),
+  ('e8000000-0000-4000-8000-000000000005', '18000000-0000-4000-8000-000000000001', 'Orphan subtask', 'Orphan subtask', now() - interval '9 days', 'e8000000-0000-4000-8000-000000000004', 'a8000000-0000-4000-8000-000000000001', null, null, '{}', '{}'),
   ('e8000000-0000-4000-8000-000000000021', '18000000-0000-4000-8000-000000000002', 'Other owner', 'Other owner', now() - interval '9 days', null, null, null, null, '{}', '{}');
 
 select ok(
@@ -60,12 +61,25 @@ select is(
   'the log carries the saved title'
 );
 
+select ok(
+  (select bool_and(ai_sorted_at is not null) from public.tasks where id in (select unnest(ids) from saved_)),
+  'steps are saved as sorted, so the AI sort leaves them in the parent''s list'
+);
+
 -- A subtask's steps go beside it.
 select public.save_breakdown('e8000000-0000-4000-8000-000000000002', jsonb_build_array(jsonb_build_object('title', 'Sibling step')), 'claude-haiku-5-5');
 select is(
   (select parent_id::text from public.tasks where title = 'Sibling step'),
   'e8000000-0000-4000-8000-000000000001',
   'a stuck subtask''s steps become its siblings'
+);
+
+-- A subtask whose parent was deleted (top-level on the device): its steps go to top level.
+select public.save_breakdown('e8000000-0000-4000-8000-000000000005', jsonb_build_array(jsonb_build_object('title', 'Orphan step')), 'claude-haiku-5-5');
+select results_eq(
+  $$ select parent_id::text, list_id::text from public.tasks where title = 'Orphan step' $$,
+  $$ values (null::text, 'a8000000-0000-4000-8000-000000000001') $$,
+  'steps of a subtask whose parent is gone are saved top-level in its list, never two levels deep'
 );
 
 -- The owner wrote the steps (the AI was unavailable): owner tasks, no log.

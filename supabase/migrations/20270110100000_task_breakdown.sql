@@ -3,6 +3,8 @@
 --
 -- * public.save_breakdown(task, steps, model): the steps become subtasks of the task, or, when
 --   the task is itself a subtask, siblings under its live parent (subtasks are one level deep).
+--   A subtask whose parent was deleted shows as top-level on the device: its steps are saved
+--   top-level too (no parent, in its own list), never two levels deep.
 --   They go into the parent's list; each step is { title, due_date? } (the device dates the
 --   first step with the task's due date). At most 10 steps, titles 1 to 500 characters.
 -- * With a model, the steps are the AI's: their fields are stamped 'ai' and each is logged in
@@ -50,14 +52,21 @@ begin
     raise exception 'steps must be an array of 1 to 10 steps' using errcode = '22023';
   end if;
 
-  -- A subtask's steps go beside it, under its live parent.
-  v_parent := p_task;
-  if v_task.parent_id is not null and exists (
+  -- A subtask's steps go beside it, under its live parent; with its parent gone, at top level.
+  if v_task.parent_id is null then
+    v_parent := p_task;
+  elsif exists (
     select 1 from public.tasks p where p.id = v_task.parent_id and p.owner_id = v_owner and p.deleted_at is null
   ) then
     v_parent := v_task.parent_id;
+  else
+    v_parent := null;
   end if;
-  select t.list_id into v_list from public.tasks t where t.id = v_parent;
+  if v_parent is null then
+    v_list := v_task.list_id;
+  else
+    select t.list_id into v_list from public.tasks t where t.id = v_parent;
+  end if;
   v_source := to_jsonb(case when v_model is null then 'owner' else 'ai' end);
 
   for v_step in select e from jsonb_array_elements(p_steps) as e loop
@@ -69,13 +78,16 @@ begin
     v_due := sync.date_or_null(v_step ->> 'due_date');
     v_at := v_now + make_interval(secs => v_n / 1000.0);
     v_id := gen_random_uuid();
-    v_fields := array['title', 'raw_input', 'captured_at', 'parent_id']
+    v_fields := array['title', 'raw_input', 'captured_at']
+      || case when v_parent is not null then array['parent_id'] else '{}'::text[] end
       || case when v_list is not null then array['list_id'] else '{}'::text[] end
       || case when v_due is not null then array['due_date'] else '{}'::text[] end;
 
-    insert into public.tasks (id, owner_id, title, raw_input, captured_at, parent_id, list_id, due_date, field_edited_at, field_source)
+    -- Saved as already sorted (like a repeat copy): the steps carry the parent's list, and the
+    -- AI sort must not move them away from it.
+    insert into public.tasks (id, owner_id, title, raw_input, captured_at, parent_id, list_id, due_date, ai_sorted_at, field_edited_at, field_source)
     values (
-      v_id, v_owner, v_title, v_title, v_at, v_parent, v_list, v_due,
+      v_id, v_owner, v_title, v_title, v_at, v_parent, v_list, v_due, v_now,
       (select jsonb_object_agg(f, to_jsonb(v_at)) from unnest(v_fields) f),
       (select jsonb_object_agg(f, v_source) from unnest(v_fields) f)
     );
