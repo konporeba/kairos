@@ -35,6 +35,9 @@ export const JOBS: readonly JobDefinition[] = [
   // S-27: makes the weekly summary at the owner's review day and time and pushes it; checks every
   // 5 minutes, writes a heartbeat on the hour.
   { name: 'weekly-summary', label: 'Weekly summary', intervalMs: HOUR_MS, graceMs: 2 * HOUR_MS },
+  // S-28: researches runs the app didn't finish (app closed, call dropped); writes a heartbeat
+  // every 5 minutes, even with nothing to research.
+  { name: 'research-sweep', label: 'Research', intervalMs: 5 * MINUTE_MS, graceMs: 30 * MINUTE_MS },
 ];
 
 export type JobRun = {

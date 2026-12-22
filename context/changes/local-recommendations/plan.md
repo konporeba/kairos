@@ -479,30 +479,30 @@ Both sync like the other task fields.
 
 #### Automated
 
-- [x] 1.1 Migration applies cleanly: `npm run db:reset`
-- [x] 1.2 Database tests pass: `npm run test:db`
-- [x] 1.3 Type checking passes: `npm run typecheck`
-- [x] 1.4 Lint passes: `npx expo lint`
-- [x] 1.5 Unit tests pass: `npm test`
+- [x] 1.1 Migration applies cleanly: `npm run db:reset` — 671fead
+- [x] 1.2 Database tests pass: `npm run test:db` — 671fead
+- [x] 1.3 Type checking passes: `npm run typecheck` — 671fead
+- [x] 1.4 Lint passes: `npx expo lint` — 671fead
+- [x] 1.5 Unit tests pass: `npm test` — 671fead
 
 #### Manual
 
-- [x] 1.6 Account shows the Research section; home area and radius save and survive a reload
-- [x] 1.7 Clearing the home area works and the device-location explanation is shown
+- [x] 1.6 Account shows the Research section; home area and radius save and survive a reload — 671fead
+- [x] 1.7 Clearing the home area works and the device-location explanation is shown — 671fead
 
 ### Phase 2: The research job
 
 #### Automated
 
-- [ ] 2.1 Function tests pass: `npm run test:functions`
-- [ ] 2.2 Database tests pass: `npm run test:db`
-- [ ] 2.3 Type checking passes: `npm run typecheck`
-- [ ] 2.4 Unit tests pass: `npm test`
+- [x] 2.1 Function tests pass: `npm run test:functions`
+- [x] 2.2 Database tests pass: `npm run test:db`
+- [x] 2.3 Type checking passes: `npm run typecheck`
+- [x] 2.4 Unit tests pass: `npm test`
 
 #### Manual
 
-- [ ] 2.5 A local run of each kind gives sensible results under 150 s (nearby within radius, distinct product models)
-- [ ] 2.6 A run left queued is finished by the sweep and a job_runs row appears
+- [x] 2.5 A local run of each kind gives sensible results under 150 s (nearby within radius, distinct product models)
+- [x] 2.6 A run left queued is finished by the sweep and a job_runs row appears
 
 ### Phase 3: Research on the task screen
 
