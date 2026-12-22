@@ -524,13 +524,13 @@ Both sync like the other task fields.
 
 #### Automated
 
-- [x] 4.1 Function tests pass: `npm run test:functions`
-- [x] 4.2 Database tests pass: `npm run test:db`
-- [x] 4.3 Unit tests pass: `npm test`
-- [x] 4.4 Type checking and lint pass: `npm run typecheck && npx expo lint`
-- [x] 4.5 Web build passes: `npm run build:web`
+- [x] 4.1 Function tests pass: `npm run test:functions` — 83ff364
+- [x] 4.2 Database tests pass: `npm run test:db` — 83ff364
+- [x] 4.3 Unit tests pass: `npm test` — 83ff364
+- [x] 4.4 Type checking and lint pass: `npm run typecheck && npx expo lint` — 83ff364
+- [x] 4.5 Web build passes: `npm run build:web` — 83ff364
 
 #### Manual
 
-- [x] 4.6 Boiler and kettle captures show Research this? with the right kind; Call mum shows nothing
-- [x] 4.7 Dismiss hides the suggestion for good; Research from the suggestion starts the right kind
+- [x] 4.6 Boiler and kettle captures show Research this? with the right kind; Call mum shows nothing — 83ff364
+- [x] 4.7 Dismiss hides the suggestion for good; Research from the suggestion starts the right kind — 83ff364
