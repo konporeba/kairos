@@ -368,28 +368,28 @@ Within Supabase Free: one function invocation per tool call (far below 500k/mont
 
 #### Automated
 
-- [x] 3.1 Function tests pass (tools, validation, cap, repeat copy, auth rejection): `npm run test:functions`
-- [x] 3.2 Unit tests pass, including the recurrence copy guard: `npm test`
-- [x] 3.3 Database tests still pass: `npm run test:db`
-- [x] 3.4 Lint and typecheck pass
+- [x] 3.1 Function tests pass (tools, validation, cap, repeat copy, auth rejection): `npm run test:functions` — 9f089fc
+- [x] 3.2 Unit tests pass, including the recurrence copy guard: `npm test` — 9f089fc
+- [x] 3.3 Database tests still pass: `npm run test:db` — 9f089fc
+- [x] 3.4 Lint and typecheck pass — 9f089fc
 
 #### Manual
 
-- [x] 3.5 Claude Code against local `kairos-mcp`: list, create, override owner date, complete repeat, delete with subtasks
-- [x] 3.6 Owner app token gets 401
-- [x] 3.7 Created tasks are sorted without overwriting tool-set fields
+- [x] 3.5 Claude Code against local `kairos-mcp`: list, create, override owner date, complete repeat, delete with subtasks — 9f089fc
+- [x] 3.6 Owner app token gets 401 — 9f089fc
+- [x] 3.7 Created tasks are sorted without overwriting tool-set fields — 9f089fc
 
 ### Phase 4: App control, grouped undo, docs
 
 #### Automated
 
-- [ ] 4.1 Unit tests pass (`agentBatches`, labels, batch undo incl. subtasks): `npm test`
-- [ ] 4.2 Lint, typecheck and web build pass
-- [ ] 4.3 All database and function tests pass
+- [x] 4.1 Unit tests pass (`agentBatches`, labels, batch undo incl. subtasks): `npm test`
+- [x] 4.2 Lint, typecheck and web build pass
+- [x] 4.3 All database and function tests pass
 
 #### Manual
 
-- [ ] 4.4 AI activity groups a tool's call; Undo all works and keeps changed-since fields
-- [ ] 4.5 Undo of a tool's delete restores task and subtasks
-- [ ] 4.6 Account lists the tool with last used; Disconnect cuts it off
-- [ ] 4.7 Both screens fit and read well on the iPhone Home Screen app
+- [x] 4.4 AI activity groups a tool's call; Undo all works and keeps changed-since fields
+- [x] 4.5 Undo of a tool's delete restores task and subtasks
+- [x] 4.6 Account lists the tool with last used; Disconnect cuts it off
+- [x] 4.7 Both screens fit and read well on the iPhone Home Screen app

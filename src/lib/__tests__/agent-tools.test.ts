@@ -1,0 +1,74 @@
+// S-18: connected AI tools on Account, and how AI tool calls read in AI activity.
+import { agentBatch, agentSummary, type AiChange, canUndo, describeValue, fieldLabel, isAgentGroup, recentApplied, withDeletedSubtasks } from '@/lib/ai-changes';
+import { mcpUrl, mergeTools } from '@/lib/agent-tools';
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/supabase-env', () => ({ supabaseEnv: () => ({ url: 'https://abc.supabase.co/', anonKey: 'k' }) }));
+
+
+const change = (id: string, extra: Partial<AiChange> = {}): AiChange => ({
+  id, rowId: 'r1', field: 'due_date', before: '2027-01-12', after: '2027-01-15', confidence: null, model: 'agent', kind: 'applied',
+  status: 'active', batchId: 'b1', createdAt: '2027-01-10T09:00:00Z', clientId: 'tool-1', clientName: 'Claude Code', fieldEditedAt: {}, fieldSource: {},
+  ...extra,
+});
+
+describe('connected AI tools', () => {
+  it('the MCP address is the project URL plus the function', () => {
+    expect(mcpUrl()).toBe('https://abc.supabase.co/functions/v1/kairos-mcp');
+  });
+
+  it('merges grants with their last use, most recently used first', () => {
+    const tools = mergeTools(
+      [
+        { client: { id: 'a', name: 'Claude Code' }, granted_at: '2027-01-01T00:00:00Z' },
+        { client: { id: 'b', name: ' ' }, granted_at: '2027-01-05T00:00:00Z' },
+        { client: { id: 'c', name: 'Cursor' }, granted_at: '2027-01-02T00:00:00Z' },
+      ],
+      [
+        { client_id: 'a', client_name: 'Claude Code', last_used_at: '2027-01-09T00:00:00Z' },
+        { client_id: 'b', client_name: 'claude.ai', last_used_at: '2027-01-08T00:00:00Z' },
+        { client_id: 'gone', client_name: 'Revoked', last_used_at: '2027-01-10T00:00:00Z' },
+      ],
+    );
+    expect(tools.map((t) => [t.name, t.lastUsedAt !== null])).toEqual([['Claude Code', true], ['claude.ai', true], ['Cursor', false]]);
+  });
+});
+
+describe('AI tool calls in AI activity', () => {
+  it('a tool call is one group across tasks, named after the tool', () => {
+    const groups = recentApplied([change('1'), change('2', { rowId: 'r2' }), change('3', { batchId: 'sort', clientId: null, clientName: null })]);
+    const agent = groups.find(isAgentGroup)!;
+    expect(agent.map((c) => c.id)).toEqual(['1', '2']);
+    expect(agentSummary(agentBatch(agent))).toBe('changed 2 tasks');
+    expect(groups.filter(isAgentGroup)).toHaveLength(1);
+  });
+
+  it('summaries say what the call did', () => {
+    expect(agentSummary(agentBatch([change('1', { field: 'created' })]))).toBe('created a task');
+    expect(agentSummary(agentBatch([change('1', { field: 'deleted_at' }), change('2', { rowId: 'r2', field: 'deleted_at' })]))).toBe('deleted 2 tasks');
+    expect(agentSummary(agentBatch([change('1', { field: 'completed_at' }), change('2', { field: 'created', rowId: 'r2' })]))).toBe('changed 2 tasks');
+  });
+
+  it('undoing a deleted task covers the subtasks deleted in the same call, not others', () => {
+    const changes = [
+      change('p', { rowId: 'parent', field: 'deleted_at' }),
+      change('s', { rowId: 'sub', field: 'deleted_at' }),
+      change('x', { rowId: 'other-sub', field: 'deleted_at', batchId: 'b2' }),
+    ];
+    const tasks = [{ id: 'parent', parentId: null }, { id: 'sub', parentId: 'parent' }, { id: 'other-sub', parentId: 'parent' }];
+    expect(withDeletedSubtasks(['p'], changes, tasks).sort()).toEqual(['p', 's']);
+  });
+
+  it('labels the fields tools change', () => {
+    expect(fieldLabel('start_time')).toBe('Start time');
+    expect(describeValue('start_time', '09:30:00', [], [])).toBe('09:30');
+    expect(describeValue('duration_minutes', 45, [], [])).toBe('45 min');
+    expect(describeValue('completed_at', '2027-01-10T09:00:00Z', [], [])).toBe('Done');
+    expect(describeValue('deleted_at', null, [], [])).toBe('Not deleted');
+  });
+
+  it("the app's own AI keeps its rule: any owner field means it was worked on", () => {
+    const task = { deletedAt: null, completedAt: null, fieldSource: { title: 'owner' }, fieldEditedAt: { title: 'x', captured_at: 'x' }, capturedAt: 'x' };
+    expect(canUndo(change('m', { field: 'created', clientId: null }), task as never)).toBe(false);
+    expect(canUndo(change('t', { field: 'created' }), task as never)).toBe(true);
+  });
+});

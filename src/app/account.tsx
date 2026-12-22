@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ConnectedTools } from '@/components/connected-tools';
 import { useLockGate } from '@/components/lock-gate';
 import { FollowUpTime } from '@/components/follow-up-time';
 import { ReminderDevices } from '@/components/reminder-devices';
@@ -136,6 +137,8 @@ export default function AccountScreen() {
           </ThemedText>
         </Pressable>
 
+        <ConnectedTools />
+
         <ScheduledJobs />
 
         <WorkHours />
@@ -146,7 +149,7 @@ export default function AccountScreen() {
           style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
           <ThemedText type="smallBold">AI activity</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            What the AI changed and suggests, with Undo
+            What the AI and your AI tools changed, and what the AI suggests, with Undo
           </ThemedText>
         </Pressable>
 

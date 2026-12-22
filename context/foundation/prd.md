@@ -87,6 +87,7 @@ timeline_budget:
   > Socrates: Counter-argument accepted: "urgency/importance is personal". Resolution: AI learns from corrections; assigned priority is always visible and easy to change.
 - FR-008: Owner's AI tools can read, create, update, complete and plan tasks on the owner's behalf; every AI change is logged and can be undone. Priority: must-have
   > Socrates: Counter-argument accepted: "a misbehaving agent can wreck data". Resolution: every AI change logged and undoable.
+  > Planned 2026-12-22 (S-18): the owner chose a remote MCP server with OAuth sign-in. A tool acts as the owner, so it may change a date, list or priority the owner set; each change is logged with the tool's name and can be undone one field or one whole call at a time. Tools may also delete tasks (undoable), schedule them and read the day plan, but only change tasks, at most 50 per call. The owner sees and disconnects tools on Account.
 - FR-009: Owner can ask the AI to break a task into concrete subtasks, shown as a proposal the owner edits before saving. Priority: must-have
   > Socrates: Counter-argument accepted: "generic steps add clutter". Resolution: on request only, presented as an editable proposal.
 - FR-010: Owner can chat with their tasks in the app — ask questions and request changes or updates; the AI works out whether the owner means a specific task or a group of tasks and applies the requested modifications (logged and undoable per FR-008); when it is not confident which tasks are meant, it asks. Priority: must-have
