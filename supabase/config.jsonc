@@ -187,7 +187,8 @@
     "enabled": true,
     // The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
     // in emails.
-    "site_url": "http://127.0.0.1:3000",
+    // Local: the Expo web dev server (npm run web), where the OAuth consent screen lives (S-18).
+    "site_url": "http://localhost:8081",
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
@@ -442,18 +443,25 @@
     },
 
     // OAuth server configuration
+    // S-18: the owner's AI tools sign in through Supabase Auth's OAuth 2.1 server and reach
+    // Kairos only through kairos-mcp. MCP clients register themselves (dynamic registration).
+    // Hosted: the same settings are set in the dashboard (Authentication → OAuth Server).
     "oauth_server": {
       // Enable OAuth server functionality
-      "enabled": false,
+      "enabled": true,
       // Path for OAuth consent flow UI
       "authorization_url_path": "/oauth/consent",
       // Allow dynamic client registration
-      "allow_dynamic_registration": false
+      "allow_dynamic_registration": true
     }
   },
 
   // Every function checks its callers itself (the owner's JWT or the cron secret header).
   "functions": {
+    // S-18: MCP server for the owner's AI tools; checks for an OAuth tool token itself.
+    "kairos-mcp": {
+      "verify_jwt": false
+    },
     "ai-sort": {
       "verify_jwt": false
     },

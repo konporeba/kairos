@@ -2005,3 +2005,55 @@ describe('Projects and goals (S-25)', () => {
     sync.stop();
   });
 });
+
+describe('AI tool changes in the AI log (S-18)', () => {
+  const PARENT = uuidOf(961);
+  const CHILD = uuidOf(962);
+  const MADE = uuidOf(963);
+  const BATCH = uuidOf(964);
+  const AT = '2026-12-14T09:00:00.000Z';
+  const DELETED = '2026-12-14T09:30:00.000+00:00';
+  const task = (id: string, extra: Partial<Task> = {}): Task => ({
+    id, title: `task ${id}`, rawInput: `task ${id}`, dueDate: null, dueTime: null,
+    important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null, listId: null, tagIds: [],
+    parentId: null, checklist: [], keywords: [], completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [],
+    repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null,
+    meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, capturedAt: AT,
+    fieldEditedAt: { title: AT, raw_input: AT, captured_at: AT }, fieldSource: { title: 'owner', raw_input: 'owner', captured_at: 'owner' },
+    ...extra,
+  });
+  const log = (id: string, rowId: string, field: string, before: unknown, after: unknown): AiChange => ({
+    id, rowId, field, before, after, confidence: null, model: 'agent', kind: 'applied', status: 'active', batchId: BATCH,
+    createdAt: AT, clientId: 'tool-1', clientName: 'Claude Code', fieldEditedAt: {}, fieldSource: {},
+  });
+
+  async function withLog(tasks: Task[], changes: AiChange[]) {
+    const store = createLocalStore(memoryKeyValue());
+    await store.saveRows(OWNER, 'task', tasks, '2026-12-14T09:40:00.000Z');
+    await store.saveRows(OWNER, 'ai_change', changes, '2026-12-14T09:40:00.000Z');
+    const server = fakeApi();
+    server.setSession(false);
+    let n = 0;
+    const sync = createSyncEngine({ ownerId: OWNER, store, api: server.api, now: () => new Date(2026, 11, 14, 10, 0), newId: () => `c-${++n}` });
+    await sync.ready;
+    return sync;
+  }
+
+  it('undoing a task a tool deleted also brings back the subtasks the same call deleted', async () => {
+    const sync = await withLog(
+      [task(PARENT, { deletedAt: DELETED }), task(CHILD, { parentId: PARENT, deletedAt: DELETED })],
+      [log('d1', PARENT, 'deleted_at', null, DELETED), log('d2', CHILD, 'deleted_at', null, DELETED)],
+    );
+    expect(await sync.undoAi(['d1'])).toEqual({ undone: ['d1', 'd2'], changedSince: [], deletedTaskIds: [] });
+    expect(sync.getState().tasks.map((t) => [t.id, t.deletedAt])).toEqual([[PARENT, null], [CHILD, null]]);
+  });
+
+  it('a task a tool created can be undone until someone edits it; the AI sort does not count', async () => {
+    const sorted = task(MADE, { listId: uuidOf(801), fieldEditedAt: { title: AT, raw_input: AT, captured_at: AT, list_id: '2026-12-14T09:01:00.000Z' }, fieldSource: { title: 'owner', raw_input: 'owner', captured_at: 'owner', list_id: 'ai' } });
+    const created = log('c1', MADE, 'created', null, { title: 'task' });
+    expect((await (await withLog([sorted], [created])).undoAi(['c1'])).deletedTaskIds).toEqual([MADE]);
+
+    const edited = task(MADE, { title: 'renamed', fieldEditedAt: { title: '2026-12-14T09:20:00.000Z', raw_input: AT, captured_at: AT } });
+    expect(await (await withLog([edited], [created])).undoAi(['c1'])).toEqual({ undone: [], changedSince: ['c1'], deletedTaskIds: [] });
+  });
+});

@@ -19,7 +19,7 @@ import type { ReportTakeaway } from '@/lib/report-takeaways';
 import { type WeeklyReview, type WeeklyReviewFields, weeklyReviewId } from '@/lib/weekly-reviews';
 import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
 import type { Declined } from '@/lib/ai-preview';
-import { acceptedValue, type AiChange, canUndo, isCreated, KEEP_FIELD, suggestionFresh } from '@/lib/ai-changes';
+import { acceptedValue, type AiChange, canUndo, isCreated, KEEP_FIELD, suggestionFresh, withDeletedSubtasks } from '@/lib/ai-changes';
 import { type Ignore, parseCapture } from '@/lib/capture-parser';
 import { emptyRows, ENTITIES, ENTITY_NAMES, type EntityRows } from '@/lib/entities';
 import type { FetchState, LocalStore, QuarantinedChange } from '@/lib/local-store-core';
@@ -1110,10 +1110,12 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
      * (the task no longer shows the AI's value) is left as it is and reported in `changedSince`.
      * A task the AI created (S-12, field 'created') is deleted, as the owner's edit, unless the
      * owner has worked on it since (then it is "changed since"); its other AI fields need no undo
-     * then. `deletedTaskIds`: the tasks deleted, for a restore.
+     * then. `deletedTaskIds`: the tasks deleted, for a restore. Undoing a task an AI tool deleted
+     * (S-18) also brings back the subtasks the same call deleted with it.
      */
-    async undoAi(changeIds: string[]): Promise<{ undone: string[]; changedSince: string[]; deletedTaskIds: string[] }> {
+    async undoAi(requested: string[]): Promise<{ undone: string[]; changedSince: string[]; deletedTaskIds: string[] }> {
       await ready;
+      const changeIds = withDeletedSubtasks(requested, visible.ai_change, visible.task);
       const undone: string[] = [];
       const changedSince: string[] = [];
       const byTask = new Map<string, Record<string, unknown>>();

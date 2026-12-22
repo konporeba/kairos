@@ -11,14 +11,18 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  agentBatch,
+  agentSummary,
   type AiChange,
   canUndo,
   describeValue,
   fieldLabel,
+  isAgentGroup,
   isCreated,
   isMeetingSuggestion,
   pendingSuggestions,
   recentApplied,
+  undoNote,
 } from '@/lib/ai-changes';
 import { noteLabel } from '@/lib/meeting-notes';
 import { type AiLearning, fetchAiLearning, groupLabel } from '@/lib/ai-api';
@@ -80,9 +84,38 @@ export default function AiActivityScreen() {
   /** One logged change as a line: a created task by its title, a field as before → after. */
   const lineOf = (c: AiChange) =>
     isCreated(c) ? `Task: ${value(c, c.after)}` : `${fieldLabel(c.field)}: ${value(c, c.before)} → ${value(c, c.after)}`;
+  /** A line of an AI tool's call (S-18): it spans tasks, so each line names its task. */
+  const agentLineOf = (c: AiChange) => (isCreated(c) ? `Created ${value(c, c.after)}` : `${titleOf(c)} · ${lineOf(c)}`);
+  /** Undo or why not, for one logged change. */
+  const statusOf = (c: AiChange) => {
+    if (undoable(c)) return null;
+    const target = taskById.get(c.rowId);
+    return STATUS_LABEL[c.status] ?? (isCreated(c) && (!target || target.deletedAt) ? 'Deleted' : 'Changed since');
+  };
+  const changeRow = (c: AiChange, text: string) => {
+    const status = statusOf(c);
+    return (
+      <View key={c.id} style={styles.row}>
+        <ThemedText type="small" style={styles.grow}>
+          {text}
+        </ThemedText>
+        {status ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {status}
+          </ThemedText>
+        ) : (
+          <Pressable role="button" accessibilityLabel={`Undo ${fieldLabel(c.field)}`} onPress={() => void undo([c.id])}>
+            <ThemedText type="smallBold" style={{ color: theme.accent }}>
+              Undo
+            </ThemedText>
+          </Pressable>
+        )}
+      </View>
+    );
+  };
 
   async function undo(ids: string[]) {
-    const { changedSince, deletedTaskIds } = await undoAi(ids);
+    const { undone, changedSince, deletedTaskIds } = await undoAi(ids);
     // A deleted task (one the AI made from a meeting) can be put back.
     if (deletedTaskIds.length > 0) {
       const n = deletedTaskIds.length;
@@ -90,11 +123,7 @@ export default function AiActivityScreen() {
         for (const id of deletedTaskIds) void restore(id);
       });
     }
-    setNote(
-      changedSince.length > 0
-        ? `${changedSince.length === 1 ? 'One field was' : `${changedSince.length} fields were`} changed since, so ${changedSince.length === 1 ? 'it was' : 'they were'} left as ${changedSince.length === 1 ? 'it is' : 'they are'}.`
-        : null,
-    );
+    setNote(undoNote(ids.length, undone.length, changedSince.length));
   }
 
   return (
@@ -108,7 +137,7 @@ export default function AiActivityScreen() {
         <ThemedView style={styles.header}>
           <ThemedText type="subtitle">AI activity</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            What the AI changed and suggests. Undo puts a field back and keeps the AI away from it.
+            What the AI and your AI tools changed, and what the AI suggests. Undo puts a field back and keeps the AI away from it.
           </ThemedText>
         </ThemedView>
 
@@ -166,6 +195,29 @@ export default function AiActivityScreen() {
           ) : (
             groups.map((group) => {
               const open = group.filter(undoable);
+              if (isAgentGroup(group)) {
+                const batch = agentBatch(group);
+                return (
+                  <View key={batch.batchId} style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+                    <View style={styles.row}>
+                      <ThemedText type="smallBold" style={styles.grow}>
+                        {batch.clientName} · {agentSummary(batch)}
+                      </ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {when(batch.createdAt)}
+                      </ThemedText>
+                    </View>
+                    {group.map((c) => changeRow(c, agentLineOf(c)))}
+                    {open.length > 1 ? (
+                      <Pressable role="button" onPress={() => void undo(open.map((c) => c.id))}>
+                        <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                          Undo all {open.length}
+                        </ThemedText>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                );
+              }
               return (
                 <View key={group[0].batchId ?? group[0].id} style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
                   <View style={styles.row}>
@@ -176,30 +228,7 @@ export default function AiActivityScreen() {
                       {when(group[0].createdAt)}
                     </ThemedText>
                   </View>
-                  {group.map((c) => {
-                    const target = taskById.get(c.rowId);
-                    const status = undoable(c)
-                      ? null
-                      : (STATUS_LABEL[c.status] ?? (isCreated(c) && (!target || target.deletedAt) ? 'Deleted' : 'Changed since'));
-                    return (
-                      <View key={c.id} style={styles.row}>
-                        <ThemedText type="small" style={styles.grow}>
-                          {lineOf(c)}
-                        </ThemedText>
-                        {status ? (
-                          <ThemedText type="small" themeColor="textSecondary">
-                            {status}
-                          </ThemedText>
-                        ) : (
-                          <Pressable role="button" accessibilityLabel={`Undo ${fieldLabel(c.field)}`} onPress={() => void undo([c.id])}>
-                            <ThemedText type="smallBold" style={{ color: theme.accent }}>
-                              Undo
-                            </ThemedText>
-                          </Pressable>
-                        )}
-                      </View>
-                    );
-                  })}
+                  {group.map((c) => changeRow(c, lineOf(c)))}
                   {open.length > 1 ? (
                     <Pressable role="button" onPress={() => void undo(open.map((c) => c.id))}>
                       <ThemedText type="smallBold" style={{ color: theme.accent }}>

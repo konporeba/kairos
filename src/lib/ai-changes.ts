@@ -27,6 +27,9 @@ export type AiChange = {
   /** One AI run on one task (fields changed together). */
   batchId: string | null;
   createdAt: string;
+  /** The AI tool that made this change (S-18, kairos-mcp); null for the app's own AI. */
+  clientId?: string | null;
+  clientName?: string | null;
   fieldEditedAt: Record<string, string>;
   fieldSource: Record<string, Source>;
 };
@@ -43,6 +46,8 @@ type AiChangeRow = {
   status: AiChangeStatus;
   batch_id: string | null;
   created_at: string;
+  client_id?: string | null;
+  client_name?: string | null;
   field_edited_at: Record<string, string> | null;
   field_source: Record<string, Source> | null;
 };
@@ -53,7 +58,7 @@ export const aiChangeEntity: EntityDef<AiChange> = {
   name: 'ai_change',
   table: 'ai_changes',
   columns:
-    'id, row_id, field, before, after, confidence, model, kind, status, batch_id, created_at, field_edited_at, field_source, updated_at',
+    'id, row_id, field, before, after, confidence, model, kind, status, batch_id, created_at, client_id, client_name, field_edited_at, field_source, updated_at',
   fromRow(raw: ServerRow) {
     const row = raw as AiChangeRow;
     return {
@@ -68,6 +73,8 @@ export const aiChangeEntity: EntityDef<AiChange> = {
       status: row.status,
       batchId: row.batch_id ?? null,
       createdAt: row.created_at,
+      clientId: row.client_id ?? null,
+      clientName: row.client_name ?? null,
       fieldEditedAt: row.field_edited_at ?? {},
       fieldSource: row.field_source ?? {},
     };
@@ -135,6 +142,20 @@ const FIELD_LABELS: Record<string, string> = {
   keywords: 'Keywords',
   research_hint: 'Research',
   due_date: 'Due date',
+  due_time: 'Due time',
+  start_date: 'Start date',
+  start_time: 'Start time',
+  duration_minutes: 'Duration',
+  project_id: 'Project',
+  parent_id: 'Subtask of',
+  checklist: 'Checklist',
+  board_status: 'Board',
+  follow_up_on: 'Follow up on',
+  repeat_rule: 'Repeat',
+  repeat_from: 'Repeat from',
+  reminders: 'Reminders',
+  completed_at: 'Completed',
+  deleted_at: 'Deleted',
   created: 'Created',
   keep: 'Keep',
   waiting_for: 'Waiting for',
@@ -169,7 +190,26 @@ export function describeValue(
     case 'research_hint':
       return value === 'nearby' ? 'Places nearby' : value === 'products' ? 'Products to buy' : value === 'topic' ? 'Find out how' : 'Not suggested';
     case 'due_date':
+    case 'start_date':
+    case 'follow_up_on':
       return typeof value === 'string' ? dayLabel(value) : 'No date';
+    case 'due_time':
+    case 'start_time':
+      return typeof value === 'string' ? value.slice(0, 5) : 'No time';
+    case 'duration_minutes':
+      return typeof value === 'number' ? `${value} min` : 'None';
+    case 'completed_at':
+      return value ? 'Done' : 'Open';
+    case 'deleted_at':
+      return value ? 'Deleted' : 'Not deleted';
+    case 'checklist':
+      return Array.isArray(value) ? `${value.length} item${value.length === 1 ? '' : 's'}` : 'None';
+    case 'board_status':
+      return value === 'doing' ? 'Doing' : 'To do';
+    case 'parent_id':
+      return typeof value === 'string' ? 'Another task' : 'None';
+    case 'project_id':
+      return typeof value === 'string' ? 'A project' : 'None';
     case 'created': {
       const title = typeof value === 'object' && value !== null ? (value as { title?: unknown }).title : null;
       return typeof title === 'string' ? `“${title}”` : 'Not there';
@@ -201,13 +241,28 @@ export function untouchedByOwner(task: Task, hasLiveSubtasks: boolean): boolean 
 }
 
 /**
+ * Whether a task an AI tool created (S-18) is still as the tool made it. A tool acts as the
+ * owner, so its fields are the owner's: "untouched" means no field was edited after the capture
+ * itself (every field it set is stamped with captured_at's stamp; the AI sort's are the AI's).
+ */
+export function untouchedSinceCreated(task: Task, hasLiveSubtasks: boolean): boolean {
+  if (task.deletedAt || task.completedAt || hasLiveSubtasks) return false;
+  const captured = Date.parse(task.fieldEditedAt.captured_at ?? task.capturedAt);
+  return Object.entries(task.fieldSource).every(
+    ([field, source]) => source !== 'owner' || !(Date.parse(task.fieldEditedAt[field] ?? '') > captured),
+  );
+}
+
+/**
  * Whether an applied change can still be undone: active, and the field still shows the AI's
  * value. A task the AI created can be undone (deleted) while the owner has not worked on it
- * (`hasLiveSubtasks`: whether it has subtasks, which only the owner adds).
+ * (`hasLiveSubtasks`: whether it has subtasks, which only the owner adds); one an AI tool
+ * created, while no one has edited it since (S-18).
  */
 export function canUndo(change: AiChange, task: Task | undefined, hasLiveSubtasks = false): boolean {
   if (isCreated(change)) {
-    return change.kind === 'applied' && change.status === 'active' && task !== undefined && untouchedByOwner(task, hasLiveSubtasks);
+    const untouched = change.clientId ? untouchedSinceCreated : untouchedByOwner;
+    return change.kind === 'applied' && change.status === 'active' && task !== undefined && untouched(task, hasLiveSubtasks);
   }
   return (
     !isRollover(change) &&
@@ -258,6 +313,51 @@ export function recentApplied(changes: AiChange[]): AiChange[][] {
   return [...groups.values()];
 }
 
+/** One AI tool call (S-18): its changes across tasks, newest first. */
+export type AgentBatch = { batchId: string; clientName: string; createdAt: string; changes: AiChange[]; taskIds: string[] };
+
+/** Whether a group from `recentApplied` is one AI tool call (not the app's own AI). */
+export function isAgentGroup(group: AiChange[]): boolean {
+  return group.length > 0 && Boolean(group[0].clientId);
+}
+
+/** An AI tool call's group as the AI activity list shows it: who, when, and the tasks it touched. */
+export function agentBatch(group: AiChange[]): AgentBatch {
+  const taskIds = [...new Set(group.map((c) => c.rowId))];
+  return {
+    batchId: group[0].batchId ?? group[0].id,
+    clientName: group[0].clientName ?? 'AI tool',
+    createdAt: group[0].createdAt,
+    changes: group,
+    taskIds,
+  };
+}
+
+/** "changed 14 tasks", "created 2 tasks", "deleted a task", … for a batch's heading. */
+export function agentSummary(batch: AgentBatch): string {
+  const kinds = new Set(batch.changes.map((c) => (isCreated(c) ? 'created' : c.field === 'deleted_at' ? 'deleted' : c.field === 'completed_at' ? 'completed' : 'changed')));
+  const verb = kinds.size === 1 ? [...kinds][0] : 'changed';
+  const n = batch.taskIds.length;
+  return `${verb} ${n === 1 ? 'a task' : `${n} tasks`}`;
+}
+
+/**
+ * The change ids an undo of `ids` covers: undoing a deleted task brings back the subtasks the
+ * same call deleted with it (S-18), as Undo after a delete in the app does.
+ */
+export function withDeletedSubtasks(ids: string[], changes: AiChange[], tasks: Pick<Task, 'id' | 'parentId'>[]): string[] {
+  const parentOf = new Map(tasks.map((t) => [t.id, t.parentId]));
+  const out = new Set(ids);
+  for (const id of ids) {
+    const change = changes.find((c) => c.id === id);
+    if (!change || change.field !== 'deleted_at' || change.batchId === null) continue;
+    for (const c of changes) {
+      if (c.batchId === change.batchId && c.field === 'deleted_at' && parentOf.get(c.rowId) === change.rowId) out.add(c.id);
+    }
+  }
+  return [...out];
+}
+
 /**
  * The value accepting a suggestion writes: tags are added to the task's current tags (the AI's
  * additions, not its old snapshot of the whole set: review F2); other fields take the suggestion.
@@ -267,4 +367,15 @@ export function acceptedValue(change: AiChange, task: Task): unknown {
   const before = new Set(Array.isArray(change.before) ? (change.before as string[]) : []);
   const added = (Array.isArray(change.after) ? (change.after as string[]) : []).filter((id) => !before.has(id));
   return [...new Set([...task.tagIds, ...added])];
+}
+
+/**
+ * The line shown after an undo. Undo all (several changes) says how many were undone, and how
+ * many were left because the owner changed them since: "Undid 12 · 2 changed since, left as they are".
+ */
+export function undoNote(requested: number, undone: number, changedSince: number): string | null {
+  const left = changedSince === 1 ? '1 changed since, left as it is' : `${changedSince} changed since, left as they are`;
+  if (requested > 1) return changedSince > 0 ? `Undid ${undone} · ${left}` : `Undid ${undone}`;
+  if (changedSince === 0) return null;
+  return 'This was changed since, so it was left as it is.';
 }

@@ -7,59 +7,13 @@
 // verify_jwt is off for this function (supabase/config.jsonc); callers are checked here.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
 
-import { adminClient, AI_TAG_LIMIT, CORS, json, ownerOf, sameSecret, today } from '../_shared/http.ts';
-import { callJev, type Named } from '../_shared/jev.ts';
-import { createClaude, tidyTask } from '../_shared/claude.ts';
-import { bandsFrom, type SortDeps, sortOwnerTasks, sweepRun, type TaskRow } from './sort.ts';
+import { adminClient, CORS, json, ownerOf, sameSecret } from '../_shared/http.ts';
+import { deps } from './deps.ts';
+import { sortOwnerTasks, sweepRun } from './sort.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_IDS = 50;
 const SWEEP_LIMIT = 20;
-const TASK_COLUMNS = 'id,title,raw_input,due_date,list_id,tag_ids,important,urgent,keywords,research_hint,research_dismissed_at,completed_at,field_source,field_edited_at';
-
-function deps(db: SupabaseClient): SortDeps {
-  let claude: ReturnType<typeof createClaude> | undefined;
-  const check = <T>({ data, error }: { data: T; error: { message: string } | null }, what: string): T => {
-    if (error) throw new Error(`${what}: ${error.message}`);
-    return data;
-  };
-  return {
-    async claim(owner, ids, force, limit) {
-      const result = await db.rpc('claim_ai_sort', { p_owner: owner, p_ids: ids, p_force: force, p_limit: limit }).select(TASK_COLUMNS);
-      return check(result, 'claim tasks') as unknown as TaskRow[];
-    },
-    async context(owner) {
-      const [lists, tags, thresholds, settings] = await Promise.all([
-        db.from('lists').select('id,name').eq('owner_id', owner).is('deleted_at', null).order('name'),
-        db.rpc('ai_sort_tags', { p_owner: owner, p_limit: AI_TAG_LIMIT }),
-        db.from('ai_thresholds').select('field_group,auto_at,suggest_at').eq('owner_id', owner),
-        db.from('owner_settings').select('time_zone').eq('owner_id', owner).maybeSingle(),
-      ]);
-      return {
-        lists: check(lists, 'read lists') as Named[],
-        tags: (check(tags, 'read tags') ?? []) as Named[],
-        bands: bandsFrom(check(thresholds, 'read thresholds') ?? []),
-        timeZone: (settings.data as { time_zone?: string } | null)?.time_zone ?? undefined,
-      };
-    },
-    jev: (body) => callJev(Deno.env.get('TYPESAFE_API_KEY'), body),
-    async tidy(input) {
-      claude ??= createClaude(Deno.env.get('ANTHROPIC_API_KEY'));
-      return await tidyTask(claude, input);
-    },
-    async apply(owner, taskId, decisions, batch) {
-      check(await db.rpc('apply_ai_sort', { p_owner: owner, p_task: taskId, p_decisions: decisions, p_batch: batch }), 'save AI changes');
-    },
-    async finish(owner, taskId, ok) {
-      check(await db.rpc('finish_ai_sort', { p_owner: owner, p_task: taskId, p_ok: ok }), 'finish sort');
-    },
-    async release(owner, taskIds) {
-      check(await db.rpc('release_ai_sort', { p_owner: owner, p_ids: taskIds }), 'release claims');
-    },
-    today,
-    newId: () => crypto.randomUUID(),
-  };
-}
 
 /**
  * Moves the owner's confidence bars from their latest corrections (migration

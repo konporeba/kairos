@@ -1,0 +1,374 @@
+// kairos-mcp's tools (S-18, FR-008): what the owner's AI tools can do, kept free of I/O so they
+// can be tested with fake dependencies. Reads return trimmed task rows (no change history);
+// every write is one call of public.apply_agent_changes, so one tool call is one batch in the
+// AI change log, undoable from AI activity. A tool acts as the owner.
+import { McpServer } from 'npm:@modelcontextprotocol/server@2.6.0';
+import { z } from 'npm:zod@4.6.7';
+
+import { type RepeatSource, repeatCopy } from './repeat.ts';
+
+/** At most this many tasks changed per call (also enforced by the database). */
+export const MAX_WRITE = 50;
+/** At most this many tasks per read. */
+export const MAX_READ = 100;
+
+/** The task columns tools read. */
+export type TaskRow = RepeatSource & {
+  completed_at: string | null;
+  captured_at: string;
+  board_status: string;
+  follow_up_on: string | null;
+};
+
+export const TASK_COLUMNS =
+  'id,title,raw_input,due_date,due_time,start_date,start_time,duration_minutes,list_id,tag_ids,project_id,parent_id,' +
+  'important,urgent,keywords,checklist,reminders,waiting_for,follow_up_on,board_status,repeat_rule,repeat_from,' +
+  'completed_at,captured_at,field_source';
+
+export type ListFilter = {
+  listId?: string;
+  projectId?: string;
+  tagId?: string;
+  parentId?: string;
+  dueFrom?: string;
+  dueTo?: string;
+  status: 'open' | 'completed' | 'all';
+  offset: number;
+  limit: number;
+};
+
+export type Named = { id: string; name: string };
+export type Containers = { lists: (Named & { folder_id: string | null })[]; folders: Named[]; tags: Named[]; projects: Named[] };
+
+export type DayPlanData = {
+  plan: { task_order: string[]; pins: Record<string, string>; approved_at: string | null; day_off: boolean } | null;
+  meetings: { title: string | null; starts_at: string; ends_at: string }[];
+  settings: Record<string, unknown> | null;
+  tasks: TaskRow[];
+};
+
+export type AgentChange = {
+  op: 'create' | 'update' | 'complete' | 'delete';
+  task_id: string;
+  fields?: Record<string, unknown>;
+  repeat_copy?: unknown;
+};
+export type ApplyResult = { batch_id: string; tasks: TaskRow[]; changes: number; skipped: { task_id: string; op: string; reason: string }[] };
+
+export type ToolDeps = {
+  /** Today (YYYY-MM-DD) in the owner's time zone. */
+  today(): Promise<string>;
+  listTasks(filter: ListFilter): Promise<TaskRow[]>;
+  tasksByIds(ids: string[]): Promise<TaskRow[]>;
+  searchTaskIds(query: string, includeCompleted: boolean, limit: number): Promise<string[]>;
+  containers(): Promise<Containers>;
+  dayPlan(date: string, includeOverdue: boolean): Promise<DayPlanData>;
+  /** public.apply_agent_changes for this owner and tool. */
+  apply(changes: AgentChange[]): Promise<ApplyResult>;
+  /** Hands created tasks to the AI sort (best effort; never throws). */
+  sortCreated(ids: string[]): void;
+  newId(): string;
+};
+
+/** A refusal shown to the AI tool as the tool's error. */
+export class ToolError extends Error {}
+
+// --- Output ---------------------------------------------------------------------------------
+
+/** A task as tools see it: what the owner works with, not the sync bookkeeping. */
+export function publicTask(t: TaskRow) {
+  return {
+    id: t.id,
+    title: t.title,
+    due_date: t.due_date,
+    due_time: t.due_time,
+    start_date: t.start_date,
+    start_time: t.start_time,
+    duration_minutes: t.duration_minutes,
+    important: t.important,
+    urgent: t.urgent,
+    list_id: t.list_id,
+    tag_ids: t.tag_ids ?? [],
+    project_id: t.project_id,
+    parent_id: t.parent_id,
+    keywords: t.keywords ?? [],
+    checklist: t.checklist ?? [],
+    waiting_for: t.waiting_for,
+    follow_up_on: t.follow_up_on,
+    board_status: t.board_status,
+    repeats: t.repeat_rule !== null,
+    completed_at: t.completed_at,
+    captured_at: t.captured_at,
+  };
+}
+
+// --- Input ----------------------------------------------------------------------------------
+
+const id = z.guid();
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date as YYYY-MM-DD');
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/, 'a time as HH:MM');
+
+/** Task fields a tool may set: the same as the database allows (AGENT_FIELDS), minus repeats and reminders. */
+const taskFields = {
+  title: z.string().trim().min(1).max(500).optional(),
+  due_date: day.nullable().optional().describe('Due day (YYYY-MM-DD); null clears it (and its time).'),
+  due_time: time.nullable().optional().describe('Due time (HH:MM, owner\'s time zone); needs a due date.'),
+  start_date: day.nullable().optional().describe('The day to work on it (time-blocking).'),
+  start_time: time.nullable().optional().describe('Start time on start_date: the day plan keeps it fixed there.'),
+  duration_minutes: z.int().min(1).max(1440).nullable().optional(),
+  important: z.boolean().nullable().optional().describe('Eisenhower importance; null = not marked.'),
+  urgent: z.boolean().nullable().optional().describe('Eisenhower urgency; null = decided by the due date.'),
+  list_id: id.nullable().optional().describe('A list from list_containers; null = Inbox.'),
+  tag_ids: z.array(id).max(50).optional(),
+  project_id: id.nullable().optional(),
+  parent_id: id.nullable().optional().describe('Makes it a subtask of that task.'),
+  keywords: z.array(z.string().max(100)).max(50).optional(),
+  checklist: z.array(z.object({ text: z.string().min(1).max(500), done: z.boolean() })).max(100).optional(),
+  board_status: z.enum(['todo', 'doing']).optional(),
+  waiting_for: z.string().max(200).nullable().optional().describe('Who the owner is waiting on; null ends waiting.'),
+  follow_up_on: day.nullable().optional().describe('When to follow up with waiting_for.'),
+};
+
+const createSchema = z.object({
+  tasks: z
+    .array(z.object({ ...taskFields, title: z.string().trim().min(1).max(500) }))
+    .min(1)
+    .max(MAX_WRITE),
+});
+const updateSchema = z.object({
+  changes: z
+    .array(z.object({ task_id: id, fields: z.object(taskFields).refine((f) => Object.keys(f).length > 0, 'fields must not be empty') }))
+    .min(1)
+    .max(MAX_WRITE),
+});
+const idsSchema = z.object({ task_ids: z.array(id).min(1).max(MAX_WRITE) });
+
+const listSchema = z.object({
+  status: z.enum(['open', 'completed', 'all']).default('open'),
+  list_id: id.optional(),
+  project_id: id.optional(),
+  tag_id: id.optional(),
+  parent_id: id.optional().describe('Only the subtasks of this task.'),
+  due_from: day.optional(),
+  due_to: day.optional(),
+  limit: z.int().min(1).max(MAX_READ).default(50),
+  cursor: z.string().regex(/^\d+$/).optional().describe('next_cursor from the previous page.'),
+});
+const searchSchema = z.object({
+  query: z.string().trim().min(2).max(200),
+  include_completed: z.boolean().default(false),
+  limit: z.int().min(1).max(MAX_READ).default(50),
+});
+const getSchema = z.object({ task_id: id });
+const dayPlanSchema = z.object({ date: day.optional().describe("Defaults to today in the owner's time zone.") });
+
+// --- Handlers -------------------------------------------------------------------------------
+
+export async function listTasks(deps: ToolDeps, args: z.infer<typeof listSchema>) {
+  const offset = args.cursor ? Number(args.cursor) : 0;
+  const rows = await deps.listTasks({
+    listId: args.list_id,
+    projectId: args.project_id,
+    tagId: args.tag_id,
+    parentId: args.parent_id,
+    dueFrom: args.due_from,
+    dueTo: args.due_to,
+    status: args.status,
+    offset,
+    limit: args.limit + 1,
+  });
+  const page = rows.slice(0, args.limit);
+  return { tasks: page.map(publicTask), next_cursor: rows.length > args.limit ? String(offset + args.limit) : null };
+}
+
+export async function searchTasks(deps: ToolDeps, args: z.infer<typeof searchSchema>) {
+  const ids = await deps.searchTaskIds(args.query, args.include_completed, args.limit);
+  const rows = new Map((await deps.tasksByIds(ids)).map((t) => [t.id, t]));
+  return { tasks: ids.flatMap((i) => (rows.has(i) ? [publicTask(rows.get(i)!)] : [])) };
+}
+
+export async function getTask(deps: ToolDeps, args: z.infer<typeof getSchema>) {
+  const [task] = await deps.tasksByIds([args.task_id]);
+  if (!task) throw new ToolError(`No task ${args.task_id}.`);
+  const subtasks = await deps.listTasks({ parentId: task.id, status: 'all', offset: 0, limit: MAX_READ });
+  return { task: publicTask(task), subtasks: subtasks.map(publicTask) };
+}
+
+export async function dayPlan(deps: ToolDeps, args: z.infer<typeof dayPlanSchema>) {
+  const today = await deps.today();
+  const date = args.date ?? today;
+  const data = await deps.dayPlan(date, date === today);
+  return {
+    date,
+    approved_order: data.plan?.task_order ?? [],
+    pinned_times: data.plan?.pins ?? {},
+    approved_at: data.plan?.approved_at ?? null,
+    day_off: data.plan?.day_off ?? false,
+    meetings: data.meetings,
+    work_hours: data.settings,
+    tasks: data.tasks.map(publicTask),
+    note:
+      'The app builds the time slots on the device from these. To place a task, set its start_date/start_time ' +
+      '(and duration_minutes) with update_tasks; the owner approves the plan in the app.',
+  };
+}
+
+function writeResult(result: ApplyResult, notes: string[] = []) {
+  return {
+    batch_id: result.batch_id,
+    changed: result.tasks.map(publicTask),
+    changes_logged: result.changes,
+    skipped: result.skipped,
+    notes: [...notes, 'Logged in Kairos AI activity under this tool; the owner can undo it.'],
+  };
+}
+
+export async function createTasks(deps: ToolDeps, args: z.infer<typeof createSchema>) {
+  const changes: AgentChange[] = args.tasks.map((fields) => ({ op: 'create', task_id: deps.newId(), fields }));
+  const result = await deps.apply(changes);
+  deps.sortCreated(changes.map((c) => c.task_id));
+  return writeResult(result, ['Saved; the AI sort fills the list, tags and priority left empty, without changing what you set.']);
+}
+
+export async function updateTasks(deps: ToolDeps, args: z.infer<typeof updateSchema>) {
+  return writeResult(await deps.apply(args.changes.map((c) => ({ op: 'update', task_id: c.task_id, fields: c.fields }))));
+}
+
+export async function completeTasks(deps: ToolDeps, args: z.infer<typeof idsSchema>) {
+  const ids = [...new Set(args.task_ids)];
+  const today = await deps.today();
+  const rows = new Map((await deps.tasksByIds(ids)).map((t) => [t.id, t]));
+  const notes: string[] = [];
+  const changes: AgentChange[] = ids.map((taskId) => {
+    const task = rows.get(taskId);
+    const copy = task && !task.completed_at ? repeatCopy(task, today, deps.newId()) : null;
+    if (copy && 'ended' in copy) notes.push(`"${task!.title}" repeated, but its series has ended: no next copy.`);
+    return copy && !('ended' in copy) ? { op: 'complete', task_id: taskId, repeat_copy: copy } : { op: 'complete', task_id: taskId };
+  });
+  return writeResult(await deps.apply(changes), notes);
+}
+
+export async function deleteTasks(deps: ToolDeps, args: z.infer<typeof idsSchema>) {
+  return writeResult(await deps.apply([...new Set(args.task_ids)].map((taskId) => ({ op: 'delete', task_id: taskId }))), [
+    'Deleted with their subtasks; Undo in AI activity brings them back.',
+  ]);
+}
+
+// --- Server ---------------------------------------------------------------------------------
+
+type Content = { content: { type: 'text'; text: string }[]; isError?: boolean };
+
+/** Runs a handler and turns its answer (or refusal) into a tool result. */
+export async function run<A>(deps: ToolDeps, handler: (deps: ToolDeps, args: A) => Promise<unknown>, args: A): Promise<Content> {
+  try {
+    return { content: [{ type: 'text', text: JSON.stringify(await handler(deps, args)) }] };
+  } catch (error) {
+    const message = error instanceof ToolError ? error.message : `Kairos could not do that: ${error instanceof Error ? error.message : String(error)}`;
+    return { content: [{ type: 'text', text: message }], isError: true };
+  }
+}
+
+const ACTS_AS_OWNER =
+  'Changes act as the owner (they may change what the owner set), are logged in Kairos AI activity under this tool ' +
+  `and can be undone there. At most ${MAX_WRITE} tasks per call; any refusal changes nothing.`;
+
+/** A fresh MCP server for one request (Edge Functions are stateless). */
+export function buildServer(deps: ToolDeps): McpServer {
+  const server = new McpServer({ name: 'kairos', version: '1.0.0' });
+  const read = { readOnlyHint: true, openWorldHint: false };
+
+  server.registerTool(
+    'list_tasks',
+    {
+      title: 'List tasks',
+      description:
+        `The owner's tasks, filtered by status (default open), list, project, tag, parent or due-date range; at most ${MAX_READ} a page, ` +
+        'earliest due first (undated last). Pass next_cursor to get the next page.',
+      inputSchema: listSchema,
+      annotations: read,
+    },
+    (args) => run(deps, listTasks, args),
+  );
+  server.registerTool(
+    'search_tasks',
+    {
+      title: 'Search tasks',
+      description:
+        'Finds tasks whose title, capture text, keywords, checklist, tags or list contain every word of the query as a word start ' +
+        '(case and accents ignored); title matches first. Open tasks only unless include_completed.',
+      inputSchema: searchSchema,
+      annotations: read,
+    },
+    (args) => run(deps, searchTasks, args),
+  );
+  server.registerTool(
+    'get_task',
+    { title: 'Get a task', description: 'One task with its subtasks and checklist.', inputSchema: getSchema, annotations: read },
+    (args) => run(deps, getTask, args),
+  );
+  server.registerTool(
+    'list_containers',
+    {
+      title: 'List lists, folders, tags and projects',
+      description: 'Ids and names of the owner\'s lists (with folder), folders, tags and projects, to file tasks with. Tools cannot change these.',
+      inputSchema: z.object({}),
+      annotations: read,
+    },
+    () => run(deps, async (d) => await d.containers(), {}),
+  );
+  server.registerTool(
+    'day_plan',
+    {
+      title: "A day's plan",
+      description:
+        "What the day plan is built from: the owner's approved order and pinned times, meetings, work hours, and the open tasks " +
+        'due or starting that day (today also includes overdue ones). The app computes the time slots itself.',
+      inputSchema: dayPlanSchema,
+      annotations: read,
+    },
+    (args) => run(deps, dayPlan, args),
+  );
+  server.registerTool(
+    'create_tasks',
+    {
+      title: 'Create tasks',
+      description: `Creates tasks (title required). Fields left empty are filled by Kairos's AI sort. ${ACTS_AS_OWNER}`,
+      inputSchema: createSchema,
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    (args) => run(deps, createTasks, args),
+  );
+  server.registerTool(
+    'update_tasks',
+    {
+      title: 'Update or schedule tasks',
+      description:
+        'Changes task fields, including scheduling: due_date/due_time, start_date/start_time and duration_minutes (a task with a start ' +
+        `time is kept at that time in the day plan). Send only the fields to change. ${ACTS_AS_OWNER}`,
+      inputSchema: updateSchema,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    (args) => run(deps, updateTasks, args),
+  );
+  server.registerTool(
+    'complete_tasks',
+    {
+      title: 'Complete tasks',
+      description: `Marks tasks done. A repeating task gets its next copy, as in the app; a running timer stops. ${ACTS_AS_OWNER}`,
+      inputSchema: idsSchema,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    (args) => run(deps, completeTasks, args),
+  );
+  server.registerTool(
+    'delete_tasks',
+    {
+      title: 'Delete tasks',
+      description: `Deletes tasks and their subtasks (Undo in AI activity brings them back). ${ACTS_AS_OWNER}`,
+      inputSchema: idsSchema,
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    (args) => run(deps, deleteTasks, args),
+  );
+  return server;
+}
