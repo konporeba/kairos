@@ -6,6 +6,7 @@
 import { dayLabel } from '@/lib/calendar-import';
 import { parseCapture } from '@/lib/capture-parser';
 import type { EntityDef, ServerRow } from '@/lib/sync-model';
+import type { Task } from '@/lib/tasks';
 
 export type PostponementKind = 'owner' | 'auto';
 
@@ -203,4 +204,41 @@ export function statsByTask(postponements: readonly Postponement[]): Map<string,
     statsCache.set(postponements, index);
   }
   return index;
+}
+
+type StuckTask = Pick<Task, 'id' | 'completedAt' | 'deletedAt' | 'waitingFor' | 'stuckDecidedAt'>;
+
+/**
+ * Whether the owner should decide on this task (S-21, FR-029): open, not waiting, postponed
+ * CHRONIC_AT times or more, and postponed again since the owner last decided (or never decided).
+ * The server moves a decision past the postponement its own save records (book a slot), so the
+ * prompt returns only on a later slip.
+ */
+export function isStuck(task: StuckTask, postponements: readonly Postponement[]): boolean {
+  if (task.completedAt || task.deletedAt || task.waitingFor) return false;
+  const own = ofTask(task.id, postponements);
+  if (own.length < CHRONIC_AT) return false;
+  if (!task.stuckDecidedAt) return true;
+  return Date.parse(own[own.length - 1].createdAt) > Date.parse(task.stuckDecidedAt);
+}
+
+const stuckCache = new WeakMap<readonly Postponement[], WeakMap<readonly StuckTask[], Set<string>>>();
+
+/** Ids of the stuck tasks among `tasks`, worked out once per pair of lists (rows look them up). */
+export function stuckTaskIds(tasks: readonly StuckTask[], postponements: readonly Postponement[]): Set<string> {
+  let byTasks = stuckCache.get(postponements);
+  if (!byTasks) {
+    byTasks = new WeakMap();
+    stuckCache.set(postponements, byTasks);
+  }
+  let ids = byTasks.get(tasks);
+  if (!ids) {
+    const index = byTask(postponements);
+    ids = new Set();
+    for (const task of tasks) {
+      if ((index.get(task.id)?.length ?? 0) >= CHRONIC_AT && isStuck(task, postponements)) ids.add(task.id);
+    }
+    byTasks.set(tasks, ids);
+  }
+  return ids;
 }

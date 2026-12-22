@@ -67,6 +67,11 @@ export type Task = {
   completedEstimateMinutes: number | null;
   /** Where those minutes came from (see `estimateInForce` in day-plan.ts). */
   completedEstimateSource: EstimateSource | null;
+  /**
+   * When the owner last decided on this stuck task (S-21), owner only; the prompt returns only
+   * after a later postponement (see `isStuck` in postponements.ts).
+   */
+  stuckDecidedAt: string | null;
   /** Derived for screens and planners by the sync engine; never stored or sent. */
   inActiveProject?: boolean;
   /** Time was logged on it (S-19; set by the server): kept a year after completion, for estimates. */
@@ -124,6 +129,7 @@ export type TaskFields = Partial<{
   project_id: string | null;
   completed_estimate_minutes: number | null;
   completed_estimate_source: EstimateSource | null;
+  stuck_decided_at: string | null;
 }>;
 
 export type TaskRow = {
@@ -159,6 +165,7 @@ export type TaskRow = {
   project_id?: string | null;
   completed_estimate_minutes?: number | null;
   completed_estimate_source?: string | null;
+  stuck_decided_at?: string | null;
   has_time?: boolean | null;
   field_edited_at: Record<string, string> | null;
   field_source?: Record<string, Source> | null;
@@ -198,6 +205,7 @@ export function taskFromRow(row: TaskRow): Task {
     projectId: row.project_id ?? null,
     completedEstimateMinutes: wholeMinutes(row.completed_estimate_minutes),
     completedEstimateSource: estimateSource(row.completed_estimate_source),
+    stuckDecidedAt: row.stuck_decided_at ?? null,
     ...(row.has_time ? { hasTime: true } : {}),
     fieldEditedAt: row.field_edited_at ?? {},
     fieldSource: row.field_source ?? {},
@@ -321,6 +329,7 @@ const FIELD_TO_KEY = {
   project_id: 'projectId',
   completed_estimate_minutes: 'completedEstimateMinutes',
   completed_estimate_source: 'completedEstimateSource',
+  stuck_decided_at: 'stuckDecidedAt',
 } as const satisfies Record<keyof TaskFields, keyof Task>;
 
 const EMPTY_REMINDERS: Reminder[] = [];
@@ -348,7 +357,7 @@ export const taskEntity: EntityDef<Task> = {
     'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, keywords, ' +
     'completed_at, deleted_at, captured_at, board_status, reminders, repeat_rule, repeat_from, repeat_of, ' +
     'waiting_for, follow_up_on, follow_up_count, followed_up_on, meeting_note_id, source_quote, project_id, ' +
-    'completed_estimate_minutes, completed_estimate_source, has_time, field_edited_at, field_source, updated_at',
+    'completed_estimate_minutes, completed_estimate_source, stuck_decided_at, has_time, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
   create(id, fields) {
@@ -387,6 +396,7 @@ export const taskEntity: EntityDef<Task> = {
       projectId: f.project_id ?? null,
       completedEstimateMinutes: wholeMinutes(f.completed_estimate_minutes),
       completedEstimateSource: estimateSource(f.completed_estimate_source),
+      stuckDecidedAt: f.stuck_decided_at ?? null,
     };
   },
   // Like the server: the AI may correct a title still exactly as captured (and nothing else the
@@ -405,6 +415,8 @@ export const taskEntity: EntityDef<Task> = {
     if (field === 'project_id' && change.source === 'ai') return false;
     // And the completion estimate (S-26).
     if ((field === 'completed_estimate_minutes' || field === 'completed_estimate_source') && change.source === 'ai') return false;
+    // And the stuck decision (S-21).
+    if (field === 'stuck_decided_at' && change.source === 'ai') return false;
     const stamp = task.fieldEditedAt[field];
     const source = task.fieldSource[field];
     if (field === 'title' && change.source === 'ai' && source === 'owner' && sameInstant(stamp, task.fieldEditedAt.captured_at)) {
@@ -462,6 +474,8 @@ export const taskEntity: EntityDef<Task> = {
     // Like the server: clean minutes and source; none on rows stored before S-26.
     const completedEstimateMinutes = wholeMinutes(task.completedEstimateMinutes);
     const completedEstimateSource = estimateSource(task.completedEstimateSource);
+    // Rows stored before S-21 have no stuck decision.
+    const stuckDecidedAt = task.stuckDecidedAt ?? null;
     return dueTime === task.dueTime &&
       startTime === task.startTime &&
       durationMinutes === task.durationMinutes &&
@@ -484,7 +498,8 @@ export const taskEntity: EntityDef<Task> = {
       sourceQuote === task.sourceQuote &&
       projectId === task.projectId &&
       completedEstimateMinutes === task.completedEstimateMinutes &&
-      completedEstimateSource === task.completedEstimateSource
+      completedEstimateSource === task.completedEstimateSource &&
+      stuckDecidedAt === task.stuckDecidedAt
       ? task
       : {
           ...task,
@@ -509,6 +524,7 @@ export const taskEntity: EntityDef<Task> = {
           projectId,
           completedEstimateMinutes,
           completedEstimateSource,
+          stuckDecidedAt,
         };
   },
   // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them),

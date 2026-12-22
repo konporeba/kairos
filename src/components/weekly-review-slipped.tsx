@@ -4,12 +4,14 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { FollowUpRow } from '@/components/follow-ups';
 import { MoveTo } from '@/components/move-to';
+import { StuckDecisions } from '@/components/stuck-decisions';
 import { TaskRow } from '@/components/task-row';
 import { ThemedText } from '@/components/themed-text';
 import { showUndo } from '@/components/undo-toast';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
+import { stuckTaskIds } from '@/lib/postponements';
 import { localDay, type PendingTask } from '@/lib/tasks';
 import { lateFollowUps, slippedTasks } from '@/lib/weekly-review';
 
@@ -17,9 +19,10 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /**
  * Step 3 of the weekly review (S-27): open tasks postponed in the week, from the data on the
- * device (so the actions work offline), each with Move to…, Delete (with Undo) and Open; then
- * late follow-ups with their usual actions. A task moved here leaves the list for this visit
- * (its postponements in the week still stand). Stuck-task decisions are S-21's.
+ * device (so the actions work offline), each with Move to…, Delete (with Undo) and Open; a
+ * stuck task (S-21: postponed 3 times or more, not decided on since) gets the stuck decisions
+ * in place of Move to… and Delete. Then late follow-ups with their usual actions. A task moved
+ * or decided on here leaves the list for this visit (its postponements in the week still stand).
  */
 export function WeeklyReviewSlipped({ weekStart, now, followUps }: { weekStart: string; now: Date; followUps: boolean }) {
   const theme = useTheme();
@@ -30,6 +33,7 @@ export function WeeklyReviewSlipped({ weekStart, now, followUps }: { weekStart: 
     () => slippedTasks(tasks, postponements, weekStart, settings.timeZone).filter((s) => !moved.has(s.task.id)),
     [tasks, postponements, weekStart, settings.timeZone, moved],
   );
+  const stuck = stuckTaskIds(tasks, postponements);
   const late = useMemo(() => (followUps ? lateFollowUps(tasks, localDay(now)) : []), [followUps, tasks, now]);
 
   async function del(task: PendingTask) {
@@ -77,11 +81,18 @@ export function WeeklyReviewSlipped({ weekStart, now, followUps }: { weekStart: 
                   Postponed {count}× · {plural(days, 'day')} slipped
                 </ThemedText>
               </View>
-              <View style={styles.actions}>
-                <MoveTo task={task} onMoved={() => setMoved((m) => new Set(m).add(task.id))} />
-                {link('Delete', () => void del(task), `Delete: ${task.title}`)}
-                {link('Open', () => router.push({ pathname: '/task/[id]', params: { id: task.id } }), `Open: ${task.title}`)}
-              </View>
+              {stuck.has(task.id) ? (
+                <View style={styles.stuck}>
+                  <StuckDecisions task={task} variant="card" onDone={() => setMoved((m) => new Set(m).add(task.id))} />
+                  {link('Open', () => router.push({ pathname: '/task/[id]', params: { id: task.id } }), `Open: ${task.title}`)}
+                </View>
+              ) : (
+                <View style={styles.actions}>
+                  <MoveTo task={task} onMoved={() => setMoved((m) => new Set(m).add(task.id))} />
+                  {link('Delete', () => void del(task), `Delete: ${task.title}`)}
+                  {link('Open', () => router.push({ pathname: '/task/[id]', params: { id: task.id } }), `Open: ${task.title}`)}
+                </View>
+              )}
             </View>
           ))}
         </View>
@@ -107,6 +118,12 @@ const styles = StyleSheet.create({
   },
   meta: {
     paddingLeft: Spacing.five,
+  },
+  stuck: {
+    gap: Spacing.two,
+    paddingLeft: Spacing.five,
+    paddingTop: Spacing.one,
+    paddingBottom: Spacing.two,
   },
   actions: {
     flexDirection: 'row',

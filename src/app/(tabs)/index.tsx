@@ -13,6 +13,7 @@ import { PlanSlot } from '@/components/plan-slot';
 import { ProjectCard } from '@/components/project-card';
 import { PromiseCard } from '@/components/promise-card';
 import { RolloverNote } from '@/components/rollover-note';
+import { StuckNote } from '@/components/stuck-note';
 import { RunningTimerBar } from '@/components/running-timer-bar';
 import { StreakBar } from '@/components/streak-bar';
 import { StreakSheet } from '@/components/streak-sheet';
@@ -248,6 +249,7 @@ export default function TodayScreen() {
             <View key={task.id}>
               <TaskRow task={task} now={now} />
               <RolloverNote task={task} now={now} />
+              <StuckNote task={task} />
               {plan.newTaskIds.includes(task.id) ? (
                 <ThemedText type="small" themeColor="textSecondary" style={styles.newMark}>
                   New

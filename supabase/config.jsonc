@@ -466,6 +466,9 @@
     "report-takeaways": {
       "verify_jwt": false
     },
+    "task-breakdown": {
+      "verify_jwt": false
+    },
     "send-reminders": {
       "verify_jwt": false
     },
