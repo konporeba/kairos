@@ -508,29 +508,29 @@ Both sync like the other task fields.
 
 #### Automated
 
-- [x] 3.1 Unit tests pass: `npm test`
-- [x] 3.2 Type checking passes: `npm run typecheck`
-- [x] 3.3 Lint passes: `npx expo lint`
-- [x] 3.4 Web build passes: `npm run build:web`
+- [x] 3.1 Unit tests pass: `npm test` — 99bb767
+- [x] 3.2 Type checking passes: `npm run typecheck` — 99bb767
+- [x] 3.3 Lint passes: `npx expo lint` — 99bb767
+- [x] 3.4 Web build passes: `npm run build:web` — 99bb767
 
 #### Manual
 
-- [x] 3.5 One run of each kind goes from Researching… to results without leaving the screen
-- [x] 3.6 Pick/Unpick updates the pinned line; re-run keeps the earlier set under Earlier results
-- [x] 3.7 Offline, no-home-area and failed-run states read correctly
-- [x] 3.8 Cards are readable at iPhone width and links open in the browser
+- [x] 3.5 One run of each kind goes from Researching… to results without leaving the screen — 99bb767
+- [x] 3.6 Pick/Unpick updates the pinned line; re-run keeps the earlier set under Earlier results — 99bb767
+- [x] 3.7 Offline, no-home-area and failed-run states read correctly — 99bb767
+- [x] 3.8 Cards are readable at iPhone width and links open in the browser — 99bb767
 
 ### Phase 4: The AI suggests research
 
 #### Automated
 
-- [ ] 4.1 Function tests pass: `npm run test:functions`
-- [ ] 4.2 Database tests pass: `npm run test:db`
-- [ ] 4.3 Unit tests pass: `npm test`
-- [ ] 4.4 Type checking and lint pass: `npm run typecheck && npx expo lint`
-- [ ] 4.5 Web build passes: `npm run build:web`
+- [x] 4.1 Function tests pass: `npm run test:functions`
+- [x] 4.2 Database tests pass: `npm run test:db`
+- [x] 4.3 Unit tests pass: `npm test`
+- [x] 4.4 Type checking and lint pass: `npm run typecheck && npx expo lint`
+- [x] 4.5 Web build passes: `npm run build:web`
 
 #### Manual
 
-- [ ] 4.6 Boiler and kettle captures show Research this? with the right kind; Call mum shows nothing
-- [ ] 4.7 Dismiss hides the suggestion for good; Research from the suggestion starts the right kind
+- [x] 4.6 Boiler and kettle captures show Research this? with the right kind; Call mum shows nothing
+- [x] 4.7 Dismiss hides the suggestion for good; Research from the suggestion starts the right kind

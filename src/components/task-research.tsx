@@ -34,6 +34,7 @@ import {
   placeFacts,
   priceLabel,
   researchedLabel,
+  researchSuggested,
   whenLabel,
 } from '@/lib/research';
 import type { PendingTask } from '@/lib/tasks';
@@ -210,7 +211,7 @@ function RunResults({
 export function TaskResearch({ task, research }: { task: PendingTask; research: TaskResearchState }) {
   const theme = useTheme();
   const now = useNow();
-  const { settings, syncState } = useTasks();
+  const { settings, syncState, update } = useTasks();
   const { runs, unreadable, reload } = research;
   const [form, setForm] = useState<{ kind: ResearchKind; query: string } | null>(null);
   const [showEarlier, setShowEarlier] = useState(false);
@@ -222,6 +223,18 @@ export function TaskResearch({ task, research }: { task: PendingTask; research: 
   const active = isActive(current);
   const picked = chosenOption(runs ?? []);
   const needsHome = form?.kind === 'nearby' && !settings.homeArea;
+  // S-28: the AI's suggestion, only before any run (runs loaded) and while no form is open.
+  const hint = runs !== null && runs.length === 0 && !form ? researchSuggested(task) : null;
+
+  /** Ends the suggestion for good: Dismiss, or research started (rows cannot see runs). */
+  async function settleHint() {
+    if (task.researchHint == null || task.researchDismissedAt != null) return;
+    try {
+      await update(task.id, { research_dismissed_at: new Date().toISOString() });
+    } catch {
+      // Stored on the device first; a failure here only leaves the marker showing.
+    }
+  }
 
   async function start(kind: ResearchKind, query: string | null) {
     if (busy) return;
@@ -230,6 +243,7 @@ export function TaskResearch({ task, research }: { task: PendingTask; research: 
     try {
       const runId = await startResearch(task.id, kind, query ?? undefined);
       setForm(null);
+      void settleHint();
       await reload();
       // Fire and forget: the result is read by polling; the sweep finishes it if this call drops.
       void runResearch(runId).then(reload);
@@ -308,6 +322,14 @@ export function TaskResearch({ task, research }: { task: PendingTask; research: 
         <ThemedText type="small" themeColor="textSecondary">
           Couldn&apos;t load research results.
         </ThemedText>
+      ) : null}
+
+      {hint && !offline ? (
+        <View style={styles.row} role="status">
+          <ThemedText type="small">Research this? ({kindLabel(hint)})</ThemedText>
+          <TextLink label="Research" a11y={`Research this task: ${kindLabel(hint)}`} onPress={() => openForm(hint)} />
+          <TextLink label="Dismiss" a11y="Dismiss the research suggestion" onPress={() => void settleHint()} />
+        </View>
       ) : null}
 
       {current && active ? (

@@ -42,7 +42,7 @@ function task(over: Partial<Task> = {}): Task {
     reminders: [],
     repeatRule: null,
     repeatFrom: 'due',
-    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null,
+    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null,
     capturedAt: at(14, 9),
     fieldEditedAt: {},
     fieldSource: {},
@@ -406,6 +406,34 @@ describe('project (S-25)', () => {
     });
     expect(taskEntity.mayApply?.(task(), 'project_id', link('ai'), {})).toBe(false);
     expect(taskEntity.mayApply?.(task(), 'project_id', link('owner'), {})).toBe(true);
+  });
+});
+
+describe('research suggestion (S-28)', () => {
+  const change = (source: 'owner' | 'ai', fields: Record<string, unknown>) => ({
+    id: 'c', entity: 'task' as const, row_id: 't', edited_at: at(15, 9), source, fields,
+  });
+
+  it("the hint is the AI's; the owner may only clear it (as Undo does)", () => {
+    expect(taskEntity.mayApply?.(task(), 'research_hint', change('ai', { research_hint: 'nearby' }), { research_hint: 'nearby' })).toBe(true);
+    expect(taskEntity.mayApply?.(task(), 'research_hint', change('owner', { research_hint: 'topic' }), { research_hint: 'topic' })).toBe(false);
+    expect(taskEntity.mayApply?.(task(), 'research_hint', change('owner', { research_hint: null }), { research_hint: null })).toBe(true);
+  });
+
+  it("the dismissal is the owner's alone", () => {
+    const fields = { research_dismissed_at: at(15, 9) };
+    expect(taskEntity.mayApply?.(task(), 'research_dismissed_at', change('ai', fields), fields)).toBe(false);
+    expect(taskEntity.mayApply?.(task(), 'research_dismissed_at', change('owner', fields), fields)).toBe(true);
+  });
+
+  it('is read from the server, an unknown kind as none, and older device rows have none', () => {
+    const base = { id: 't', title: 'T', raw_input: 'T', due_date: null, due_time: null, completed_at: null, deleted_at: null, captured_at: at(15, 9), field_edited_at: {} };
+    expect(taskFromRow({ ...base, research_hint: 'products' }).researchHint).toBe('products');
+    expect(taskFromRow({ ...base, research_hint: 'shopping' }).researchHint).toBeNull();
+    const old = { ...task() } as Partial<Task>;
+    delete old.researchHint;
+    delete old.researchDismissedAt;
+    expect(taskEntity.normalise(old as Task)).toMatchObject({ researchHint: null, researchDismissedAt: null });
   });
 });
 

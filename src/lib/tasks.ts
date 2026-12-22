@@ -7,6 +7,14 @@ import { type RepeatFrom } from '@/lib/recurrence';
 import { type Reminder, reminderSet } from '@/lib/reminders';
 import { type Change, type EntityDef, overlay, type Pending, type ServerRow, type Source, wins } from '@/lib/sync-model';
 
+/** The kinds of research the AI may suggest (S-28; mirrors ResearchKind in ai-api.ts). */
+export type ResearchHint = 'nearby' | 'products' | 'topic';
+
+/** A stored hint, or null when it isn't one of the kinds. */
+export function researchHintOf(value: unknown): ResearchHint | null {
+  return value === 'nearby' || value === 'products' || value === 'topic' ? value : null;
+}
+
 export type Task = {
   id: string;
   title: string;
@@ -72,6 +80,10 @@ export type Task = {
    * after a later postponement (see `isStuck` in postponements.ts).
    */
   stuckDecidedAt: string | null;
+  /** The AI's guess that this task needs research, and which kind (S-28); the owner may only clear it. */
+  researchHint: ResearchHint | null;
+  /** When the owner dismissed the research suggestion (S-28): it never comes back for this task. Owner only. */
+  researchDismissedAt: string | null;
   /** Derived for screens and planners by the sync engine; never stored or sent. */
   inActiveProject?: boolean;
   /** Time was logged on it (S-19; set by the server): kept a year after completion, for estimates. */
@@ -130,6 +142,8 @@ export type TaskFields = Partial<{
   completed_estimate_minutes: number | null;
   completed_estimate_source: EstimateSource | null;
   stuck_decided_at: string | null;
+  research_hint: ResearchHint | null;
+  research_dismissed_at: string | null;
 }>;
 
 export type TaskRow = {
@@ -166,6 +180,8 @@ export type TaskRow = {
   completed_estimate_minutes?: number | null;
   completed_estimate_source?: string | null;
   stuck_decided_at?: string | null;
+  research_hint?: string | null;
+  research_dismissed_at?: string | null;
   has_time?: boolean | null;
   field_edited_at: Record<string, string> | null;
   field_source?: Record<string, Source> | null;
@@ -206,6 +222,8 @@ export function taskFromRow(row: TaskRow): Task {
     completedEstimateMinutes: wholeMinutes(row.completed_estimate_minutes),
     completedEstimateSource: estimateSource(row.completed_estimate_source),
     stuckDecidedAt: row.stuck_decided_at ?? null,
+    researchHint: researchHintOf(row.research_hint),
+    researchDismissedAt: row.research_dismissed_at ?? null,
     ...(row.has_time ? { hasTime: true } : {}),
     fieldEditedAt: row.field_edited_at ?? {},
     fieldSource: row.field_source ?? {},
@@ -330,6 +348,8 @@ const FIELD_TO_KEY = {
   completed_estimate_minutes: 'completedEstimateMinutes',
   completed_estimate_source: 'completedEstimateSource',
   stuck_decided_at: 'stuckDecidedAt',
+  research_hint: 'researchHint',
+  research_dismissed_at: 'researchDismissedAt',
 } as const satisfies Record<keyof TaskFields, keyof Task>;
 
 const EMPTY_REMINDERS: Reminder[] = [];
@@ -357,7 +377,7 @@ export const taskEntity: EntityDef<Task> = {
     'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, keywords, ' +
     'completed_at, deleted_at, captured_at, board_status, reminders, repeat_rule, repeat_from, repeat_of, ' +
     'waiting_for, follow_up_on, follow_up_count, followed_up_on, meeting_note_id, source_quote, project_id, ' +
-    'completed_estimate_minutes, completed_estimate_source, stuck_decided_at, has_time, field_edited_at, field_source, updated_at',
+    'completed_estimate_minutes, completed_estimate_source, stuck_decided_at, research_hint, research_dismissed_at, has_time, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
   create(id, fields) {
@@ -397,6 +417,8 @@ export const taskEntity: EntityDef<Task> = {
       completedEstimateMinutes: wholeMinutes(f.completed_estimate_minutes),
       completedEstimateSource: estimateSource(f.completed_estimate_source),
       stuckDecidedAt: f.stuck_decided_at ?? null,
+      researchHint: researchHintOf(f.research_hint),
+      researchDismissedAt: f.research_dismissed_at ?? null,
     };
   },
   // Like the server: the AI may correct a title still exactly as captured (and nothing else the
@@ -417,6 +439,10 @@ export const taskEntity: EntityDef<Task> = {
     if ((field === 'completed_estimate_minutes' || field === 'completed_estimate_source') && change.source === 'ai') return false;
     // And the stuck decision (S-21).
     if (field === 'stuck_decided_at' && change.source === 'ai') return false;
+    // S-28: the research hint is the AI's (the owner may only clear it, as Undo does); the
+    // dismissal is the owner's alone.
+    if (field === 'research_hint' && change.source === 'owner' && fields.research_hint != null) return false;
+    if (field === 'research_dismissed_at' && change.source === 'ai') return false;
     const stamp = task.fieldEditedAt[field];
     const source = task.fieldSource[field];
     if (field === 'title' && change.source === 'ai' && source === 'owner' && sameInstant(stamp, task.fieldEditedAt.captured_at)) {
@@ -476,6 +502,9 @@ export const taskEntity: EntityDef<Task> = {
     const completedEstimateSource = estimateSource(task.completedEstimateSource);
     // Rows stored before S-21 have no stuck decision.
     const stuckDecidedAt = task.stuckDecidedAt ?? null;
+    // Nor, before S-28, a research hint or dismissal.
+    const researchHint = researchHintOf(task.researchHint);
+    const researchDismissedAt = task.researchDismissedAt ?? null;
     return dueTime === task.dueTime &&
       startTime === task.startTime &&
       durationMinutes === task.durationMinutes &&
@@ -499,7 +528,9 @@ export const taskEntity: EntityDef<Task> = {
       projectId === task.projectId &&
       completedEstimateMinutes === task.completedEstimateMinutes &&
       completedEstimateSource === task.completedEstimateSource &&
-      stuckDecidedAt === task.stuckDecidedAt
+      stuckDecidedAt === task.stuckDecidedAt &&
+      researchHint === task.researchHint &&
+      researchDismissedAt === task.researchDismissedAt
       ? task
       : {
           ...task,
@@ -525,6 +556,8 @@ export const taskEntity: EntityDef<Task> = {
           completedEstimateMinutes,
           completedEstimateSource,
           stuckDecidedAt,
+          researchHint,
+          researchDismissedAt,
         };
   },
   // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them),

@@ -1,6 +1,17 @@
 // Research on the task screen (S-28 + S-29): which run is current, which is earlier, what the
 // owner picked, and how each is labelled. Pure; the panel is src/components/task-research.tsx.
 import type { NearbyOption, ProductOption, ResearchKind, ResearchRun } from '@/lib/ai-api';
+import type { Task } from '@/lib/tasks';
+
+/**
+ * The AI suggests research on this task (S-28): it set a hint, and the owner has neither dismissed
+ * it nor started research from it (starting stamps the dismissal too, so rows, which cannot see
+ * runs, drop the marker), and the task is open.
+ */
+export function researchSuggested(task: Pick<Task, 'researchHint' | 'researchDismissedAt' | 'completedAt'>): ResearchKind | null {
+  if (task.researchDismissedAt != null || task.completedAt != null) return null;
+  return task.researchHint ?? null;
+}
 
 /** The newest run (current) and the newest done run before it (earlier results). Runs come newest first. */
 export function currentAndEarlier(runs: readonly ResearchRun[]): { current: ResearchRun | null; earlier: ResearchRun | null } {

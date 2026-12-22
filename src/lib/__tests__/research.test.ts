@@ -10,6 +10,7 @@ import {
   placeFacts,
   priceLabel,
   researchedLabel,
+  researchSuggested,
   whenLabel,
 } from '@/lib/research';
 
@@ -97,5 +98,17 @@ describe('labels', () => {
     expect(placeFacts(place(0, 'a'))).toBe('4.8 ★ (164 reviews) · 2.5 km');
     expect(placeFacts({ index: 0, name: 'b', url: 'https://b.pl', reason: 'r', rating: 4 })).toBe('4 ★');
     expect(placeFacts({ index: 0, name: 'b', url: 'https://b.pl', reason: 'r' })).toBe('');
+  });
+});
+
+describe('the research suggestion (S-28)', () => {
+  const open = { researchHint: 'nearby' as const, researchDismissedAt: null, completedAt: null };
+  it('shows the hinted kind on an open task', () => {
+    expect(researchSuggested(open)).toBe('nearby');
+    expect(researchSuggested({ ...open, researchHint: null })).toBeNull();
+  });
+  it('goes away once dismissed (or researched) and on a done task', () => {
+    expect(researchSuggested({ ...open, researchDismissedAt: '2026-12-22T10:00:00Z' })).toBeNull();
+    expect(researchSuggested({ ...open, completedAt: '2026-12-22T10:00:00Z' })).toBeNull();
   });
 });

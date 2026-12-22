@@ -15,7 +15,7 @@ import { bandsFrom, type SortDeps, sortOwnerTasks, sweepRun, type TaskRow } from
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_IDS = 50;
 const SWEEP_LIMIT = 20;
-const TASK_COLUMNS = 'id,title,raw_input,due_date,list_id,tag_ids,important,urgent,keywords,field_source,field_edited_at';
+const TASK_COLUMNS = 'id,title,raw_input,due_date,list_id,tag_ids,important,urgent,keywords,research_hint,research_dismissed_at,completed_at,field_source,field_edited_at';
 
 function deps(db: SupabaseClient): SortDeps {
   let claude: ReturnType<typeof createClaude> | undefined;
