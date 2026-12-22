@@ -2,9 +2,11 @@
 // query word is the start of some word in the task's searchable text, ignoring case and accents
 // ("piecyk gaz" finds "Umówić serwis piecyka gazowego", "zolty" finds "żółty"). The server's
 // public.search_completed_tasks applies the same rules to older completed tasks; keep them in step.
+// Known difference: the server's unaccent also folds letters NFD leaves alone (ß → ss, ø → o,
+// æ → ae), so those match more loosely among older results. Polish letters fold the same on both.
 // Pure: no storage or network.
 import { type List, liveListId, liveListIds } from '@/lib/lists';
-import { type Tag, tagsOf } from '@/lib/tags';
+import type { Tag } from '@/lib/tags';
 import { isCurrentTask, type Task } from '@/lib/tasks';
 
 /** Lower case without accents, so "zolw" finds "Żółw" (ł has no decomposition, so it is mapped by hand). */
@@ -68,7 +70,7 @@ function nameWords({ tags, lists }: SearchContext): NameWords {
   };
 }
 
-function matchWith(task: Task, words: string[], names: NameWords, tags: Tag[]): TaskMatch | null {
+function matchWith(task: Task, words: string[], names: NameWords): TaskMatch | null {
   if (words.length === 0) return null;
   const own = ownWords(task);
   const listId = liveListId(task, names.liveListIds);
@@ -77,7 +79,7 @@ function matchWith(task: Task, words: string[], names: NameWords, tags: Tag[]): 
     ['capture', own.capture],
     ['keywords', own.keywords],
     ['checklist', own.checklist],
-    ['tag', tagsOf(task, tags).flatMap((t) => names.tag.get(t.id) ?? [])],
+    ['tag', (task.tagIds ?? []).flatMap((id) => names.tag.get(id) ?? [])], // live tags only
     ['list', listId ? (names.list.get(listId) ?? []) : []],
   ];
   if (!words.every((q) => fields.some(([, w]) => hasPrefix(w, q)))) return null;
@@ -89,7 +91,7 @@ function matchWith(task: Task, words: string[], names: NameWords, tags: Tag[]): 
 
 /** Whether a task matches the query words, and where; null when it doesn't (or there are no words). */
 export function matchTask(task: Task, words: string[], context: SearchContext): TaskMatch | null {
-  return matchWith(task, words, nameWords(context), context.tags);
+  return matchWith(task, words, nameWords(context));
 }
 
 /** Title hits first, then due date soonest (undated last), then newest capture, then id. */
@@ -122,7 +124,7 @@ export function searchTasks<T extends Task>(
   const completed: SearchHit<T>[] = [];
   for (const task of tasks) {
     if (task.deletedAt !== null || !isCurrentTask(task, now)) continue;
-    const match = matchWith(task, words, names, tags);
+    const match = matchWith(task, words, names);
     if (!match) continue;
     (task.completedAt === null ? open : completed).push({ ...match, task });
   }

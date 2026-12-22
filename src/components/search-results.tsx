@@ -94,7 +94,7 @@ export function SearchResults({ query }: { query: string }) {
           ) : null}
           {older.capped ? (
             <ThemedText type="small" themeColor="textSecondary">
-              Showing the {OLDER_LIMIT} most recent — add a word to narrow it.
+              Showing the first {OLDER_LIMIT} — add a word to narrow it.
             </ThemedText>
           ) : null}
         </View>
