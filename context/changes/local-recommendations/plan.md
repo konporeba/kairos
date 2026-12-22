@@ -494,31 +494,31 @@ Both sync like the other task fields.
 
 #### Automated
 
-- [x] 2.1 Function tests pass: `npm run test:functions`
-- [x] 2.2 Database tests pass: `npm run test:db`
-- [x] 2.3 Type checking passes: `npm run typecheck`
-- [x] 2.4 Unit tests pass: `npm test`
+- [x] 2.1 Function tests pass: `npm run test:functions` — af83ec6
+- [x] 2.2 Database tests pass: `npm run test:db` — af83ec6
+- [x] 2.3 Type checking passes: `npm run typecheck` — af83ec6
+- [x] 2.4 Unit tests pass: `npm test` — af83ec6
 
 #### Manual
 
-- [x] 2.5 A local run of each kind gives sensible results under 150 s (nearby within radius, distinct product models)
-- [x] 2.6 A run left queued is finished by the sweep and a job_runs row appears
+- [x] 2.5 A local run of each kind gives sensible results under 150 s (nearby within radius, distinct product models) — af83ec6
+- [x] 2.6 A run left queued is finished by the sweep and a job_runs row appears — af83ec6
 
 ### Phase 3: Research on the task screen
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass: `npm test`
-- [ ] 3.2 Type checking passes: `npm run typecheck`
-- [ ] 3.3 Lint passes: `npx expo lint`
-- [ ] 3.4 Web build passes: `npm run build:web`
+- [x] 3.1 Unit tests pass: `npm test`
+- [x] 3.2 Type checking passes: `npm run typecheck`
+- [x] 3.3 Lint passes: `npx expo lint`
+- [x] 3.4 Web build passes: `npm run build:web`
 
 #### Manual
 
-- [ ] 3.5 One run of each kind goes from Researching… to results without leaving the screen
-- [ ] 3.6 Pick/Unpick updates the pinned line; re-run keeps the earlier set under Earlier results
-- [ ] 3.7 Offline, no-home-area and failed-run states read correctly
-- [ ] 3.8 Cards are readable at iPhone width and links open in the browser
+- [x] 3.5 One run of each kind goes from Researching… to results without leaving the screen
+- [x] 3.6 Pick/Unpick updates the pinned line; re-run keeps the earlier set under Earlier results
+- [x] 3.7 Offline, no-home-area and failed-run states read correctly
+- [x] 3.8 Cards are readable at iPhone width and links open in the browser
 
 ### Phase 4: The AI suggests research
 

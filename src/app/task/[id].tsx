@@ -16,6 +16,7 @@ import { type DateDraft, DateFields, resolveDate } from '@/components/date-field
 import { TagChip } from '@/components/tag-chip';
 import { TaskBreakdown } from '@/components/task-breakdown';
 import { TaskChecklist } from '@/components/task-checklist';
+import { ResearchChoice, TaskResearch } from '@/components/task-research';
 import { TaskEstimate } from '@/components/task-estimate';
 import { TaskSource } from '@/components/task-source';
 import { TaskSubtasks } from '@/components/task-subtasks';
@@ -27,6 +28,7 @@ import { showUndo, UndoToast } from '@/components/undo-toast';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
+import { useResearch } from '@/hooks/use-research';
 import { aiFieldsOf } from '@/lib/ai-changes';
 import { parseCapture } from '@/lib/capture-parser';
 import { liveListId, liveListIds, listTree } from '@/lib/lists';
@@ -135,6 +137,8 @@ function TaskEditor({
     useTasks();
   // S-21: the AI breakdown, open on request (or from a stuck prompt elsewhere).
   const [breakingDown, setBreakingDown] = useState(openBreakdown && !task.completedAt && syncState !== 'offline');
+  // S-28: research runs on this task, read from the server while the screen is open.
+  const research = useResearch(task.id);
   const aiFields = aiFieldsOf(task, aiChanges);
   const parent = liveParent(task, taskById);
   const now = new Date();
@@ -369,6 +373,8 @@ function TaskEditor({
         </Pressable>
       ) : null}
 
+      <ResearchChoice research={research} />
+
       <AiSuggestions task={task} onValue={takeAiValue} onDeleted={goBack} />
 
       {/* S-21: a decision changes saved fields, so the form starts again from the saved task. */}
@@ -416,6 +422,8 @@ function TaskEditor({
           </ThemedText>
         </Pressable>
       )}
+
+      <TaskResearch task={task} research={research} />
 
       {/* One level only: a subtask has no subtasks of its own. */}
       {task.parentId ? null : <TaskSubtasks task={task} listId={currentList} />}
