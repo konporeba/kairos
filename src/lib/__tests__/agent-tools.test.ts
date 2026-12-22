@@ -1,5 +1,5 @@
 // S-18: connected AI tools on Account, and how AI tool calls read in AI activity.
-import { agentBatch, agentSummary, type AiChange, canUndo, describeValue, fieldLabel, isAgentGroup, recentApplied, withDeletedSubtasks } from '@/lib/ai-changes';
+import { agentBatch, agentSummary, type AiChange, canUndo, describeValue, fieldLabel, isAgentGroup, recentApplied, undoNote, withDeletedSubtasks } from '@/lib/ai-changes';
 import { mcpUrl, mergeTools } from '@/lib/agent-tools';
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/supabase-env', () => ({ supabaseEnv: () => ({ url: 'https://abc.supabase.co/', anonKey: 'k' }) }));
@@ -70,5 +70,18 @@ describe('AI tool calls in AI activity', () => {
     const task = { deletedAt: null, completedAt: null, fieldSource: { title: 'owner' }, fieldEditedAt: { title: 'x', captured_at: 'x' }, capturedAt: 'x' };
     expect(canUndo(change('m', { field: 'created', clientId: null }), task as never)).toBe(false);
     expect(canUndo(change('t', { field: 'created' }), task as never)).toBe(true);
+  });
+});
+
+describe('undoNote', () => {
+  it('Undo all says how many were undone and how many were left', () => {
+    expect(undoNote(14, 12, 2)).toBe('Undid 12 · 2 changed since, left as they are');
+    expect(undoNote(5, 4, 1)).toBe('Undid 4 · 1 changed since, left as it is');
+    expect(undoNote(3, 3, 0)).toBe('Undid 3');
+  });
+
+  it('one field undone says nothing, unless it was changed since', () => {
+    expect(undoNote(1, 1, 0)).toBeNull();
+    expect(undoNote(1, 0, 1)).toBe('This was changed since, so it was left as it is.');
   });
 });

@@ -76,3 +76,20 @@ Deno.test('a waiting task stays waiting on the same person (the server sets the 
   assert.equal(copy.fields.waiting_for, 'Anna');
   assert.equal('follow_up_on' in copy.fields, false);
 });
+
+Deno.test('a monthly task keeps its day of the month, and "the last day" fits a short month', () => {
+  const on15 = repeatCopy(
+    { ...base, due_date: '2027-01-15', start_date: null, start_time: null, repeat_rule: 'DTSTART:20270115\nRRULE:FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=15' },
+    '2027-01-15',
+    'id',
+  );
+  assert.ok(on15 && !('ended' in on15));
+  assert.equal(on15.fields.due_date, '2027-02-15');
+  const last = repeatCopy(
+    { ...base, due_date: '2027-01-31', start_date: null, start_time: null, repeat_rule: 'DTSTART:20270131\nRRULE:FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=-1' },
+    '2027-01-31',
+    'id',
+  );
+  assert.ok(last && !('ended' in last));
+  assert.equal(last.fields.due_date, '2027-02-28');
+});

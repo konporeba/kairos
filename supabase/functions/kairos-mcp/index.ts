@@ -17,6 +17,7 @@ import { resourceMetadataResponse, unauthorizedResponse } from 'npm:@supabase/se
 import { adminClient, json, today, toolOf } from '../_shared/http.ts';
 import { deps as sortDeps } from '../ai-sort/deps.ts';
 import { sortOwnerTasks } from '../ai-sort/sort.ts';
+import { inBackground } from './background.ts';
 import { type AgentChange, type ApplyResult, buildServer, type Containers, type DayPlanData, TASK_COLUMNS, type TaskRow, type ToolDeps } from './tools.ts';
 
 type Check = <T>(result: { data: T; error: { message: string } | null }, what: string) => T;
@@ -25,14 +26,8 @@ const check: Check = ({ data, error }, what) => {
   return data;
 };
 
-/** Runs work after the reply when the runtime allows it (Supabase background tasks), else waits. */
-async function background(work: Promise<unknown>): Promise<void> {
-  const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
-  if (runtime?.waitUntil) runtime.waitUntil(work);
-  else await work;
-}
-
-function toolDeps(db: SupabaseClient, owner: string, clientId: string, clientName: string): ToolDeps {
+function toolDeps(db: SupabaseClient, owner: string, clientId: string): ToolDeps {
+  let name: Promise<string | null> | undefined;
   let zone: Promise<string | null> | undefined;
   const timeZone = () =>
     (zone ??= (async () => {
@@ -103,28 +98,28 @@ function toolDeps(db: SupabaseClient, owner: string, clientId: string, clientNam
     },
     async apply(changes: AgentChange[]): Promise<ApplyResult> {
       return check(
-        await db.rpc('apply_agent_changes', { p_owner: owner, p_client_id: clientId, p_client_name: clientName, p_changes: changes }),
+        await db.rpc('apply_agent_changes', { p_owner: owner, p_client_id: clientId, p_client_name: await (name ??= clientName(db, clientId)), p_changes: changes }),
         'save',
       ) as ApplyResult;
     },
     sortCreated(ids) {
-      const work = sortOwnerTasks(sortDeps(db), owner, { ids, limit: ids.length }).catch((error) =>
-        console.error('kairos-mcp: AI sort of created tasks failed (the sweep retries)', error instanceof Error ? error.message : error),
-      );
-      void background(work);
+      void inBackground(() => sortOwnerTasks(sortDeps(db), owner, { ids, limit: ids.length }), 'AI sort of created tasks');
     },
     newId: () => crypto.randomUUID(),
   };
 }
 
-/** The tool's name as it registered with Supabase Auth, for the AI activity list. */
-async function clientName(db: SupabaseClient, clientId: string): Promise<string> {
+/**
+ * The tool's name as it registered with Supabase Auth, for the AI activity list; looked up only
+ * when the tool writes. Null when the lookup fails, so the database keeps the stored name.
+ */
+async function clientName(db: SupabaseClient, clientId: string): Promise<string | null> {
   try {
-    const { data } = await db.auth.admin.oauth.getClient(clientId);
-    const name = data?.client_name?.trim();
-    return name ? name.slice(0, 200) : 'AI tool';
+    const { data, error } = await db.auth.admin.oauth.getClient(clientId);
+    if (error) return null;
+    return data?.client_name?.trim().slice(0, 200) || null;
   } catch {
-    return 'AI tool';
+    return null;
   }
 }
 
@@ -156,8 +151,11 @@ Deno.serve(async (req) => {
   const tool = await toolOf(db, req);
   if (!tool) return unauthorizedResponse(req);
 
-  const name = await clientName(db, tool.clientId);
-  const deps = toolDeps(db, tool.owner, tool.clientId, name);
-  const handler = createMcpHandler(() => buildServer(deps));
-  return await handler.fetch(req);
+  try {
+    const handler = createMcpHandler(() => buildServer(toolDeps(db, tool.owner, tool.clientId)));
+    return await handler.fetch(req);
+  } catch (error) {
+    console.error('kairos-mcp: request failed', error instanceof Error ? error.message : error);
+    return json({ error: 'Kairos could not handle this request. Try again.' }, 500);
+  }
 });

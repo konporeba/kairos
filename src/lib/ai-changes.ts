@@ -368,3 +368,14 @@ export function acceptedValue(change: AiChange, task: Task): unknown {
   const added = (Array.isArray(change.after) ? (change.after as string[]) : []).filter((id) => !before.has(id));
   return [...new Set([...task.tagIds, ...added])];
 }
+
+/**
+ * The line shown after an undo. Undo all (several changes) says how many were undone, and how
+ * many were left because the owner changed them since: "Undid 12 · 2 changed since, left as they are".
+ */
+export function undoNote(requested: number, undone: number, changedSince: number): string | null {
+  const left = changedSince === 1 ? '1 changed since, left as it is' : `${changedSince} changed since, left as they are`;
+  if (requested > 1) return changedSince > 0 ? `Undid ${undone} · ${left}` : `Undid ${undone}`;
+  if (changedSince === 0) return null;
+  return 'This was changed since, so it was left as it is.';
+}

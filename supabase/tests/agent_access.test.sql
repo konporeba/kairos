@@ -6,7 +6,7 @@
 -- task, list or tag is refused; only the service role may call it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(33);
 
 insert into auth.users (id, aud, role, email) values
   ('1b000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'ag-owner@example.com'),
@@ -144,9 +144,39 @@ select lives_ok(
 select is((select count(*)::int from public.tasks where repeat_of = 'e1000000-0000-4000-8000-000000000002'), 1,
   'and only one live copy exists');
 
+-- Completing a task stops its running timer, capped at 4 hours.
+reset role;
+-- Its title was last stamped by a device whose clock ran a day ahead.
+insert into public.tasks (id, owner_id, title, raw_input, captured_at, field_edited_at, field_source) values
+  ('e1000000-0000-4000-8000-000000000030', '1b000000-0000-4000-8000-000000000001', 'write report', 'write report', now() - interval '1 day',
+   jsonb_build_object('title', now() + interval '1 day'), '{"title": "owner"}');
+insert into public.time_entries (id, owner_id, task_id, kind, started_at) values
+  ('d1000000-0000-4000-8000-000000000001', '1b000000-0000-4000-8000-000000000001', 'e1000000-0000-4000-8000-000000000030',
+   'timer', now() - interval '10 hours');
+set local role service_role;
+select public.apply_agent_changes('1b000000-0000-4000-8000-000000000001', 'client-1', 'Claude Code',
+  '[{"op": "complete", "task_id": "e1000000-0000-4000-8000-000000000030"}]');
+select is((select ended_at - started_at from public.time_entries where id = 'd1000000-0000-4000-8000-000000000001'),
+  interval '240 minutes', 'completing stops the running timer, capped at 4 hours');
+select ok((select completed_at < now() + interval '1 hour' from public.tasks where id = 'e1000000-0000-4000-8000-000000000030'),
+  'the completion time is the server''s, even after a device clock ran ahead');
+
+-- Subtasks stay one level deep, so no task can hide under a loop or a grandparent.
+select throws_ok(
+  $$ select public.apply_agent_changes('1b000000-0000-4000-8000-000000000001', 'client-1', 'Claude Code',
+       '[{"op": "update", "task_id": "e1000000-0000-4000-8000-000000000001", "fields": {"parent_id": "e1000000-0000-4000-8000-000000000004"}}]') $$,
+  '22023', null, 'a subtask cannot be given subtasks');
+select throws_ok(
+  $$ select public.apply_agent_changes('1b000000-0000-4000-8000-000000000001', 'client-1', 'Claude Code',
+       '[{"op": "update", "task_id": "e1000000-0000-4000-8000-000000000003", "fields": {"parent_id": "e1000000-0000-4000-8000-000000000001"}}]') $$,
+  '22023', null, 'a task with subtasks cannot become a subtask');
+
 -- 6. Delete takes the live subtasks; each is logged.
 create temp table r6 as select public.apply_agent_changes('1b000000-0000-4000-8000-000000000001', 'client-1', 'Claude Code',
-  '[{"op": "delete", "task_id": "e1000000-0000-4000-8000-000000000003"}]') as r;
+  '[{"op": "delete", "task_id": "e1000000-0000-4000-8000-000000000003"},
+    {"op": "delete", "task_id": "e1000000-0000-4000-8000-000000000004"}]') as r;
+select is((select r -> 'skipped' -> 0 ->> 'reason' from r6), 'deleted with its parent',
+  'naming the subtask too does not fail the call');
 select is((select count(*)::int from public.tasks where id in ('e1000000-0000-4000-8000-000000000003', 'e1000000-0000-4000-8000-000000000004') and deleted_at is not null), 2,
   'a delete takes its live subtasks with it');
 select results_eq(
@@ -158,6 +188,12 @@ select throws_ok(
   $$ select public.apply_agent_changes('1b000000-0000-4000-8000-000000000001', 'client-1', 'Claude Code',
        '[{"op": "update", "task_id": "e1000000-0000-4000-8000-000000000003", "fields": {"title": "y"}}]') $$,
   'P0002', null, 'a deleted task cannot be changed');
+
+-- A failed name lookup (no name sent) keeps the name the tool was stored under.
+create temp table r7 as select public.apply_agent_changes('1b000000-0000-4000-8000-000000000001', 'client-1', null,
+  '[{"op": "update", "task_id": "e1000000-0000-4000-8000-000000000001", "fields": {"title": "pay rent today"}}]') as r;
+select is((select client_name from public.ai_changes where batch_id = ((select r from r7) ->> 'batch_id')::uuid),
+  'Claude Code', 'a write without a name keeps the stored tool name');
 
 select * from finish();
 rollback;

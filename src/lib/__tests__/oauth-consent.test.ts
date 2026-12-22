@@ -1,5 +1,5 @@
 // S-18: the OAuth consent screen's states and answers.
-import { answerConsent, consentStateOf, loadConsent } from '@/lib/oauth-consent';
+import { answerConsent, consentStateOf, isSafeRedirect, loadConsent, redirectHost } from '@/lib/oauth-consent';
 
 const mockOauth = {
   getAuthorizationDetails: jest.fn(),
@@ -28,7 +28,13 @@ describe('consentStateOf', () => {
   it('asks the owner, with the tool name trimmed', () => {
     expect(consentStateOf({ data: details, error: null })).toEqual({
       kind: 'ask',
-      request: { authorizationId: 'auth-1', clientName: 'Claude Code', clientUri: 'https://claude.ai', email: 'owner@kairos.local' },
+      request: {
+        authorizationId: 'auth-1',
+        clientName: 'Claude Code',
+        clientUri: 'https://claude.ai',
+        redirectHost: 'localhost',
+        email: 'owner@kairos.local',
+      },
     });
   });
 
@@ -78,5 +84,30 @@ describe('loadConsent / answerConsent', () => {
   it('a refused answer is a message to show', async () => {
     mockOauth.approveAuthorization.mockResolvedValue({ data: null, error: { status: 404, message: 'not found' } });
     await expect(answerConsent('auth-1', true)).resolves.toMatchObject({ message: expect.stringContaining('expired') });
+  });
+});
+
+describe('where access is sent', () => {
+  it('follows only https, local http and app addresses', () => {
+    expect(isSafeRedirect('https://claude.ai/api/mcp/auth_callback?code=x')).toBe(true);
+    expect(isSafeRedirect('http://localhost:33418/callback?code=x')).toBe(true);
+    expect(isSafeRedirect('http://127.0.0.1:9999/cb')).toBe(true);
+    expect(isSafeRedirect('cursor://anysphere.cursor-mcp/oauth/callback?code=x')).toBe(true);
+    expect(isSafeRedirect('http://evil.example/cb')).toBe(false);
+    expect(isSafeRedirect('http://localhost.evil.example/cb')).toBe(false);
+    expect(isSafeRedirect('javascript:alert(document.cookie)')).toBe(false);
+    expect(isSafeRedirect(' JavaScript:alert(1)')).toBe(false);
+    expect(isSafeRedirect('data:text/html,<script>1</script>')).toBe(false);
+    expect(isSafeRedirect('vbscript:x')).toBe(false);
+    expect(isSafeRedirect('file:///etc/passwd')).toBe(false);
+    expect(isSafeRedirect('/relative/path')).toBe(false);
+  });
+
+  it('names the real host, not user info placed before it', () => {
+    expect(redirectHost('https://claude.ai@evil.example:8443/cb')).toBe('evil.example');
+    expect(redirectHost('https://Claude.AI/api/mcp/auth_callback')).toBe('claude.ai');
+    expect(redirectHost('http://localhost:9999/callback')).toBe('localhost');
+    expect(redirectHost('cursor://anysphere.cursor-mcp/oauth/callback')).toBe('cursor://');
+    expect(redirectHost(null)).toBe('an unknown address');
   });
 });

@@ -15,3 +15,8 @@ The local stack runs Supabase Auth's OAuth 2.1 server (`auth.oauth_server` in `c
 3. Allow returns to the redirect URI with a code; exchange it at `/auth/v1/oauth/token` (with the PKCE verifier). The access token carries a `client_id` claim, so PostgREST, Realtime, Storage and the other edge functions refuse it: tools reach data only through `kairos-mcp`.
 
 Local tokens are ES256 (the CLI's default signing key); no signing key file is needed.
+
+To connect a real MCP client to the local server:
+
+1. `npx supabase functions serve kairos-mcp` (verify_jwt is off for it in `config.jsonc`; it checks the tool token itself).
+2. `claude mcp add --transport http kairos-local http://127.0.0.1:55321/functions/v1/kairos-mcp`, then `/mcp` in Claude Code to sign in. The client finds Supabase Auth through `…/kairos-mcp/oauth-protected-resource`, registers itself and opens the consent screen.

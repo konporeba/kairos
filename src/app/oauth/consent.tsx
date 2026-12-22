@@ -7,7 +7,7 @@ import { GateScreen } from '@/components/gate-screen';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { answerConsent, type ConsentState, loadConsent, returnToTool } from '@/lib/oauth-consent';
+import { answerConsent, type ConsentState, loadConsent, returnToTool, UNSAFE_REDIRECT } from '@/lib/oauth-consent';
 
 /**
  * An AI tool asks to act for the owner (S-18, FR-008). Supabase Auth's OAuth server sends the
@@ -25,7 +25,10 @@ export default function OAuthConsentScreen() {
     let live = true;
     void loadConsent(authorizationId).then((next) => {
       if (!live) return;
-      if (next.kind === 'redirect') returnToTool(next.url);
+      if (next.kind === 'redirect' && !returnToTool(next.url)) {
+        setState({ kind: 'error', message: UNSAFE_REDIRECT });
+        return;
+      }
       setState(next);
     });
     return () => {
@@ -38,11 +41,8 @@ export default function OAuthConsentScreen() {
     setPending(allow ? 'allow' : 'deny');
     setError(null);
     const result = await answerConsent(authorizationId, allow);
-    if ('url' in result) {
-      returnToTool(result.url);
-      return;
-    }
-    setError(result.message);
+    if ('url' in result && returnToTool(result.url)) return;
+    setError('url' in result ? UNSAFE_REDIRECT : result.message);
     setPending(null);
   }
 
@@ -69,6 +69,9 @@ export default function OAuthConsentScreen() {
         <ThemedText type="small">
           {request.clientName} will be able to read your tasks, lists, tags, projects and day plan, and create, change,
           complete and delete tasks for you.
+        </ThemedText>
+        <ThemedText type="small">
+          Sends access to: <ThemedText type="smallBold">{request.redirectHost}</ThemedText>
         </ThemedText>
         <ThemedText type="small">Every change it makes is shown in AI activity under its name, and you can undo it.</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">

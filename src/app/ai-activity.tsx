@@ -22,6 +22,7 @@ import {
   isMeetingSuggestion,
   pendingSuggestions,
   recentApplied,
+  undoNote,
 } from '@/lib/ai-changes';
 import { noteLabel } from '@/lib/meeting-notes';
 import { type AiLearning, fetchAiLearning, groupLabel } from '@/lib/ai-api';
@@ -114,7 +115,7 @@ export default function AiActivityScreen() {
   };
 
   async function undo(ids: string[]) {
-    const { changedSince, deletedTaskIds } = await undoAi(ids);
+    const { undone, changedSince, deletedTaskIds } = await undoAi(ids);
     // A deleted task (one the AI made from a meeting) can be put back.
     if (deletedTaskIds.length > 0) {
       const n = deletedTaskIds.length;
@@ -122,11 +123,7 @@ export default function AiActivityScreen() {
         for (const id of deletedTaskIds) void restore(id);
       });
     }
-    setNote(
-      changedSince.length > 0
-        ? `${changedSince.length === 1 ? 'One field was' : `${changedSince.length} fields were`} changed since, so ${changedSince.length === 1 ? 'it was' : 'they were'} left as ${changedSince.length === 1 ? 'it is' : 'they are'}.`
-        : null,
-    );
+    setNote(undoNote(ids.length, undone.length, changedSince.length));
   }
 
   return (

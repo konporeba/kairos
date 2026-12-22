@@ -143,6 +143,16 @@ begin
       select 1 from public.tasks t where t.id = v_id and t.owner_id = p_owner and t.deleted_at is null) then
       raise exception 'unknown parent task: %', p_fields ->> 'parent_id' using errcode = '22023';
     end if;
+    -- Subtasks are one level deep: a loop or a grandchild would hide tasks from every view.
+    if exists (
+      select 1 from public.tasks t join public.tasks p on p.id = t.parent_id and p.deleted_at is null
+      where t.id = v_id) then
+      raise exception 'a subtask cannot have subtasks: % is itself a subtask', p_fields ->> 'parent_id' using errcode = '22023';
+    end if;
+    if exists (
+      select 1 from public.tasks c where c.parent_id = p_task and c.owner_id = p_owner and c.deleted_at is null) then
+      raise exception 'a task with subtasks cannot become a subtask; move its subtasks first' using errcode = '22023';
+    end if;
   end if;
 end;
 $$;
@@ -218,7 +228,9 @@ declare
   ];
   max_tasks constant integer := 50;
   v_batch uuid := gen_random_uuid();
-  v_name text := left(coalesce(nullif(btrim(p_client_name), ''), 'AI tool'), 200);
+  -- No name (the lookup failed): keep the name this tool was stored under.
+  v_name text := left(coalesce(nullif(btrim(p_client_name), ''),
+    (select c.client_name from public.agent_clients c where c.owner_id = p_owner and c.client_id = p_client_id), 'AI tool'), 200);
   v_change jsonb;
   v_op text;
   v_task uuid;
@@ -227,6 +239,9 @@ declare
   v_before jsonb;
   v_after jsonb;
   v_at timestamptz;
+  -- The recorded time (completed_at, a timer's end, deleted_at): the server's clock. v_at is only the
+  -- merge stamp, which follows the latest device stamp even when a device clock ran ahead.
+  v_now timestamptz;
   v_copy jsonb;
   v_copy_id uuid;
   v_sub record;
@@ -290,7 +305,11 @@ begin
     select to_jsonb(t) into v_before from public.tasks t
     where t.id = v_task and t.owner_id = p_owner and t.deleted_at is null
     for update;
-    if not found then
+    if not found and v_op = 'delete' and v_task = any (v_changed) then
+      -- Already deleted with its parent earlier in this call.
+      v_skipped := v_skipped || jsonb_build_object('task_id', v_task, 'op', v_op, 'reason', 'deleted with its parent');
+      continue;
+    elsif not found then
       raise exception 'no such task: %', v_task using errcode = 'P0002';
     end if;
 
@@ -316,12 +335,13 @@ begin
         continue;
       end if;
       v_at := sync.agent_stamp(v_task);
+      v_now := clock_timestamp();
       perform sync.apply_task_change(jsonb_build_object(
-        'row_id', v_task, 'edited_at', v_at, 'source', 'owner', 'fields', jsonb_build_object('completed_at', v_at)));
+        'row_id', v_task, 'edited_at', v_at, 'source', 'owner', 'fields', jsonb_build_object('completed_at', v_now)));
 
       -- A running timer stops with the completion, capped at 4 hours (src/lib/time-entries.ts).
       update public.time_entries e set
-        ended_at = least(v_at, e.started_at + interval '240 minutes'),
+        ended_at = least(v_now, e.started_at + interval '240 minutes'),
         field_edited_at = e.field_edited_at || jsonb_build_object('ended_at', v_at),
         field_source = e.field_source || jsonb_build_object('ended_at', 'owner')
       where e.task_id = v_task and e.owner_id = p_owner and e.kind = 'timer' and e.ended_at is null;
@@ -334,7 +354,7 @@ begin
         end if;
         perform sync.apply_task_change(jsonb_build_object(
           'row_id', v_copy_id, 'edited_at', v_at, 'source', 'owner',
-          'fields', (v_copy -> 'fields') || jsonb_build_object('repeat_of', v_task, 'captured_at', v_at)));
+          'fields', (v_copy -> 'fields') || jsonb_build_object('repeat_of', v_task, 'captured_at', v_now)));
         if exists (select 1 from public.tasks t where t.id = v_copy_id) then
           -- The AI's half of the copy (its list, tags, priority stay the AI's), as the device sends it.
           if jsonb_typeof(v_copy -> 'ai_fields') = 'object' and v_copy -> 'ai_fields' <> '{}' then
@@ -354,6 +374,7 @@ begin
 
     elsif v_op = 'delete' then
       v_at := sync.agent_stamp(v_task);
+      v_now := clock_timestamp();
       for v_sub in
         select t.id, to_jsonb(t) as row from public.tasks t
         where t.parent_id = v_task and t.owner_id = p_owner and t.deleted_at is null
@@ -361,13 +382,13 @@ begin
       loop
         perform sync.apply_task_change(jsonb_build_object(
           'row_id', v_sub.id, 'edited_at', greatest(v_at, sync.agent_stamp(v_sub.id)), 'source', 'owner',
-          'fields', jsonb_build_object('deleted_at', v_at)));
+          'fields', jsonb_build_object('deleted_at', v_now)));
         perform sync.agent_log_diff(p_owner, v_sub.id, v_sub.row,
           (select to_jsonb(t) from public.tasks t where t.id = v_sub.id), v_batch, p_client_id, v_name);
         v_changed := v_changed || v_sub.id;
       end loop;
       perform sync.apply_task_change(jsonb_build_object(
-        'row_id', v_task, 'edited_at', v_at, 'source', 'owner', 'fields', jsonb_build_object('deleted_at', v_at)));
+        'row_id', v_task, 'edited_at', v_at, 'source', 'owner', 'fields', jsonb_build_object('deleted_at', v_now)));
 
     else
       raise exception 'unknown op: %', coalesce(v_op, '(none)') using errcode = '22023';
