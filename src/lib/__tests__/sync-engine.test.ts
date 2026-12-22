@@ -462,6 +462,30 @@ describe('task sync', () => {
     sync.stop();
   });
 
+  it('reopens a task the device does not hold (an older search result, S-23)', async () => {
+    const { server, sync } = setup();
+    // Completed 3 weeks before "now": on the server only, outside the device's 7-day window.
+    await server.api.applyChanges([
+      {
+        id: 'seed',
+        entity: 'task',
+        row_id: 'old',
+        edited_at: '2026-11-23T10:00:00.000Z',
+        source: 'owner',
+        fields: { title: 'Faktura', raw_input: 'Faktura', captured_at: '2026-11-20T10:00:00.000Z', completed_at: '2026-11-23T10:00:00.000Z' },
+      },
+    ]);
+    await sync.sync();
+    expect(sync.getState().tasks.find((t) => t.id === 'old')).toBeUndefined();
+
+    await sync.complete('old', false);
+    await sync.sync();
+    expect(server.rows.get('old')).toMatchObject({ completedAt: null, boardStatus: 'todo' });
+    expect(sync.getState().tasks.find((t) => t.id === 'old')).toMatchObject({ title: 'Faktura', completedAt: null, pending: false });
+    expect(sync.getState().pendingCount).toBe(0);
+    sync.stop();
+  });
+
   describe('changes the server refuses', () => {
     it('quarantines only the refused change and syncs the rest of the batch', async () => {
       const { store, server, sync } = setup();

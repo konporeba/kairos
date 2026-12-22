@@ -6,6 +6,7 @@ import { buildForecastContext, type ForecastContext, type ForecastInput, forecas
 import { expandName } from '@/lib/lists';
 import { addDays, daysBetween } from '@/lib/postponements';
 import { lastWorkDayBefore, promisedDay } from '@/lib/ready-by';
+import { plain } from '@/lib/search';
 import type { Settings } from '@/lib/settings';
 import { type Change, type EntityDef, type ServerRow, type Source, wins } from '@/lib/sync-model';
 import { listTasks, liveParent, localDay, type Task } from '@/lib/tasks';
@@ -325,9 +326,6 @@ export function projectTasks<T extends Task>(tasks: readonly T[], projects: read
   const taskById = new Map<string, Task>(tasks.map((t) => [t.id, t]));
   return { open: withoutCovered(open), completed: completed.filter((t) => !liveParent(t, taskById)) };
 }
-
-/** Lower case without accents, so "zolw" finds "Żółw". */
-const plain = (text: string) => text.toLocaleLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/\p{M}/gu, '');
 
 /** What "Add tasks" offers: open top-level tasks in another project or none, whose title contains `filter`. */
 export function linkableTasks<T extends Task>(
