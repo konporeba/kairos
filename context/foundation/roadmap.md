@@ -500,7 +500,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 
 ## Backlog Handoff
 
-"Ready for `/10x-plan`" updated 2026-12-20: `yes` = every prerequisite is done and nothing blocks it.
+"Ready for `/10x-plan`" updated 2026-12-23: `yes` = every prerequisite is done and nothing blocks it.
 
 | Roadmap ID | Change ID                    | Suggested issue title                                     | Ready for `/10x-plan` | Notes |
 | ---------- | ---------------------------- | --------------------------------------------------------- | --------------------- | ----- |
@@ -523,19 +523,19 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 | S-14       | photo-capture                | Photo or screenshot to task                               | yes                   | Run `/10x-plan photo-capture` |
 | S-15       | notes-and-attachments        | Notes and attachments on tasks                            | yes                   | Run `/10x-plan notes-and-attachments` |
 | S-16       | duplicate-merge-suggestions  | Suggested merges for duplicate captures                   | no                    | After S-13 |
-| S-17       | chat-with-tasks              | Chat with tasks, also from inside a task                  | yes                   | Run `/10x-plan chat-with-tasks` |
-| S-18       | ai-tool-access               | Access for the owner's AI tools with change log           | yes                   | Run `/10x-plan ai-tool-access` |
-| S-19       | learned-estimates            | Task timer and learned estimates                          | yes                   | Run `/10x-plan learned-estimates` |
-| S-20       | ready-by-forecast            | Ready-by forecast with shareable text                     | no                    | After S-19 |
-| S-21       | stuck-task-decisions         | Stuck-task decisions with AI breakdown                    | yes                   | Run `/10x-plan stuck-task-decisions` |
-| S-22       | wrap-up-and-streaks          | End-of-day wrap-up and plan streaks                       | yes                   | Run `/10x-plan wrap-up-and-streaks` |
-| S-23       | task-search                  | Search all tasks                                          | yes                   | Run `/10x-plan task-search` |
+| S-17       | chat-with-tasks              | Chat with tasks, also from inside a task                  | done                  | Archived 2026-12-23 |
+| S-18       | ai-tool-access               | Access for the owner's AI tools with change log           | done                  | Archived 2026-12-23 |
+| S-19       | learned-estimates            | Task timer and learned estimates                          | done                  | Archived 2026-12-21 |
+| S-20       | ready-by-forecast            | Ready-by forecast with shareable text                     | done                  | Archived 2026-12-21 |
+| S-21       | stuck-task-decisions         | Stuck-task decisions with AI breakdown                    | done                  | Archived 2026-12-22 |
+| S-22       | wrap-up-and-streaks          | End-of-day wrap-up and plan streaks                       | done                  | Archived 2026-12-21 |
+| S-23       | task-search                  | Search all tasks                                          | done                  | Archived 2026-12-22 |
 | S-24       | habits                       | Habits with check-ins and streaks                         | yes                   | Run `/10x-plan habits` |
-| S-25       | projects-goals-health        | Projects, goals and project health                        | no                    | After S-20 |
-| S-26       | progress-reports             | Reporting page with AI takeaways                          | no                    | After S-06, S-19 |
-| S-27       | weekly-review                | Weekly summary and guided review                          | no                    | After S-09, S-26 |
-| S-28       | local-recommendations        | Top-3 local recommendations for a task                    | yes                   | Run `/10x-plan local-recommendations`; settle question 5 while planning |
-| S-29       | purchase-options             | Product options for purchase tasks                        | no                    | After S-28 |
+| S-25       | projects-goals-health        | Projects, goals and project health                        | done                  | Archived 2026-12-21 |
+| S-26       | progress-reports             | Reporting page with AI takeaways                          | done                  | Archived 2026-12-21 |
+| S-27       | weekly-review                | Weekly summary and guided review                          | in progress           | Merged; archive after the first real Sunday summary (check 5.7) |
+| S-28       | local-recommendations        | Top-3 local recommendations for a task                    | done                  | Archived 2026-12-22 |
+| S-29       | purchase-options             | Product options for purchase tasks                        | done                  | Archived 2026-12-22 with `local-recommendations` |
 
 ## Open Roadmap Questions
 
@@ -543,7 +543,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 2. **Do both web and iPhone need all five views?** iPhone app is primary, with a web version. — Owner: user. Block: S-08 (non-blocking).
 3. ~~**Meeting-notes access path:** how the app reads meeting notes and action items from the meeting-notes tool reliably.~~ Resolved 2026-12-20: Wispr Flow's MCP server, polled every 10 minutes by a Supabase Edge Function; pasted notes as the fallback (S-12).
 4. **Email capture mechanism:** star vs. label vs. forward, and what level of mailbox access that requires for a single private user. — Owner: user. Block: S-13 (and S-16 through it).
-5. **What makes a recommendation "top"?** Rating, distance, price, availability — and whether they differ for services vs. products. — Owner: user. Block: S-28, S-29 (non-blocking; resolve during plan).
+5. ~~**What makes a recommendation "top"?**~~ Resolved 2026-12-22: rating weighted by review count, then distance, then availability, with a one-line reason per pick; products are distinct models, each with its best-priced shop (S-28, S-29).
 6. ~~**Do notifications reach a Home Screen web app on the owner's iPhone in the EU?**~~ Resolved 2026-12-20: yes. Test and real reminders arrived on the owner's iPhone Home Screen app (S-10).
 7. ~~**Backend plan for a daily driver:**~~ Resolved 2026-12-15: Supabase Free plus the nightly Pi backup (infrastructure.md).
 
