@@ -14,6 +14,7 @@ import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { undoNote } from '@/lib/ai-changes';
 import {
+  allUndone,
   CAP_TEXT,
   type ChatMessage,
   type ChatRequest,
@@ -46,7 +47,7 @@ export default function ChatScreen() {
   const theme = useTheme();
   const { taskId: param } = useLocalSearchParams<{ taskId?: string }>();
   const taskId = typeof param === 'string' && param ? param : null;
-  const { taskById, syncState, sync, undoAi, restore, currentAiChanges } = useTasks();
+  const { taskById, syncState, sync, undoAi, restore, currentAiChanges, aiChanges } = useTasks();
   const task = taskId ? taskById.get(taskId) : null;
   const offline = syncState === 'offline';
 
@@ -190,6 +191,7 @@ export default function ChatScreen() {
                 message={m}
                 active={!busy && !offline && m.id === last?.id}
                 undoNote={undone[m.id] ?? null}
+                undone={allUndone(m, aiChanges)}
                 onPick={(c) => void send(c.label, c)}
                 onConfirm={() => void run({ action: 'confirm', messageId: m.id }, null)}
                 onCancel={() => void run({ action: 'cancel', messageId: m.id }, null)}
@@ -215,7 +217,7 @@ export default function ChatScreen() {
               value={text}
               onChangeText={setText}
               maxLength={MAX_MESSAGE}
-              editable={!offline && !capped}
+              editable={!busy && !offline && !capped}
               placeholder={offline ? OFFLINE_TEXT : capped ? CAP_TEXT : 'Message'}
               accessibilityLabel="Message"
               onKeyPress={(e) => {

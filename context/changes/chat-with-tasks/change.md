@@ -1,7 +1,7 @@
 ---
 change_id: chat-with-tasks
 title: Chat with tasks
-status: implemented
+status: impl_reviewed
 created: 2026-12-23
 updated: 2026-12-23
 ---

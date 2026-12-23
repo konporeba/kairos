@@ -1,6 +1,6 @@
 // Chat helpers (S-17): reply states, Undo's change ids, proposal lines, titles, texts and how a
 // request's result lands in the conversation.
-import { CAP_TEXT, type ChatMessage, chatTitle, errorText, OFFLINE_TEXT, proposalLines, replyState, retryOf, undoIdsFor, withResult } from '@/lib/chat';
+import { allUndone, CAP_TEXT, type ChatMessage, chatTitle, errorText, OFFLINE_TEXT, proposalLines, replyState, retryOf, undoIdsFor, withResult } from '@/lib/chat';
 
 function msg(id: string, extra: Partial<ChatMessage> = {}): ChatMessage {
   return {
@@ -87,5 +87,15 @@ describe('retryOf', () => {
     const list = [msg('o1', { role: 'owner', body: 'first' }), msg('r1'), msg('o2', { role: 'owner', body: 'second' }), msg('r2', { status: 'failed' })];
     expect(retryOf(list, 'r2')?.body).toBe('second');
     expect(retryOf([msg('r9')], 'r9')).toBeNull();
+  });
+});
+
+describe('allUndone', () => {
+  const row = (batchId: string, status: 'active' | 'undone') => ({ batchId, kind: 'applied' as const, status });
+  it('is true only when the batches are on the device and none is active', () => {
+    expect(allUndone({ batch_ids: ['b1'] }, [row('b1', 'undone')])).toBe(true);
+    expect(allUndone({ batch_ids: ['b1'] }, [row('b1', 'undone'), row('b1', 'active')])).toBe(false);
+    expect(allUndone({ batch_ids: ['b1'] }, [])).toBe(false);
+    expect(allUndone({ batch_ids: [] }, [row('b1', 'undone')])).toBe(false);
   });
 });

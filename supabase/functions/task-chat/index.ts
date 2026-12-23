@@ -9,6 +9,7 @@
 // verify_jwt is off for this function (supabase/config.jsonc); the caller is checked here.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
 
+import { inBackground } from '../_shared/background.ts';
 import { adminClient, CORS, json, ownerOf } from '../_shared/http.ts';
 import { cancelProposal, type ChatEvent, confirmProposal, readRequest, runTurn } from './chat.ts';
 import { chatDeps, chatModel } from './deps.ts';
@@ -23,28 +24,42 @@ async function respond(events: AsyncGenerator<ChatEvent>): Promise<Response> {
     if (first.value.code === 'not_found') return json({ error: first.value.text }, 404);
     if (first.value.code === 'not_pending') return json({ error: first.value.text }, 409);
   }
+  let cancelled = false;
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
       if (!first.done) controller.enqueue(lineOf(first.value));
     },
     async pull(controller) {
+      if (cancelled) return;
       try {
         const next = await events.next();
+        if (cancelled) return;
         if (next.done) controller.close();
         else controller.enqueue(lineOf(next.value));
       } catch (error) {
         console.error('task-chat: stream failed', error instanceof Error ? error.message : error);
+        if (cancelled) return;
         controller.enqueue(lineOf({ type: 'error', code: 'server', text: 'Kairos had a problem on its side.' }));
         controller.close();
       }
     },
     async cancel() {
-      // The app went away: the turn still finishes and saves its reply.
-      for await (const _ of events) { /* drain */ }
+      // The app went away: the turn still finishes and saves its reply, kept alive after the
+      // response (Supabase background tasks) so its applied changes keep their Undo on the reply.
+      cancelled = true;
+      await inBackground(async () => {
+        for await (const _ of events) { /* drain */ }
+      }, 'task-chat: finishing a request after the app went away');
     },
   });
   return new Response(body, { headers: { ...CORS, 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
+
+// A stray rejection must not kill the worker mid-request.
+globalThis.addEventListener('unhandledrejection', (event) => {
+  event.preventDefault();
+  console.error('task-chat: unhandled rejection', event.reason instanceof Error ? event.reason.message : event.reason);
+});
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });

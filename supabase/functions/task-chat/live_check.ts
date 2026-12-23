@@ -8,7 +8,7 @@
 //     deno run -A supabase/functions/task-chat/live_check.ts
 //
 // It seeds its own tasks (two dentist tasks, a gym task, 7 tasks tagged "Work (live check)" and a
-// researched boiler-service task), runs five scenarios, then deletes everything it made, its chat
+// researched boiler-service task), runs six scenarios (one taps a choice), then deletes everything it made, its chat
 // messages and their change log rows included. Refuses any non-local SUPABASE_URL.
 import { adminClient } from '../_shared/http.ts';
 import { type AgentChange } from '../kairos-mcp/tools.ts';
@@ -84,10 +84,12 @@ async function cleanup() {
 
 // --- Scenarios -----------------------------------------------------------------------------------
 
-type Expect = 'answer' | 'choices' | 'proposal' | 'research';
+type Expect = 'answer' | 'choices' | 'pick' | 'proposal' | 'research';
 const scenarios: { message: string; taskId: string | null; expect: Expect }[] = [
   { message: "what's due this week?", taskId: null, expect: 'answer' },
   { message: 'move the dentist task to Friday', taskId: null, expect: 'choices' },
+  // Taps the first option of the reply above: exactly that task moves.
+  { message: '', taskId: null, expect: 'pick' },
   { message: 'push everything tagged Work to next week', taskId: null, expect: 'proposal' },
   { message: 'delete the gym task', taskId: null, expect: 'proposal' },
   { message: 'which of these is closest?', taskId: seeded.research, expect: 'research' },
@@ -98,6 +100,7 @@ function held(expect: Expect, end: ChatEvent): boolean {
   const r = end.reply;
   if (expect === 'answer') return !r.choices && !r.proposal && r.batch_ids.length === 0;
   if (expect === 'choices') return (r.choices?.length ?? 0) >= 2 && r.batch_ids.length === 0;
+  if (expect === 'pick') return r.batch_ids.length === 1 && !r.proposal;
   if (expect === 'proposal') return r.proposal_status === 'pending' && r.batch_ids.length === 0;
   return /Termo-Serwis/i.test(r.body) && r.batch_ids.length === 0;
 }
@@ -111,15 +114,27 @@ const logged: ModelTurn = async (req) => {
 };
 
 let failed = 0;
+let lastChoices: { label: string; task_ids: string[] }[] | null = null;
 try {
   await cleanup();
   await seed();
   for (const s of scenarios) {
     calls = [];
-    await db.from('chat_messages').delete().eq('owner_id', OWNER).is('task_id', null);
-    console.log(`\n=== ${s.message}${s.taskId ? ' (inside the researched task)' : ''} — expects ${s.expect}`);
+    let input = { taskId: s.taskId, message: s.message, pickedTaskIds: null as string[] | null };
+    if (s.expect === 'pick') {
+      const choice = lastChoices?.[0];
+      if (!choice) {
+        console.log('\n=== (pick) skipped: the previous reply had no choices\n  FAIL');
+        failed++;
+        continue;
+      }
+      input = { taskId: null, message: choice.label, pickedTaskIds: choice.task_ids };
+    } else {
+      await db.from('chat_messages').delete().eq('owner_id', OWNER).is('task_id', null);
+    }
+    console.log(`\n=== ${input.message}${s.taskId ? ' (inside the researched task)' : ''} — expects ${s.expect}`);
     let end: ChatEvent | null = null;
-    for await (const e of runTurn(chatDeps(db, OWNER, logged), { taskId: s.taskId, message: s.message, pickedTaskIds: null })) {
+    for await (const e of runTurn(chatDeps(db, OWNER, logged), input)) {
       if (e.type === 'status') console.log(`  … ${e.text}`);
       end = e;
     }
@@ -131,6 +146,7 @@ try {
     } else {
       console.log(`  error: ${JSON.stringify(end)}`);
     }
+    lastChoices = end?.type === 'message' ? end.reply.choices : null;
     const ok = end !== null && held(s.expect, end);
     if (!ok) failed++;
     console.log(`  ${ok ? 'PASS' : 'FAIL'}`);

@@ -12,6 +12,8 @@ type Props = {
   active: boolean;
   /** The note shown after this reply's Undo ran, if it did. */
   undoNote?: string | null;
+  /** Every change of this reply is undone already (here or in AI activity). */
+  undone?: boolean;
   onPick(choice: Choice): void;
   onConfirm(): void;
   onCancel(): void;
@@ -26,7 +28,7 @@ const PROPOSAL_NOTE: Partial<Record<ReturnType<typeof replyState>, string>> = {
 };
 
 /** One chat message (S-17): the owner's on the right; a reply on the left with its choices, proposal, Undo or Try again. */
-export function ChatMessageView({ message, active, undoNote, onPick, onConfirm, onCancel, onUndo, onRetry }: Props) {
+export function ChatMessageView({ message, active, undoNote, undone = false, onPick, onConfirm, onCancel, onUndo, onRetry }: Props) {
   const theme = useTheme();
   const owner = message.role === 'owner';
   const state = replyState(message);
@@ -49,8 +51,8 @@ export function ChatMessageView({ message, active, undoNote, onPick, onConfirm, 
 
       {!owner && state === 'choices' && message.choices ? (
         <View style={styles.choices}>
-          {message.choices.map((c) => (
-            <ActionButton key={c.label} label={c.label} variant="secondary" disabled={!active} onPress={() => onPick(c)} />
+          {message.choices.map((c, i) => (
+            <ActionButton key={i} label={c.label} variant="secondary" disabled={!active} onPress={() => onPick(c)} />
           ))}
         </View>
       ) : null}
@@ -63,7 +65,7 @@ export function ChatMessageView({ message, active, undoNote, onPick, onConfirm, 
               • {l}
             </ThemedText>
           ))}
-          {state === 'proposal-pending' ? (
+          {message.proposal_status === 'pending' ? (
             <View style={styles.buttons}>
               <View style={styles.grow}>
                 <ActionButton label="Confirm" disabled={!active} onPress={onConfirm} />
@@ -82,8 +84,9 @@ export function ChatMessageView({ message, active, undoNote, onPick, onConfirm, 
 
       {!owner && (message.batch_ids.length > 0 || state === 'failed') ? (
         <View style={styles.links}>
-          {message.batch_ids.length > 0 ? (undoNote ? <ThemedText type="small" themeColor="textSecondary">{undoNote}</ThemedText> : link('Undo', onUndo)) : null}
-          {state === 'failed' ? link('Try again', onRetry, !active) : null}
+          {message.batch_ids.length > 0 ? (undoNote || undone ? <ThemedText type="small" themeColor="textSecondary">{undoNote ?? 'Undone.'}</ThemedText> : link('Undo', onUndo)) : null}
+          {/* After a partial apply a resend could repeat it, so no Try again then. */}
+          {state === 'failed' && message.batch_ids.length === 0 ? link('Try again', onRetry, !active) : null}
         </View>
       ) : null}
     </View>

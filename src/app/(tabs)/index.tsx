@@ -125,8 +125,8 @@ export default function TodayScreen() {
               </ThemedText>
               <ThemedView style={styles.links}>
                 {syncState === 'offline' ? (
-                  <ThemedText type="small" themeColor="textSecondary" accessibilityLabel={OFFLINE_TEXT}>
-                    Chat
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {OFFLINE_TEXT}
                   </ThemedText>
                 ) : (
                   <Link href="/chat">

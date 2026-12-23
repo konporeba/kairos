@@ -106,7 +106,17 @@ export type ToolTurnResult = { model: string; content: Anthropic.ContentBlock[];
 export async function toolTurn(client: Anthropic, req: ToolTurnRequest): Promise<ToolTurnResult> {
   try {
     const response = await client.messages.create(
-      { model: req.model, max_tokens: req.maxTokens, system: req.system, messages: req.messages, tools: req.tools },
+      {
+        model: req.model,
+        max_tokens: req.maxTokens,
+        // Later calls in the same turn re-send the same tools + system prefix and the
+        // growing history: one marker on the system prompt (it caches the tools too),
+        // and automatic caching moves a second one onto the newest message.
+        system: [{ type: 'text', text: req.system, cache_control: { type: 'ephemeral' } }],
+        cache_control: { type: 'ephemeral' },
+        messages: req.messages,
+        tools: req.tools,
+      },
       { timeout: req.timeoutMs, maxRetries: 0 },
     );
     return { model: response.model, content: response.content, stop_reason: response.stop_reason };

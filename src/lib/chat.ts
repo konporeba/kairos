@@ -57,6 +57,9 @@ export function errorText(result: Extract<ChatResult, { type: 'error' }>): strin
       return 'This task is gone, so its chat is closed.';
     case 'not_pending':
       return 'That change is no longer waiting for Confirm.';
+    case 'server':
+      // The server's text says whether changes were made (and so whether to resend).
+      return `Chat stopped: ${result.text}`;
     default:
       return `Chat stopped: ${result.text} Send again to retry.`;
   }
@@ -86,6 +89,17 @@ export function replyState(m: Pick<ChatMessage, 'status' | 'choices' | 'proposal
 export function undoIdsFor(message: Pick<ChatMessage, 'batch_ids'>, aiChanges: Pick<AiChange, 'id' | 'batchId' | 'kind' | 'status'>[]): string[] {
   const batches = new Set(message.batch_ids);
   return aiChanges.filter((c) => c.batchId !== null && batches.has(c.batchId) && c.kind === 'applied' && c.status === 'active').map((c) => c.id);
+}
+
+/**
+ * Whether a reply's changes are all undone already: the device holds rows of its batches and none
+ * is still active. False while the rows haven't synced yet, so Undo shows until it is known.
+ */
+export function allUndone(message: Pick<ChatMessage, 'batch_ids'>, aiChanges: Pick<AiChange, 'batchId' | 'kind' | 'status'>[]): boolean {
+  if (message.batch_ids.length === 0) return false;
+  const batches = new Set(message.batch_ids);
+  const rows = aiChanges.filter((c) => c.batchId !== null && batches.has(c.batchId) && c.kind === 'applied');
+  return rows.length > 0 && rows.every((c) => c.status !== 'active');
 }
 
 /** A proposal card's task lines: the first 10, then "and N more". */
