@@ -3,13 +3,15 @@
 //   - habit: a name, a daily target (check-ins a day needs; 1 = a single tap), an optional
 //     reminder time, and a dated schedule list. Each entry applies from its `from` day until the
 //     next one's, so an edit (an entry dated today) never re-judges the past; archiving appends a
-//     'paused' entry.
+//     'paused' entry. Each entry carries the daily target in force on its days, so a target edit
+//     starts an entry too; the habit's own target is the latest one, the fallback for an entry
+//     without its own.
 //   - habit_checkin: one row per habit and day, on an id every device computes the same, so two
 //     offline devices checking in on one day write to one row. Its count merges by the later edit.
 //
 // Streaks are worked out here, never stored: a check-in may be filled in up to 7 days later, so
 // a stored streak would go stale. The rules (pinned by habits.test.ts):
-//   - Done on a day: count >= target.
+//   - Done on a day: count >= the target in force that day (targetOn).
 //   - Day habits (daily, weekdays): each day up to yesterday is judged — done → hit (on any day,
 //     scheduled or not, like a hit on an S-22 rest day); not done and not scheduled, paused or a
 //     day off → skip; not done and scheduled → freeze when one is banked, else miss. Today counts
@@ -39,6 +41,8 @@ export type HabitSchedule = {
   days?: number[];
   /** Weekly only: check-in days a week needs, 1–7. */
   per_week?: number;
+  /** Check-ins a day needs on its days, 1–20 (else the habit's own target). Never on a paused entry. */
+  target?: number;
   /** Paused only: the schedule it paused, which Unarchive brings back. */
   resume?: Omit<HabitSchedule, 'from' | 'resume'>;
 };
@@ -127,21 +131,26 @@ export function normaliseSchedules(value: unknown): HabitSchedule[] | null {
   return [...byFrom.values()].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)).slice(-MAX_ENTRIES);
 }
 
-/** One schedule shape as the server keeps it (sync.habit_schedule_shape), never paused; null when invalid. */
+/**
+ * One schedule shape as the server keeps it (sync.habit_schedule_shape), never paused, with its
+ * target when valid; null when invalid.
+ */
 function shapeFrom(value: unknown): Omit<HabitSchedule, 'from' | 'resume'> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const { kind, days, per_week } = value as Record<string, unknown>;
-  if (kind === 'daily') return { kind };
-  if (kind === 'weekdays') {
+  const { kind, days, per_week, target } = value as Record<string, unknown>;
+  let shape: Omit<HabitSchedule, 'from' | 'resume'> | null = null;
+  if (kind === 'daily') shape = { kind };
+  else if (kind === 'weekdays') {
     if (!Array.isArray(days)) return null;
     const valid = [...new Set(days.filter((d): d is number => intIn(d, 1, 7) !== null))].sort((a, b) => a - b);
-    return valid.length > 0 ? { kind, days: valid } : null;
-  }
-  if (kind === 'weekly') {
+    shape = valid.length > 0 ? { kind, days: valid } : null;
+  } else if (kind === 'weekly') {
     const n = intIn(per_week, 1, 7);
-    return n === null ? null : { kind, per_week: n };
+    shape = n === null ? null : { kind, per_week: n };
   }
-  return null;
+  if (!shape) return null;
+  const t = intIn(target, 1, MAX_TARGET);
+  return t === null ? shape : { ...shape, target: t };
 }
 
 const countOf = (value: unknown): number | null =>
@@ -321,6 +330,7 @@ export type ScheduleShape = Omit<HabitSchedule, 'from'>;
 const sameShape = (a: ScheduleShape, b: ScheduleShape) =>
   a.kind === b.kind &&
   (a.per_week ?? null) === (b.per_week ?? null) &&
+  (a.target ?? null) === (b.target ?? null) &&
   JSON.stringify(a.days ?? []) === JSON.stringify(b.days ?? []) &&
   JSON.stringify(a.resume ?? null) === JSON.stringify(b.resume ?? null);
 
@@ -348,6 +358,35 @@ export function archiveSchedule(habit: Pick<Habit, 'schedules'>, today: string):
   if (current?.kind === 'paused') return habit.schedules;
   const resume = current ? (shapeFrom(current) ?? undefined) : undefined;
   return editSchedule(habit, resume ? { kind: 'paused', resume } : { kind: 'paused' }, today);
+}
+
+/** The daily target in force on a day: its entry's (a paused one's resume), else the habit's own (sync.habit_target_on). */
+export function targetOn(habit: Pick<Habit, 'schedules' | 'target'>, day: string): number {
+  const entry = scheduleOn(habit, day);
+  const own = entry?.kind === 'paused' ? entry.resume?.target : entry?.target;
+  return own ?? habit.target;
+}
+
+/** A shape with the target in force today, for a schedule edit that doesn't set one. */
+export function withTodayTarget(habit: Pick<Habit, 'schedules' | 'target'>, next: ScheduleShape, today: string): ScheduleShape {
+  if (next.kind === 'paused' || next.target !== undefined) return next;
+  return { ...next, target: targetOn(habit, today) };
+}
+
+/**
+ * The schedule list after setting the daily target from today: the schedule in force today with
+ * the new target (an archived habit's paused schedule keeps it for Unarchive). Unchanged when it
+ * is already in force.
+ */
+export function retargetSchedule(habit: Pick<Habit, 'schedules' | 'target'>, target: number, today: string): HabitSchedule[] {
+  const current = scheduleOn(habit, today);
+  if (!current) return habit.schedules;
+  const shape = shapeOf(current);
+  if (shape.kind === 'paused') {
+    if (!shape.resume) return habit.schedules;
+    return editSchedule(habit, { ...shape, resume: { ...shape.resume, target } }, today);
+  }
+  return editSchedule(habit, { ...shape, target }, today);
 }
 
 /** Back to the schedule it paused, from today (else its last other schedule, else daily). */
@@ -404,7 +443,7 @@ export type HabitStreak = {
 
 type Ctx = { habit: Pick<Habit, 'id' | 'target' | 'schedules'>; counts: Map<string, number>; today: string; off: Set<string> };
 
-const doneOn = (ctx: Ctx, day: string) => (ctx.counts.get(day) ?? 0) >= ctx.habit.target;
+const doneOn = (ctx: Ctx, day: string) => (ctx.counts.get(day) ?? 0) >= targetOn(ctx.habit, day);
 
 /** The weekly entry judging the week starting `monday`, or null when it is not a weekly week. */
 function weeklyEntryFor(ctx: Ctx, monday: string): HabitSchedule | null {
@@ -512,15 +551,16 @@ export function todayHabit(
   if (!entry || habit.deletedAt) return null;
   const ctx: Ctx = { habit, counts: countsByDay(habit.id, checkins), today, off };
   const count = ctx.counts.get(today) ?? 0;
-  const done = count >= habit.target;
+  const target = targetOn(habit, today);
+  const done = count >= target;
   const live = entry.kind !== 'paused';
   if (entry.kind === 'weekly') {
     const week = weekProgressOf(ctx, weekStartOf(today), entry);
     const due = count > 0 || (!off.has(today) && week.done < week.quota);
-    return { kind: 'week', count, target: habit.target, done, due, week };
+    return { kind: 'week', count, target, done, due, week };
   }
   const due = live && (count > 0 || (!off.has(today) && scheduledOn(entry, today)));
-  return { kind: 'day', count, target: habit.target, done, due };
+  return { kind: 'day', count, target, done, due };
 }
 
 /** Active habits (not deleted or archived) in the owner's order, then by name. */

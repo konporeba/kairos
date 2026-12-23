@@ -138,14 +138,14 @@ select throws_ok(
   'a check-in on any other id is refused');
 
 select throws_ok(
-  $$ select public.apply_changes(pg_temp.checkin('24a00000-0000-4000-8000-000000000001', '2027-01-05', '2027-01-04T18:00:00Z')) $$,
+  $$ select public.apply_changes(pg_temp.checkin('24a00000-0000-4000-8000-000000000001', '2027-01-06', '2027-01-04T18:00:00Z')) $$,
   '22023', 'a check-in can only be made for its day or the 7 days after',
-  'a check-in for a day after its edit day is refused');
+  'a check-in for two days after its edit day is refused (one day is slack, 20270120090000)');
 
 select throws_ok(
-  $$ select public.apply_changes(pg_temp.checkin('24a00000-0000-4000-8000-000000000001', '2027-01-02', '2027-01-10T09:00:00Z')) $$,
+  $$ select public.apply_changes(pg_temp.checkin('24a00000-0000-4000-8000-000000000001', '2027-01-01', '2027-01-10T09:00:00Z')) $$,
   '22023', 'a check-in can only be made for its day or the 7 days after',
-  'a check-in 8 days before its edit day is refused');
+  'a check-in 9 days before its edit day is refused (one day is slack, 20270120090000)');
 
 select lives_ok(
   $$ select public.apply_changes(pg_temp.checkin('24a00000-0000-4000-8000-000000000001', '2027-01-03', '2027-01-10T09:00:00Z')) $$,

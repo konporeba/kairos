@@ -1478,7 +1478,7 @@ describe('Week plan (S-09)', () => {
     expect(id).not.toBeNull();
     const habitId = id as string;
     expect(sync.getState().habits).toEqual([
-      expect.objectContaining({ id: habitId, name: 'Read', target: 2, schedules: [{ from: '2026-12-14', kind: 'daily' }], pending: true }),
+      expect.objectContaining({ id: habitId, name: 'Read', target: 2, schedules: [{ from: '2026-12-14', kind: 'daily', target: 2 }], pending: true }),
     ]);
     expect(await sync.createHabit({ name: '   ', schedule: { kind: 'daily' } })).toBeNull();
 
@@ -1498,11 +1498,16 @@ describe('Week plan (S-09)', () => {
     server.setSession(false);
     const habitId = (await sync.createHabit({ name: 'Gym', schedule: { kind: 'weekdays', days: [1, 3, 5] } })) as string;
     await sync.setHabitSchedule(habitId, { kind: 'weekly', per_week: 3 });
-    expect(sync.getState().habits[0].schedules).toEqual([{ from: '2026-12-14', kind: 'weekly', per_week: 3 }]);
+    expect(sync.getState().habits[0].schedules).toEqual([{ from: '2026-12-14', kind: 'weekly', per_week: 3, target: 1 }]);
     await sync.setHabitArchived(habitId, true);
-    expect(sync.getState().habits[0].schedules).toEqual([{ from: '2026-12-14', kind: 'paused', resume: { kind: 'weekly', per_week: 3 } }]);
+    expect(sync.getState().habits[0].schedules).toEqual([{ from: '2026-12-14', kind: 'paused', resume: { kind: 'weekly', per_week: 3, target: 1 } }]);
     await sync.setHabitArchived(habitId, false);
-    expect(sync.getState().habits[0].schedules).toEqual([{ from: '2026-12-14', kind: 'weekly', per_week: 3 }]);
+    expect(sync.getState().habits[0].schedules).toEqual([{ from: '2026-12-14', kind: 'weekly', per_week: 3, target: 1 }]);
+    // A new target starts from today (review F2): the schedule in force today takes it.
+    await sync.updateHabit(habitId, { target: 4 });
+    expect(sync.getState().habits[0]).toMatchObject({ target: 4, schedules: [{ from: '2026-12-14', kind: 'weekly', per_week: 3, target: 4 }] });
+    await sync.setHabitSchedule(habitId, { kind: 'daily' });
+    expect(sync.getState().habits[0].schedules).toEqual([{ from: '2026-12-14', kind: 'daily', target: 4 }]);
     await sync.setHabitDeleted(habitId, true);
     expect(sync.getState().habits[0].deletedAt).not.toBeNull();
     expect(await sync.setHabitCount(habitId, '2026-12-14', 1)).toBe(false);

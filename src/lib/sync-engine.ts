@@ -27,8 +27,11 @@ import {
   type HabitFields,
   habitName,
   MAX_COUNT,
+  MAX_TARGET,
+  retargetSchedule,
   type ScheduleShape,
   unarchiveSchedule,
+  withTodayTarget,
 } from '@/lib/habits';
 import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
 import type { Declined } from '@/lib/ai-preview';
@@ -1182,19 +1185,33 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       const name = habitName(input.name);
       if (!name) return null;
       const id = newId();
+      const target = Math.min(MAX_TARGET, Math.max(1, Math.round(input.target ?? 1)));
       const fields: HabitFields = {
         name,
-        schedules: editSchedule({ schedules: [] }, input.schedule, localDay(now())),
-        target: Math.min(20, Math.max(1, Math.round(input.target ?? 1))),
+        schedules: editSchedule({ schedules: [] }, withTodayTarget({ schedules: [], target }, input.schedule, localDay(now())), localDay(now())),
+        target,
       };
       if (input.reminderTime) fields.reminder_time = input.reminderTime;
       await enqueue('habit', id, fields);
       return id;
     },
-    /** Renames a habit, or sets its target, reminder time or order. */
+    /**
+     * Renames a habit, or sets its target, reminder time or order. A new target applies from
+     * today: the past keeps the target it had.
+     */
     async updateHabit(id: string, fields: Pick<HabitFields, 'name' | 'target' | 'reminder_time' | 'sort_order'>): Promise<void> {
       const { name, ...rest } = fields;
       const clean: HabitFields = name === undefined || habitName(name) === null ? rest : { ...rest, name: habitName(name) as string };
+      if (clean.target !== undefined) {
+        await ready;
+        const habit = visible.habit.find((h) => h.id === id);
+        const target = Number.isInteger(clean.target) && clean.target >= 1 && clean.target <= MAX_TARGET ? clean.target : null;
+        if (target === null) delete clean.target;
+        else if (habit) {
+          const schedules = retargetSchedule(habit, target, localDay(now()));
+          if (schedules !== habit.schedules) clean.schedules = schedules;
+        }
+      }
       if (Object.keys(clean).length > 0) await enqueue('habit', id, clean);
     },
     /** Sets a habit's schedule from today; the past keeps the schedule it had. */
@@ -1202,7 +1219,8 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       await ready;
       const habit = visible.habit.find((h) => h.id === id);
       if (!habit) return;
-      const schedules = editSchedule(habit, schedule, localDay(now()));
+      const today = localDay(now());
+      const schedules = editSchedule(habit, withTodayTarget(habit, schedule, today), today);
       if (schedules !== habit.schedules) await enqueue('habit', id, { schedules });
     },
     /** Archives (true) or brings back (false) a habit, from today. */
