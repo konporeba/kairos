@@ -56,7 +56,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-11 | waiting-for-follow-ups       | track what others owe, get nudged, pick the next follow-up interval    | S-10           | FR-027                           | done        |
 | S-12 | meeting-action-items         | get meeting action items as tasks automatically, others' as waiting-for | S-04, S-11    | FR-004                           | done |
 | S-13 | email-capture                | turn starred, labelled or forwarded emails into linked tasks           | S-04           | FR-003                           | blocked  |
-| S-14 | photo-capture                | capture a photo or screenshot with a note and get a task from it       | S-04           | FR-005                           | proposed |
+| S-14 | photo-capture                | capture a photo or screenshot with a note and get a task from it       | S-04           | FR-005                           | done        |
 | S-15 | notes-and-attachments        | add notes and attachments to a task                                   | S-02           | FR-013                           | done |
 | S-16 | duplicate-merge-suggestions  | confirm AI-suggested merges of the same item from different sources    | S-13           | FR-006                           | proposed |
 | S-17 | chat-with-tasks              | chat with tasks to ask and change things, also from inside a task      | S-04           | FR-010, FR-038                   | done        |
@@ -314,7 +314,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Shares image reading with S-05's calendar screenshots; whichever lands first sets the pattern. Free plan: images are resized and compressed on the device (1 GB storage, 50 MB per upload).
-- **Status:** proposed
+- **Status:** done
 
 ### S-15: Notes and attachments
 
@@ -590,3 +590,4 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **S-18: user can let their own AI tools read, create, update, complete and plan tasks on their behalf, with every change logged and undoable.** — Archived 2026-12-23 → `context/archive/2026-12-22-ai-tool-access/`. Lesson: —.
 - **S-15: user can add notes and attachments to a task.** — Archived 2026-12-23 → `context/archive/2026-12-23-notes-and-attachments/`. Lesson: —.
 - **S-27: user receives a weekly summary at a set time and completes a guided review — wins, slipped tasks — ending in approving next week's plan.** — Archived 2026-12-23 → `context/archive/2026-12-21-weekly-review/`. Lesson: —.
+- **S-14: user can capture a photo or screenshot with a note and get a task built from its content.** — Archived 2026-12-23 → `context/archive/2026-12-23-photo-capture/`. Lesson: —.
