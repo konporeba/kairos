@@ -1,5 +1,6 @@
-// Work that runs after kairos-mcp has replied (the AI sort of tasks a tool created). A failure is
-// logged and never reaches the tool: its tasks are already saved, and the ai-sort sweep retries.
+// Work that runs after an agent function (kairos-mcp, task-chat) has replied: the AI sort of tasks
+// the agent created. A failure is logged and never reaches the caller: its tasks are already saved,
+// and the ai-sort sweep retries.
 
 type Runtime = { waitUntil(p: Promise<unknown>): void };
 
@@ -13,7 +14,7 @@ export async function inBackground(
     try {
       await work();
     } catch (error) {
-      console.error(`kairos-mcp: ${what} failed (the sweep retries)`, error instanceof Error ? error.message : error);
+      console.error(`${what} failed (the sweep retries)`, error instanceof Error ? error.message : error);
     }
   })();
   if (runtime?.waitUntil) runtime.waitUntil(safe);

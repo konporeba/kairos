@@ -73,3 +73,54 @@ export async function tidyTask(client: Anthropic, input: TidyInput): Promise<Tid
     research: out.research ?? null,
   };
 }
+
+// --- Tool use (S-17) -----------------------------------------------------------------------------
+
+/** The chat's model: reliable at choosing tools and at noticing when a request is ambiguous. */
+export const CHAT_MODEL = 'claude-sonnet-5-5';
+
+/** A Claude SDK failure as a ProviderError (a ProviderError passes through). */
+export function claudeError(error: unknown): ProviderError {
+  if (error instanceof ProviderError) return error;
+  if (error instanceof Anthropic.APIConnectionTimeoutError) return new ProviderError('claude', 'Claude request timed out');
+  if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
+    return new ProviderError('claude', `Claude key rejected (HTTP ${error.status})`, error.status);
+  }
+  if (error instanceof Anthropic.RateLimitError) return new ProviderError('claude', 'Claude rate limited (HTTP 429)', 429);
+  if (error instanceof Anthropic.APIError) return new ProviderError('claude', `Claude request failed (HTTP ${error.status ?? 'none'})`, error.status);
+  return new ProviderError('claude', 'Claude reply could not be read');
+}
+
+export type ToolTurnRequest = {
+  model: string;
+  system: string;
+  messages: Anthropic.MessageParam[];
+  tools: Anthropic.Tool[];
+  maxTokens: number;
+  /** This call's timeout; overrides createClaude's 8 s default. */
+  timeoutMs: number;
+};
+export type ToolTurnResult = { model: string; content: Anthropic.ContentBlock[]; stop_reason: Anthropic.StopReason | null };
+
+/** One model call with client-side tools. Errors become ProviderError. */
+export async function toolTurn(client: Anthropic, req: ToolTurnRequest): Promise<ToolTurnResult> {
+  try {
+    const response = await client.messages.create(
+      {
+        model: req.model,
+        max_tokens: req.maxTokens,
+        // Later calls in the same turn re-send the same tools + system prefix and the
+        // growing history: one marker on the system prompt (it caches the tools too),
+        // and automatic caching moves a second one onto the newest message.
+        system: [{ type: 'text', text: req.system, cache_control: { type: 'ephemeral' } }],
+        cache_control: { type: 'ephemeral' },
+        messages: req.messages,
+        tools: req.tools,
+      },
+      { timeout: req.timeoutMs, maxRetries: 0 },
+    );
+    return { model: response.model, content: response.content, stop_reason: response.stop_reason };
+  } catch (error) {
+    throw claudeError(error);
+  }
+}

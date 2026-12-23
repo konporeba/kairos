@@ -480,6 +480,10 @@
     "task-research": {
       "verify_jwt": false
     },
+    // S-17: the in-app chat; checks the owner's JWT itself (and refuses AI tool tokens).
+    "task-chat": {
+      "verify_jwt": false
+    },
     "send-reminders": {
       "verify_jwt": false
     },

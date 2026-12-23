@@ -92,6 +92,7 @@ timeline_budget:
   > Socrates: Counter-argument accepted: "generic steps add clutter". Resolution: on request only, presented as an editable proposal.
 - FR-010: Owner can chat with their tasks in the app — ask questions and request changes or updates; the AI works out whether the owner means a specific task or a group of tasks and applies the requested modifications (logged and undoable per FR-008); when it is not confident which tasks are meant, it asks. Priority: must-have
   > Socrates: Originally demoted to nice-to-have ("your AI tools already do this"). Reversed 2026-12-13 by the owner: "I would like to chat with the tasks, AI should understand if I refer to specific task or group of tasks and do requested modifications or updates." Promoted to must-have and expanded from questions-only to questions + modifications.
+  > Planned 2026-12-23 (S-17): the chat acts as the owner through S-18's logged write path, under "Kairos chat", so it may change a date, list or priority the owner set; every change can be undone from the reply or AI activity. Changes to 1–5 tasks apply at once; deletes and changes to more than 5 tasks wait for the owner's Confirm (then apply in parts of 50, one Undo). When more than one task could be meant, it asks with a button per task and changes nothing until one is tapped. It changes tasks only (it reads lists, tags, projects and the day plan). Conversations are kept 7 days, at most 50 messages each, and at most 100 messages a day; online only. Model: Claude Sonnet 5.5.
 
 ### Task management (parity with the current task app)
 - FR-011: Owner can organise tasks in folders, lists and tags, with subtasks, checklists, and start/due dates that are all-day or timed with a duration; priority is a single model — the Eisenhower quadrant derived from importance + urgency. Priority: must-have
@@ -162,6 +163,7 @@ timeline_budget:
   > Revised 2026-12-22 (S-28 planning): the owner chose top 5 distinct models, each with the best shop and others, over top 3. A picked option is pinned on the task.
 - FR-038: Owner can open the chat (FR-010) from inside a task, with that task and its research results already in context, to follow up on specific points. Priority: must-have
   > Socrates: Owner reframed the per-task chat as chat across tasks that resolves which task(s) are meant (see FR-010); FR-038 kept as the task-scoped entry point.
+  > Planned 2026-12-23 (S-17): "Ask about this task" on an open task opens that task's own conversation, with the task, its subtasks and its latest two research results already in context.
 
 ## Non-Functional Requirements
 

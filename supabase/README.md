@@ -20,3 +20,18 @@ To connect a real MCP client to the local server:
 
 1. `npx supabase functions serve kairos-mcp` (verify_jwt is off for it in `config.jsonc`; it checks the tool token itself).
 2. `claude mcp add --transport http kairos-local http://127.0.0.1:55321/functions/v1/kairos-mcp`, then `/mcp` in Claude Code to sign in. The client finds Supabase Auth through `…/kairos-mcp/oauth-protected-resource`, registers itself and opens the consent screen.
+
+## In-app chat (S-17): running it locally
+
+The chat (`functions/task-chat`) acts as the owner through the same logged write path as the AI tools (`public.apply_agent_changes`, AI tool `kairos-chat`, named "Kairos chat"). It needs `ANTHROPIC_API_KEY` in `functions/.env`.
+
+- **With the app:** `npx supabase functions serve task-chat --env-file supabase/functions/.env`, then `npm run web` → Today → Chat.
+- **Live check** (real model, local stack, by hand; never in CI). It seeds its own tasks for the seeded owner, runs six scenarios (a question, an ambiguous move and a tap on one of its choices, a group move and a delete that wait for Confirm, a question about a task's research), prints each transcript and its tool calls, then deletes what it made. It refuses any non-local URL. From the repo root:
+
+  ```bash
+  eval "$(npx supabase status -o env | grep -E '^(API_URL|SERVICE_ROLE_KEY)=')"
+  SUPABASE_URL=$API_URL SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY ANTHROPIC_API_KEY=… \
+    npx -y deno@2.9.9 run -A supabase/functions/task-chat/live_check.ts
+  ```
+
+  It ends with "6/6 scenarios held" when the model asked, proposed and answered as expected.
