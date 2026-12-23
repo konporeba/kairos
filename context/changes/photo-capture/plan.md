@@ -428,29 +428,29 @@ All migrations are additive: two nullable columns, a new table, and redefined fu
 
 #### Automated
 
-- [x] 2.1 Edge-function tests pass for read-photo
-- [x] 2.2 pgTAP still passes
+- [x] 2.1 Edge-function tests pass for read-photo — adf2c81
+- [x] 2.2 pgTAP still passes — adf2c81
 
 #### Manual
 
-- [x] 2.3 A sample letter photo reads sensibly
-- [x] 2.4 Golden photo set shows no invented facts
+- [x] 2.3 A sample letter photo reads sensibly — adf2c81
+- [x] 2.4 Golden photo set shows no invented facts — adf2c81
 
 ### Phase 3: The App
 
 #### Automated
 
-- [ ] 3.1 Jest passes for capture, queue, reading state and labels
-- [ ] 3.2 Typecheck and lint pass
-- [ ] 3.3 Web build passes
+- [x] 3.1 Jest passes for capture, queue, reading state and labels
+- [x] 3.2 Typecheck and lint pass
+- [x] 3.3 Web build passes
 
 #### Manual
 
-- [ ] 3.4 Add photo with a note lands as one undoable batch
-- [ ] 3.5 No-note capture gets a placeholder, then the reading's title
-- [ ] 3.6 Read a photo on an open task only adds
-- [ ] 3.7 Offline capture reads after reconnecting
-- [ ] 3.8 Unreadable photo shows failure and Try again works
+- [x] 3.4 Add photo with a note lands as one undoable batch
+- [x] 3.5 No-note capture gets a placeholder, then the reading's title
+- [x] 3.6 Read a photo on an open task only adds
+- [x] 3.7 Offline capture reads after reconnecting
+- [x] 3.8 Unreadable photo shows failure and Try again works
 
 ### Phase 4: Production and Docs
 

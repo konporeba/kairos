@@ -5,7 +5,7 @@
 // retried on reconnect, on app open and with back-off. A refusal (4xx) marks it failed, with Retry
 // and Remove. Before each upload, files that would take storage past 1 GB are refused.
 // Storage and network are passed in: this module is unit-tested without either.
-import { type AttachmentFields, STORAGE_MAX_BYTES } from '@/lib/attachments';
+import { type AttachmentFields, type ReadMode, STORAGE_MAX_BYTES } from '@/lib/attachments';
 import type { PreparedAttachment } from '@/lib/attachment-prepare';
 
 export type QueueState = 'waiting' | 'uploading' | 'failed';
@@ -20,6 +20,8 @@ export type QueuedAttachment = {
   state: QueueState;
   /** Why it failed (state 'failed'), for the owner. */
   error?: string;
+  /** S-14: the photo is read with the AI once its row is on the server. Kept across reloads. */
+  readMode?: ReadMode;
 };
 
 export type UploadResult = { ok: true } | { ok: false; retryable: boolean; message: string };
@@ -142,7 +144,17 @@ export function createAttachmentQueue(deps: QueueDeps) {
         set(id, { state: 'failed', error: uploaded.message });
         return uploaded.message;
       }
-      await deps.addRow({ task_id: item.taskId, file_path: path, name: item.name, mime_type: item.mimeType, size_bytes: item.sizeBytes }, id);
+      await deps.addRow(
+        {
+          task_id: item.taskId,
+          file_path: path,
+          name: item.name,
+          mime_type: item.mimeType,
+          size_bytes: item.sizeBytes,
+          ...(item.readMode ? { read_mode: item.readMode } : {}),
+        },
+        id,
+      );
       await forget(id);
       return null;
     } catch {
@@ -173,11 +185,20 @@ export function createAttachmentQueue(deps: QueueDeps) {
     /**
      * Attaches a prepared file to a task: uploaded now when it can be, else kept on the device to
      * upload later (web). Without a device store (native) a file that can't upload now is refused.
+     * With `readMode` (S-14) the photo is read with the AI once its row reaches the server.
      */
-    async add(taskId: string, prepared: PreparedAttachment): Promise<AddResult> {
+    async add(taskId: string, prepared: PreparedAttachment, { readMode }: { readMode?: ReadMode } = {}): Promise<AddResult> {
       await ready;
       const id = deps.newId();
-      const item: QueuedAttachment = { id, taskId, name: prepared.name, mimeType: prepared.mimeType, sizeBytes: prepared.sizeBytes, state: 'waiting' };
+      const item: QueuedAttachment = {
+        id,
+        taskId,
+        name: prepared.name,
+        mimeType: prepared.mimeType,
+        sizeBytes: prepared.sizeBytes,
+        state: 'waiting',
+        ...(readMode ? { readMode } : {}),
+      };
       if (deps.store) {
         try {
           await deps.store.putBlob(id, prepared.blob);

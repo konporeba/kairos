@@ -111,6 +111,8 @@ export function MeetingSuggestion({
   const [name, setName] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const sure = change.confidence !== null ? ` · ${Math.round(change.confidence * 100)}% sure` : '';
+  const fromPhoto = currentTask(change.rowId)?.captureKind === 'photo';
+  const source = fromPhoto ? 'photo' : 'meeting';
 
   async function keep() {
     await acceptSuggestion(change.id);
@@ -145,7 +147,7 @@ export function MeetingSuggestion({
     <View style={styles.meeting}>
       <View style={styles.row}>
         <ThemedText type="small" style={styles.grow}>
-          {meetingSuggestionLabel(change)}
+          {meetingSuggestionLabel(change, fromPhoto)}
           <ThemedText type="small" themeColor="textSecondary">
             {sure}
           </ThemedText>
@@ -157,8 +159,8 @@ export function MeetingSuggestion({
         ) : null}
         {change.field === KEEP_FIELD ? (
           <>
-            {button('Keep', () => void keep(), true, 'Keep the task from the meeting')}
-            {button('Delete', () => void remove(), false, 'Delete the task from the meeting')}
+            {button('Keep', () => void keep(), true, `Keep the task from the ${source}`)}
+            {button('Delete', () => void remove(), false, `Delete the task from the ${source}`)}
           </>
         ) : name === null ? (
           <>

@@ -1,5 +1,4 @@
 import * as DocumentPicker from 'expo-document-picker';
-import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 
@@ -21,6 +20,7 @@ import {
   type TaskAttachment,
 } from '@/lib/attachments';
 import { openLater } from '@/lib/open-later';
+import { pickPhoto } from '@/lib/pick-photo';
 
 const OPEN_OFFLINE = 'Opening a file needs a connection.';
 
@@ -72,14 +72,14 @@ function PhotoViewer({ photo, onClose }: { photo: { url: string; name: string } 
 export function TaskAttachments({ taskId }: { taskId: string }) {
   const theme = useTheme();
   const { syncState } = useTasks();
-  const { attachments, queued, attach, remove, restore, retry, discard } = useAttachments(taskId);
+  const { attachments, queued, attach, readPhoto, remove, restore, retry, discard } = useAttachments(taskId);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<{ url: string; name: string } | null>(null);
   const offline = syncState === 'offline';
   const full = !canAddAttachment(attachments.length, queued.length);
 
-  async function add(pick: () => Promise<PickedAsset | null>) {
+  async function add(pick: () => Promise<PickedAsset | null>, apply: (asset: PickedAsset) => Promise<string | null> = attach) {
     setMessage(null);
     let asset: PickedAsset | null;
     try {
@@ -90,18 +90,12 @@ export function TaskAttachments({ taskId }: { taskId: string }) {
     if (!asset) return;
     setBusy(true);
     try {
-      const refused = await attach(asset);
+      const refused = await apply(asset);
       if (refused) setMessage(refused);
     } finally {
       setBusy(false);
     }
   }
-
-  const pickPhoto = async (): Promise<PickedAsset | null> => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
-    const a = result.canceled ? null : result.assets?.[0];
-    return a ? { uri: a.uri, name: a.fileName ?? 'photo.jpg', mimeType: a.mimeType, size: a.fileSize, file: a.file, width: a.width, height: a.height } : null;
-  };
 
   const pickFile = async (): Promise<PickedAsset | null> => {
     const result = await DocumentPicker.getDocumentAsync({ type: Object.keys(ATTACHMENT_TYPES), multiple: false, copyToCacheDirectory: true, base64: false });
@@ -143,6 +137,13 @@ export function TaskAttachments({ taskId }: { taskId: string }) {
         <View style={styles.actions}>
           <Link label="Add photo" disabled={busy || full} onPress={() => void add(pickPhoto)} />
           <Link label="Add file" disabled={busy || full} onPress={() => void add(pickFile)} />
+          {/* S-14: the photo's items become subtasks and its details go into the notes; nothing is replaced. */}
+          <Link
+            label="Read a photo"
+            a11y="Read a photo: add its items and details to this task"
+            disabled={busy || full}
+            onPress={() => void add(pickPhoto, (asset) => readPhoto(asset))}
+          />
         </View>
       </View>
 
@@ -217,6 +218,9 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    flexShrink: 1,
+    justifyContent: 'flex-end',
     gap: Spacing.three,
     alignItems: 'center',
   },

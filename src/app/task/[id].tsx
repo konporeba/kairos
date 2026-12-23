@@ -21,6 +21,7 @@ import { TaskChecklist } from '@/components/task-checklist';
 import { ResearchChoice, TaskResearch } from '@/components/task-research';
 import { TaskEstimate } from '@/components/task-estimate';
 import { TaskNotes } from '@/components/task-notes';
+import { PhotoReadingState } from '@/components/photo-reading';
 import { TaskSource } from '@/components/task-source';
 import { TaskSubtasks } from '@/components/task-subtasks';
 import { TaskTimer } from '@/components/task-timer';
@@ -412,6 +413,7 @@ function TaskEditor({
       ) : null}
 
       <TaskSource task={task} />
+      <PhotoReadingState taskId={task.id} />
 
       <View style={styles.section}>
         <View style={styles.labelRow}>

@@ -15,7 +15,7 @@ import { type Change, overlay } from '@/lib/sync-model';
 const OWNER = '15200000-0000-4000-8000-000000000001';
 const row = (over: Partial<TaskAttachment> = {}): TaskAttachment => ({
   id: 'a1', taskId: 't1', filePath: `${OWNER}/f1`, name: 'Gwarancja.pdf', mimeType: 'application/pdf', sizeBytes: 2000,
-  removedAt: null, purgedAt: null, createdAt: '2027-01-17T09:00:00.000Z',
+  removedAt: null, purgedAt: null, readMode: null, createdAt: '2027-01-17T09:00:00.000Z',
   fieldEditedAt: { task_id: '2027-01-17T09:00:00.000Z' }, fieldSource: { task_id: 'owner' }, ...over,
 });
 const change = (rowId: string, editedAt: string, fields: Change['fields'], source: Change['source'] = 'owner'): Change => ({

@@ -126,9 +126,12 @@ export function waitingCandidate(change: Pick<AiChange, 'after'>): string | null
   return waitingName(change.after);
 }
 
-/** The chip text of a meeting suggestion. */
-export function meetingSuggestionLabel(change: Pick<AiChange, 'field' | 'after'>): string {
-  if (change.field === KEEP_FIELD) return 'From meeting · keep?';
+/**
+ * The chip text of a meeting suggestion; a photo reading (S-14) asks keep? the same way, about
+ * a photo capture it was unsure of.
+ */
+export function meetingSuggestionLabel(change: Pick<AiChange, 'field' | 'after'>, fromPhoto = false): string {
+  if (change.field === KEEP_FIELD) return fromPhoto ? 'From photo · keep?' : 'From meeting · keep?';
   const person = waitingCandidate(change);
   return person ? `Waiting for ${person}?` : "Someone else's?";
 }

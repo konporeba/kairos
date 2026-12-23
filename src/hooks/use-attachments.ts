@@ -11,7 +11,8 @@ import { fetchStorageUsed, uploadFile } from '@/lib/attachment-api';
 import { type PickedAsset, PREPARE_MESSAGE, prepareAttachment } from '@/lib/attachment-prepare';
 import { deviceQueueStore } from '@/lib/attachment-queue';
 import { type AttachmentQueue, createAttachmentQueue, type QueuedAttachment } from '@/lib/attachment-queue-core';
-import { attachmentsOf } from '@/lib/attachments';
+import { attachmentsOf, type ReadMode } from '@/lib/attachments';
+import { canReadPhoto, NOT_READABLE_MESSAGE } from '@/lib/photo-capture';
 import { onSignOut, useOwnerId } from '@/lib/session';
 import { randomUuid } from '@/lib/uuid';
 
@@ -74,6 +75,43 @@ async function readBlob(uri: string): Promise<Blob> {
 
 const EMPTY: QueuedAttachment[] = [];
 
+type Prepared = Extract<Awaited<ReturnType<typeof prepareAttachment>>, { ok: true }>;
+
+/** Prepares a picked photo for reading (S-14): compressed as any attachment; answers why not. */
+async function preparePhoto(asset: PickedAsset): Promise<Prepared | string> {
+  const prepared = await prepareAttachment(asset, { compressImage, readBlob });
+  if (!prepared.ok) return PREPARE_MESSAGE[prepared.reason];
+  if (!canReadPhoto(prepared.mimeType)) return NOT_READABLE_MESSAGE;
+  return prepared;
+}
+
+export type PhotoCaptureResult =
+  | { ok: true; taskId: string; /** The task was saved, but its photo could not be attached. */ attachMessage: string | null }
+  | { ok: false; message: string };
+
+/**
+ * Photo capture from the capture bar (S-14): prepares the photo (nothing is saved when that
+ * fails, so the typed note stays), saves the task on the device, then queues the photo as its
+ * first attachment, to be read once it reaches the server.
+ */
+export function usePhotoCapture() {
+  const ownerId = useOwnerId();
+  const queue = useMemo(() => queueFor(ownerId), [ownerId]);
+  const { capturePhoto } = useTasks();
+  return async function capture(asset: PickedAsset, note: string, into: Parameters<typeof capturePhoto>[1] = {}): Promise<PhotoCaptureResult> {
+    const prepared = await preparePhoto(asset);
+    if (typeof prepared === 'string') return { ok: false, message: prepared };
+    let taskId: string;
+    try {
+      taskId = await capturePhoto(note, into);
+    } catch {
+      return { ok: false, message: "Couldn't save on this device. Your text is still here — try again." };
+    }
+    const added = await queue.add(taskId, prepared, { readMode: 'new' });
+    return { ok: true, taskId, attachMessage: added.ok ? null : added.message };
+  };
+}
+
 export function useAttachments(taskId: string) {
   const ownerId = useOwnerId();
   const queue = useMemo(() => queueFor(ownerId), [ownerId]);
@@ -93,6 +131,13 @@ export function useAttachments(taskId: string) {
       const prepared = await prepareAttachment(asset, { compressImage, readBlob });
       if (!prepared.ok) return PREPARE_MESSAGE[prepared.reason];
       const added = await queue.add(taskId, prepared);
+      return added.ok ? null : added.message;
+    },
+    /** "Read a photo" (S-14): attaches a photo whose reading only adds to the task; answers why not, or null. */
+    async readPhoto(asset: PickedAsset, readMode: ReadMode = 'add'): Promise<string | null> {
+      const prepared = await preparePhoto(asset);
+      if (typeof prepared === 'string') return prepared;
+      const added = await queue.add(taskId, prepared, { readMode });
       return added.ok ? null : added.message;
     },
     remove: (id: string) => setAttachmentRemoved(id, true),
