@@ -370,22 +370,22 @@ Both migrations only add things, except that `public.apply_changes` and `jobs.re
 
 #### Manual
 
-- [ ] 3.2 Today's strip fits one row with 4 habits at phone width
-- [ ] 3.3 Four example habits show on the right days with the right progress
-- [ ] 3.4 Back-fill updates the streak; 8 days back not tappable
-- [ ] 3.5 Schedule edit leaves past outcomes; archive hides from Today
-- [ ] 3.6 Offline check-in shows at once and syncs on reconnect
+- [x] 3.2 Today's strip fits one row with 4 habits at phone width
+- [x] 3.3 Four example habits show on the right days with the right progress
+- [x] 3.4 Back-fill updates the streak; 8 days back not tappable
+- [x] 3.5 Schedule edit leaves past outcomes; archive hides from Today
+- [x] 3.6 Offline check-in shows at once and syncs on reconnect
 
 ### Phase 4: Push — habit reminders
 
 #### Automated
 
-- [x] 4.1 `npm run test:db` and `npm run test:functions` pass
-- [x] 4.2 `npx expo lint`, `npm run typecheck`, `npm test` pass
+- [x] 4.1 `npm run test:db` and `npm run test:functions` pass — 8aa05df
+- [x] 4.2 `npx expo lint`, `npm run typecheck`, `npm test` pass — 8aa05df
 
 #### Manual
 
-- [ ] 4.3 iPhone: one push when undone, opens Habits; none when done before the time
+- [x] 4.3 iPhone: one push when undone, opens Habits; none when done before the time
 
 ### Phase 5: Production
 
@@ -395,8 +395,8 @@ Both migrations only add things, except that `public.apply_changes` and `jobs.re
 
 #### Manual
 
-- [ ] 5.2 Weekend: MWF and daily habits keep the right streaks
-- [ ] 5.3 A day off keeps every habit's streak
-- [ ] 5.4 Offline iPhone check-in appears on web after reconnect
-- [ ] 5.5 Habit reminder arrives only when not yet done
-- [ ] 5.6 Database size unchanged in any meaningful way
+- [x] 5.2 Weekend: MWF and daily habits keep the right streaks
+- [x] 5.3 A day off keeps every habit's streak
+- [x] 5.4 Offline iPhone check-in appears on web after reconnect
+- [x] 5.5 Habit reminder arrives only when not yet done
+- [x] 5.6 Database size unchanged in any meaningful way
