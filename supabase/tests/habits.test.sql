@@ -56,15 +56,19 @@ select lives_ok(
           {"from": "2027-01-21", "kind": "weekly", "per_week": 8},
           {"from": "2027-01-22", "kind": "weekdays", "days": []},
           "nonsense",
-          {"from": "2027-01-25", "kind": "paused", "days": [1]}]}')) $$,
+          {"from": "2027-01-25", "kind": "paused", "days": [1]},
+          {"from": "2027-01-26", "kind": "paused", "resume": {"kind": "weekly", "per_week": 2, "extra": 1}},
+          {"from": "2027-01-27", "kind": "paused", "resume": {"kind": "paused"}}]}')) $$,
   'a habit with some invalid values is accepted');
 
 select is(
   (select schedules from public.habits where id = '24a00000-0000-4000-8000-000000000002'),
   '[{"from": "2027-01-04", "kind": "weekdays", "days": [1, 3, 5]},
     {"from": "2027-01-11", "kind": "weekly", "per_week": 3},
-    {"from": "2027-01-25", "kind": "paused"}]'::jsonb,
-  'schedules are sorted, one per from (the last given wins), with invalid entries and extra keys dropped');
+    {"from": "2027-01-25", "kind": "paused"},
+    {"from": "2027-01-26", "kind": "paused", "resume": {"kind": "weekly", "per_week": 2}},
+    {"from": "2027-01-27", "kind": "paused"}]'::jsonb,
+  'schedules are sorted, one per from (the last given wins), with invalid entries and extra keys dropped; a paused entry keeps a valid resume');
 
 select is(
   (select jsonb_build_object('target', target, 'reminder', reminder_time) from public.habits

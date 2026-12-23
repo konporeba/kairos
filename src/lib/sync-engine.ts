@@ -17,6 +17,19 @@ import { type Goal, type GoalFields, isActive, type Project, type ProjectFields,
 import { activePromise, type ReadyByShare, type SharedRange } from '@/lib/ready-by';
 import type { ReportTakeaway } from '@/lib/report-takeaways';
 import { type WeeklyReview, type WeeklyReviewFields, weeklyReviewId } from '@/lib/weekly-reviews';
+import {
+  archiveSchedule,
+  canCheckIn,
+  editSchedule,
+  type Habit,
+  type HabitCheckin,
+  habitCheckinId,
+  type HabitFields,
+  habitName,
+  MAX_COUNT,
+  type ScheduleShape,
+  unarchiveSchedule,
+} from '@/lib/habits';
 import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
 import type { Declined } from '@/lib/ai-preview';
 import { acceptedValue, type AiChange, canUndo, isCreated, KEEP_FIELD, suggestionFresh, withDeletedSubtasks } from '@/lib/ai-changes';
@@ -165,6 +178,10 @@ export type SyncEngineState = {
   weeklyReviews: Pending<WeeklyReview>[];
   /** Files attached to tasks (S-15), removed ones included (for Undo); see `attachmentsOf`. */
   attachments: Pending<TaskAttachment>[];
+  /** Habits (S-24), deleted ones included (for Undo); see `activeHabits`. */
+  habits: Pending<Habit>[];
+  /** Habit check-ins (S-24): one row per habit and day. */
+  habitCheckins: Pending<HabitCheckin>[];
   pendingCount: number;
   /** Edit time of the oldest unsynced change. */
   oldestPendingAt: string | null;
@@ -283,6 +300,8 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       reportTakeaways: visible.report_takeaway,
       weeklyReviews: visible.weekly_review,
       attachments: visible.task_attachment,
+      habits: visible.habit,
+      habitCheckins: visible.habit_checkin,
       pendingCount: outbox.length,
       oldestPendingAt: outbox[0]?.edited_at ?? null,
       syncState,
@@ -1154,6 +1173,62 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
      */
     saveWeeklyReview: (weekStart: string, fields: Pick<WeeklyReviewFields, 'opened_at' | 'finished_at'>) =>
       enqueue('weekly_review', weeklyReviewId(ownerId, weekStart), { week_start: weekStart, ...fields }),
+
+    /**
+     * Creates a habit (S-24) whose schedule starts today. Resolves with its id, or null when the
+     * name is empty.
+     */
+    async createHabit(input: { name: string; schedule: ScheduleShape; target?: number; reminderTime?: string | null }): Promise<string | null> {
+      const name = habitName(input.name);
+      if (!name) return null;
+      const id = newId();
+      const fields: HabitFields = {
+        name,
+        schedules: editSchedule({ schedules: [] }, input.schedule, localDay(now())),
+        target: Math.min(20, Math.max(1, Math.round(input.target ?? 1))),
+      };
+      if (input.reminderTime) fields.reminder_time = input.reminderTime;
+      await enqueue('habit', id, fields);
+      return id;
+    },
+    /** Renames a habit, or sets its target, reminder time or order. */
+    async updateHabit(id: string, fields: Pick<HabitFields, 'name' | 'target' | 'reminder_time' | 'sort_order'>): Promise<void> {
+      const { name, ...rest } = fields;
+      const clean: HabitFields = name === undefined || habitName(name) === null ? rest : { ...rest, name: habitName(name) as string };
+      if (Object.keys(clean).length > 0) await enqueue('habit', id, clean);
+    },
+    /** Sets a habit's schedule from today; the past keeps the schedule it had. */
+    async setHabitSchedule(id: string, schedule: ScheduleShape): Promise<void> {
+      await ready;
+      const habit = visible.habit.find((h) => h.id === id);
+      if (!habit) return;
+      const schedules = editSchedule(habit, schedule, localDay(now()));
+      if (schedules !== habit.schedules) await enqueue('habit', id, { schedules });
+    },
+    /** Archives (true) or brings back (false) a habit, from today. */
+    async setHabitArchived(id: string, archived: boolean): Promise<void> {
+      await ready;
+      const habit = visible.habit.find((h) => h.id === id);
+      if (!habit) return;
+      const today = localDay(now());
+      const schedules = archived ? archiveSchedule(habit, today) : unarchiveSchedule(habit, today);
+      if (schedules !== habit.schedules) await enqueue('habit', id, { schedules });
+    },
+    /** Deletes (true) or restores (false) a habit; its history stays. */
+    setHabitDeleted: (id: string, deleted: boolean) =>
+      enqueue('habit', id, (editedAt) => ({ deleted_at: deleted ? editedAt : null }), ['deleted_at']),
+    /**
+     * Sets a habit's check-in count for a day (0 undoes it): today or up to 7 days back, from the
+     * habit's start. Resolves false when that day can't be changed.
+     */
+    async setHabitCount(habitId: string, day: string, count: number): Promise<boolean> {
+      await ready;
+      const habit = visible.habit.find((h) => h.id === habitId);
+      if (!habit || !canCheckIn(habit, day, localDay(now()))) return false;
+      const value = Math.min(MAX_COUNT, Math.max(0, Math.round(count)));
+      await enqueue('habit_checkin', habitCheckinId(ownerId, habitId, day), { habit_id: habitId, day, count: value });
+      return true;
+    },
 
     /** Creates a tag; resolves with its id. */
     async createTag(name: string, colour: string | null = null): Promise<string> {

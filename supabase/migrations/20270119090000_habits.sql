@@ -43,10 +43,53 @@ grant execute on function sync.habit_checkin_id(uuid, uuid, date) to authenticat
 
 -- --- Normalising values ------------------------------------------------------------------------
 
--- A habit's schedule list as stored, or null when no entry is valid. Each entry:
--- {from: "YYYY-MM-DD", kind: daily|weekdays|weekly|paused, days: [1..7] (weekdays, non-empty,
--- sorted, distinct), per_week: 1..7 (weekly)}. Sorted by from; for a repeated from the last
--- given wins; at most the newest 100 entries.
+-- One schedule shape as stored, without its day, or null when invalid: {kind: daily} |
+-- {kind: weekdays, days: [1..7] (non-empty, sorted, distinct)} | {kind: weekly, per_week: 1..7}.
+-- Extra keys are dropped.
+create function sync.habit_schedule_shape(entry jsonb)
+returns jsonb
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_kind text;
+  v_days jsonb;
+begin
+  if entry is null or jsonb_typeof(entry) <> 'object' then
+    return null;
+  end if;
+  v_kind := entry ->> 'kind';
+  if v_kind = 'daily' then
+    return jsonb_build_object('kind', 'daily');
+  elsif v_kind = 'weekdays' then
+    if jsonb_typeof(entry -> 'days') is distinct from 'array' then
+      return null;
+    end if;
+    select coalesce(jsonb_agg(d order by d), '[]') into v_days
+    from (
+      select distinct (x #>> '{}')::integer as d
+      from jsonb_array_elements(entry -> 'days') x
+      where jsonb_typeof(x) = 'number' and (x #>> '{}') ~ '^[1-7]$'
+    ) s;
+    return case when v_days = '[]' then null else jsonb_build_object('kind', 'weekdays', 'days', v_days) end;
+  elsif v_kind = 'weekly' then
+    if jsonb_typeof(entry -> 'per_week') = 'number' and (entry ->> 'per_week') ~ '^[1-7]$' then
+      return jsonb_build_object('kind', 'weekly', 'per_week', (entry ->> 'per_week')::integer);
+    end if;
+  end if;
+  return null;
+end;
+$$;
+
+revoke execute on function sync.habit_schedule_shape(jsonb) from public, anon, service_role;
+grant execute on function sync.habit_schedule_shape(jsonb) to authenticated;
+
+-- A habit's schedule list as stored, or null when no entry is valid. Each entry is
+-- {from: "YYYY-MM-DD"} plus a shape (sync.habit_schedule_shape), or {from, kind: paused} with an
+-- optional `resume` shape: the schedule it paused, which Unarchive brings back (kept even when
+-- the archive replaced that schedule's own entry the same day). Sorted by from; for a repeated
+-- from the last given wins; at most the newest 100 entries.
 create function sync.habit_schedules(value jsonb)
 returns jsonb
 language plpgsql
@@ -56,9 +99,8 @@ as $$
 declare
   v_entry jsonb;
   v_from date;
-  v_kind text;
-  v_days jsonb;
-  v_per integer;
+  v_shape jsonb;
+  v_resume jsonb;
   v_out jsonb := '{}';
   v_result jsonb;
 begin
@@ -76,29 +118,16 @@ begin
       end;
     end if;
     continue when v_from is null;
-    v_kind := v_entry ->> 'kind';
-    continue when v_kind is null or v_kind not in ('daily', 'weekdays', 'weekly', 'paused');
-    if v_kind = 'weekdays' then
-      continue when jsonb_typeof(v_entry -> 'days') is distinct from 'array';
-      select coalesce(jsonb_agg(d order by d), '[]') into v_days
-      from (
-        select distinct (x #>> '{}')::integer as d
-        from jsonb_array_elements(v_entry -> 'days') x
-        where jsonb_typeof(x) = 'number' and (x #>> '{}') ~ '^[1-7]$'
-      ) s;
-      continue when v_days = '[]';
-      v_out := v_out || jsonb_build_object(to_char(v_from, 'YYYY-MM-DD'),
-        jsonb_build_object('from', to_char(v_from, 'YYYY-MM-DD'), 'kind', v_kind, 'days', v_days));
-    elsif v_kind = 'weekly' then
-      v_per := case when jsonb_typeof(v_entry -> 'per_week') = 'number' and (v_entry ->> 'per_week') ~ '^[1-7]$'
-                    then (v_entry ->> 'per_week')::integer end;
-      continue when v_per is null;
-      v_out := v_out || jsonb_build_object(to_char(v_from, 'YYYY-MM-DD'),
-        jsonb_build_object('from', to_char(v_from, 'YYYY-MM-DD'), 'kind', v_kind, 'per_week', v_per));
+    if v_entry ->> 'kind' = 'paused' then
+      v_resume := sync.habit_schedule_shape(v_entry -> 'resume');
+      v_shape := jsonb_build_object('kind', 'paused')
+        || case when v_resume is not null then jsonb_build_object('resume', v_resume) else '{}'::jsonb end;
     else
-      v_out := v_out || jsonb_build_object(to_char(v_from, 'YYYY-MM-DD'),
-        jsonb_build_object('from', to_char(v_from, 'YYYY-MM-DD'), 'kind', v_kind));
+      v_shape := sync.habit_schedule_shape(v_entry);
     end if;
+    continue when v_shape is null;
+    v_out := v_out || jsonb_build_object(to_char(v_from, 'YYYY-MM-DD'),
+      jsonb_build_object('from', to_char(v_from, 'YYYY-MM-DD')) || v_shape);
   end loop;
   if v_out = '{}' then
     return null;
@@ -181,7 +210,7 @@ create table public.habits (
   updated_at timestamptz not null default now()
 );
 comment on table public.habits is 'Habits the owner tracks (S-24). Streaks are worked out on the device from habit_checkins.';
-comment on column public.habits.schedules is 'Dated schedule list, sorted by from: [{from, kind: daily|weekdays|weekly|paused, days?, per_week?}]. Each entry applies from its day until the next; the latest paused = archived.';
+comment on column public.habits.schedules is 'Dated schedule list, sorted by from: [{from, kind: daily|weekdays|weekly|paused, days?, per_week?, resume?}]. Each entry applies from its day until the next; the latest paused = archived; a paused entry''s resume is the schedule Unarchive brings back.';
 comment on column public.habits.reminder_time is 'Local time of the optional reminder push on due days still undone (S-24 phase 4).';
 
 create index habits_owner_updated_at_idx on public.habits (owner_id, updated_at);

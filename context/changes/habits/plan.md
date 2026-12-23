@@ -346,21 +346,21 @@ Both migrations only add things, except that `public.apply_changes` and `jobs.re
 
 #### Automated
 
-- [x] 1.1 Migration applies cleanly: `npm run db:reset`
-- [x] 1.2 pgTAP passes, including rls_guard and tool_token_guard: `npm run test:db`
-- [x] 1.3 Lint and typecheck pass: `npx expo lint`, `npm run typecheck`
+- [x] 1.1 Migration applies cleanly: `npm run db:reset` — 3c01163
+- [x] 1.2 pgTAP passes, including rls_guard and tool_token_guard: `npm run test:db` — 3c01163
+- [x] 1.3 Lint and typecheck pass: `npx expo lint`, `npm run typecheck` — 3c01163
 
 #### Manual
 
-- [x] 1.4 Check-in 8 days before its `edited_at` refused; one queued 10 days ago for its own day accepted
+- [x] 1.4 Check-in 8 days before its `edited_at` refused; one queued 10 days ago for its own day accepted — 3c01163
 
 ### Phase 2: Device — entities and habit rules
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass: `npm test`
-- [ ] 2.2 Lint and typecheck pass: `npx expo lint`, `npm run typecheck`
-- [ ] 2.3 Sync round-trip with a habit and a check-in: `npm test`
+- [x] 2.1 Unit tests pass: `npm test`
+- [x] 2.2 Lint and typecheck pass: `npx expo lint`, `npm run typecheck`
+- [x] 2.3 Sync round-trip with a habit and a check-in: `npm test`
 
 ### Phase 3: Screens — Today strip and Habits screen
 

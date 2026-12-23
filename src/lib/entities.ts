@@ -2,6 +2,7 @@
 import { type AiChange, aiChangeEntity } from '@/lib/ai-changes';
 import { attachmentEntity, type TaskAttachment } from '@/lib/attachments';
 import { type DayPlan, dayPlanEntity } from '@/lib/day-plans';
+import { type Habit, type HabitCheckin, habitCheckinEntity, habitEntity } from '@/lib/habits';
 import { type Folder, folderEntity, type List, listEntity } from '@/lib/lists';
 import { type MeetingNote, meetingNoteEntity } from '@/lib/meeting-notes';
 import { type Meeting, meetingEntity } from '@/lib/meetings';
@@ -39,6 +40,8 @@ export type EntityRows = {
   report_takeaway: ReportTakeaway[];
   weekly_review: WeeklyReview[];
   task_attachment: TaskAttachment[];
+  habit: Habit[];
+  habit_checkin: HabitCheckin[];
 };
 
 export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } = {
@@ -61,10 +64,12 @@ export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } =
   report_takeaway: reportTakeawayEntity,
   weekly_review: weeklyReviewEntity,
   task_attachment: attachmentEntity,
+  habit: habitEntity,
+  habit_checkin: habitCheckinEntity,
 };
 
 export const ENTITY_NAMES = Object.keys(ENTITIES) as EntityName[];
 
 export function emptyRows(): EntityRows {
-  return { folder: [], list: [], tag: [], goal: [], project: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [], postponement: [], week_plan: [], meeting_note: [], time_entry: [], plan_day: [], ready_by_share: [], report_takeaway: [], weekly_review: [], task_attachment: [] };
+  return { folder: [], list: [], tag: [], goal: [], project: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [], postponement: [], week_plan: [], meeting_note: [], time_entry: [], plan_day: [], ready_by_share: [], report_takeaway: [], weekly_review: [], task_attachment: [], habit: [], habit_checkin: [] };
 }
