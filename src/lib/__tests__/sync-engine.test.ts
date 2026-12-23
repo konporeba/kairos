@@ -204,7 +204,7 @@ describe('task sync', () => {
     // The failed refetch is retried even though nothing is queued.
     const fetch = jest.spyOn(server.api, 'fetchRows');
     await jest.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
-    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'goal', 'project', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan', 'meeting_note', 'time_entry', 'plan_day', 'ready_by_share', 'report_takeaway', 'weekly_review']); // one retry run
+    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'goal', 'project', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan', 'meeting_note', 'time_entry', 'plan_day', 'ready_by_share', 'report_takeaway', 'weekly_review', 'task_attachment']); // one retry run
     expect(sync.getState().syncState).toBe('idle');
     sync.stop();
   });
@@ -966,6 +966,23 @@ describe('subtasks', () => {
     await sync.update(id, { checklist: [{ id: 'i1', text: 'passport', done: false }] });
     await sync.update(id, { checklist: [{ id: 'i1', text: 'passport', done: true }] });
     expect(sync.getState().tasks.find((t) => t.id === id)?.checklist).toEqual([{ id: 'i1', text: 'passport', done: true }]);
+    sync.stop();
+  });
+
+  it('adds, removes and restores an attachment (S-15)', async () => {
+    const { server, sync, store } = setup();
+    server.setSession(false);
+    const taskId = (await sync.capture('service the boiler')) as string;
+    const id = await sync.addAttachment({ task_id: taskId, file_path: `${OWNER}/f1`, name: ' Gwarancja.pdf ', mime_type: 'application/pdf', size_bytes: 2000 });
+    expect(sync.getState().attachments).toEqual([
+      expect.objectContaining({ id, taskId, name: 'Gwarancja.pdf', sizeBytes: 2000, removedAt: null, pending: true }),
+    ]);
+    await sync.setAttachmentRemoved(id, true);
+    expect(sync.getState().attachments[0].removedAt).not.toBeNull();
+    await sync.setAttachmentRemoved(id, false);
+    expect(sync.getState().attachments[0].removedAt).toBeNull();
+    const queued = (await store.loadState(OWNER)).outbox.filter((c) => c.entity === 'task_attachment');
+    expect(queued.map((c) => Object.keys(c.fields))).toEqual([['task_id', 'file_path', 'name', 'mime_type', 'size_bytes'], ['removed_at'], ['removed_at']]);
     sync.stop();
   });
 

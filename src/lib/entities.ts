@@ -1,5 +1,6 @@
 // The kinds of data that sync, in the order the engine fetches them.
 import { type AiChange, aiChangeEntity } from '@/lib/ai-changes';
+import { attachmentEntity, type TaskAttachment } from '@/lib/attachments';
 import { type DayPlan, dayPlanEntity } from '@/lib/day-plans';
 import { type Folder, folderEntity, type List, listEntity } from '@/lib/lists';
 import { type MeetingNote, meetingNoteEntity } from '@/lib/meeting-notes';
@@ -37,6 +38,7 @@ export type EntityRows = {
   ready_by_share: ReadyByShare[];
   report_takeaway: ReportTakeaway[];
   weekly_review: WeeklyReview[];
+  task_attachment: TaskAttachment[];
 };
 
 export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } = {
@@ -58,10 +60,11 @@ export const ENTITIES: { [E in EntityName]: EntityDef<EntityRows[E][number]> } =
   ready_by_share: readyByShareEntity,
   report_takeaway: reportTakeawayEntity,
   weekly_review: weeklyReviewEntity,
+  task_attachment: attachmentEntity,
 };
 
 export const ENTITY_NAMES = Object.keys(ENTITIES) as EntityName[];
 
 export function emptyRows(): EntityRows {
-  return { folder: [], list: [], tag: [], goal: [], project: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [], postponement: [], week_plan: [], meeting_note: [], time_entry: [], plan_day: [], ready_by_share: [], report_takeaway: [], weekly_review: [] };
+  return { folder: [], list: [], tag: [], goal: [], project: [], task: [], ai_change: [], setting: [], meeting: [], day_plan: [], postponement: [], week_plan: [], meeting_note: [], time_entry: [], plan_day: [], ready_by_share: [], report_takeaway: [], weekly_review: [], task_attachment: [] };
 }

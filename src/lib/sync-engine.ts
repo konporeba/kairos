@@ -21,6 +21,7 @@ import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
 import type { Declined } from '@/lib/ai-preview';
 import { acceptedValue, type AiChange, canUndo, isCreated, KEEP_FIELD, suggestionFresh, withDeletedSubtasks } from '@/lib/ai-changes';
 import { type Ignore, parseCapture } from '@/lib/capture-parser';
+import { ATTACHMENT_NAME_MAX, type AttachmentFields, type TaskAttachment } from '@/lib/attachments';
 import { emptyRows, ENTITIES, ENTITY_NAMES, type EntityRows } from '@/lib/entities';
 import type { FetchState, LocalStore, QuarantinedChange } from '@/lib/local-store-core';
 import { type Folder, type FolderFields, type List, type ListFields, listKey } from '@/lib/lists';
@@ -155,6 +156,8 @@ export type SyncEngineState = {
   reportTakeaways: Pending<ReportTakeaway>[];
   /** Weekly reviews (S-27): the server's summaries, and when the owner opened and finished each. */
   weeklyReviews: Pending<WeeklyReview>[];
+  /** Files attached to tasks (S-15), removed ones included (for Undo); see `attachmentsOf`. */
+  attachments: Pending<TaskAttachment>[];
   pendingCount: number;
   /** Edit time of the oldest unsynced change. */
   oldestPendingAt: string | null;
@@ -272,6 +275,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       readyByShares: visible.ready_by_share,
       reportTakeaways: visible.report_takeaway,
       weeklyReviews: visible.weekly_review,
+      attachments: visible.task_attachment,
       pendingCount: outbox.length,
       oldestPendingAt: outbox[0]?.edited_at ?? null,
       syncState,
@@ -1079,6 +1083,18 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     },
     /** "Not shared": the promise no longer counts; the one shared before it, if any, does again. */
     withdrawShare: (id: string) => enqueue('ready_by_share', id, { withdrawn_at: now().toISOString() }),
+
+    /**
+     * Links a file already uploaded to the bucket to a task (S-15): upload first, then this row,
+     * so no device sees a row whose file is missing. Returns the row's id.
+     */
+    async addAttachment(fields: AttachmentFields, id: string = newId()): Promise<string> {
+      await enqueue('task_attachment', id, { ...fields, name: fields.name.trim().slice(0, ATTACHMENT_NAME_MAX) });
+      return id;
+    },
+    /** Remove (true) or Undo (false) on an attachment; the file stays until the purge job. */
+    setAttachmentRemoved: (id: string, removed: boolean) =>
+      enqueue('task_attachment', id, { removed_at: removed ? now().toISOString() : null }),
 
     /** Stores the owner's choices for a day's plan (one row per day, the same id on every device). */
     saveDayPlan: (planDate: string, fields: DayPlanFields) =>

@@ -69,6 +69,16 @@ describe('matching', () => {
     expect(matches(task('d', { rawInput: 'd', notes: 'Kod do bramy: 1234\nhttps://example.com' }), 'bram')).toEqual({ titleHit: false, field: 'notes' });
   });
 
+  it('finds a task by the names of its live attachments (S-15)', () => {
+    const at = (id: string, taskId: string, name: string, removedAt: string | null = null) =>
+      ({ id, taskId, filePath: `o/${id}`, name, mimeType: 'application/pdf', sizeBytes: 1, removedAt, purgedAt: null, createdAt: null, fieldEditedAt: {}, fieldSource: {} });
+    const context = { ...EMPTY, attachments: [at('1', 'a', 'Gwarancja kotła.pdf'), at('2', 'b', 'Faktura.pdf', '2026-12-21T10:00:00.000Z')] };
+    expect(matches(task('a'), 'gwarancja kotl', context)).toEqual({ titleHit: false, field: 'attachment' });
+    expect(matches(task('b'), 'faktura', context)).toBeNull();
+    expect(matches(task('a'), 'gwarancja')).toBeNull();
+    expect(ids(searchTasks([task('a'), task('b')], 'kotla', { ...context, now: NOW }).open)).toEqual(['a']);
+  });
+
   it('finds a task by words in its notes, ranked after the capture text', () => {
     const t = task('a', { title: 'Serwis', rawInput: 'serwis jutro', notes: 'Zapytać o kocioł' });
     expect(matches(t, 'kociol')).toEqual({ titleHit: false, field: 'notes' });

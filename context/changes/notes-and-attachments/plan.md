@@ -423,30 +423,30 @@ All migrations are additive (new column with a default, new tables, a bucket, po
 
 #### Automated
 
-- [x] 1.1 pgTAP passes incl. task_notes.test.sql
-- [x] 1.2 Jest passes incl. notes sync, repeat copy, note-links, device search
-- [x] 1.3 Edge-function tests pass (MCP repeat copy carries notes)
-- [x] 1.4 Typecheck and lint pass
-- [x] 1.5 Web build succeeds
+- [x] 1.1 pgTAP passes incl. task_notes.test.sql — ea20585
+- [x] 1.2 Jest passes incl. notes sync, repeat copy, note-links, device search — ea20585
+- [x] 1.3 Edge-function tests pass (MCP repeat copy carries notes) — ea20585
+- [x] 1.4 Typecheck and lint pass — ea20585
+- [x] 1.5 Web build succeeds — ea20585
 
 #### Manual
 
-- [x] 1.6 Note with a link saves and the link opens
-- [x] 1.7 Concurrent offline edits keep the other text in Earlier versions, restorable
-- [x] 1.8 Repeat occurrence carries the notes
-- [x] 1.9 Search finds a task by a note-only word
+- [x] 1.6 Note with a link saves and the link opens — ea20585
+- [x] 1.7 Concurrent offline edits keep the other text in Earlier versions, restorable — ea20585
+- [x] 1.8 Repeat occurrence carries the notes — ea20585
+- [x] 1.9 Search finds a task by a note-only word — ea20585
 
 ### Phase 2: Attachment Storage and Data
 
 #### Automated
 
-- [ ] 2.1 pgTAP passes incl. task_attachments.test.sql and the guard tests
-- [ ] 2.2 Jest passes incl. attachment sync and search by name
-- [ ] 2.3 Typecheck and lint pass
+- [x] 2.1 pgTAP passes incl. task_attachments.test.sql and the guard tests
+- [x] 2.2 Jest passes incl. attachment sync and search by name
+- [x] 2.3 Typecheck and lint pass
 
 #### Manual
 
-- [ ] 2.4 db:reset applies; private attachments bucket with 10 MB limit visible
+- [x] 2.4 db:reset applies; private attachments bucket with 10 MB limit visible
 
 ### Phase 3: Attachments in the App
 

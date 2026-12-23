@@ -138,6 +138,8 @@ export function useTasks() {
     logTime: engine.logTime,
     shareReadyBy: engine.shareReadyBy,
     withdrawShare: engine.withdrawShare,
+    addAttachment: engine.addAttachment,
+    setAttachmentRemoved: engine.setAttachmentRemoved,
     saveWeekPlan: engine.saveWeekPlan,
     saveWeeklyReview: engine.saveWeeklyReview,
     /** Sync now (e.g. to pull rows the server just wrote). */
