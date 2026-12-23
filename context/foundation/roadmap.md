@@ -69,7 +69,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-24 | habits                       | track habits with check-ins and streaks                                | F-01, F-02     | FR-015                           | proposed |
 | S-25 | projects-goals-health        | link projects to goals and see each project's health                   | S-20           | FR-017                           | done |
 | S-26 | progress-reports             | see a reporting page with an AI takeaway per section                   | S-06, S-19     | FR-032                           | done        |
-| S-27 | weekly-review                | get a weekly summary and finish a guided review by approving next week | S-09, S-26     | FR-033                           | in-progress |
+| S-27 | weekly-review                | get a weekly summary and finish a guided review by approving next week | S-09, S-26     | FR-033                           | done |
 | S-28 | local-recommendations        | get the top 3 researched options for a task that needs outside info    | S-04           | FR-036                           | done |
 | S-29 | purchase-options             | pick from proposed product options for a purchase task                 | S-28           | FR-037                           | done |
 
@@ -470,7 +470,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Composes the week plan and reports; last in its stream because it depends on both.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-28: Local recommendations
 
@@ -533,7 +533,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 | S-24       | habits                       | Habits with check-ins and streaks                         | yes                   | Run `/10x-plan habits` |
 | S-25       | projects-goals-health        | Projects, goals and project health                        | done                  | Archived 2026-12-21 |
 | S-26       | progress-reports             | Reporting page with AI takeaways                          | done                  | Archived 2026-12-21 |
-| S-27       | weekly-review                | Weekly summary and guided review                          | in progress           | Merged; archive after the first real Sunday summary (check 5.7) |
+| S-27       | weekly-review                | Weekly summary and guided review                          | done                  | Archived 2026-12-23 (check 5.7, first real Sunday summary, still open) |
 | S-28       | local-recommendations        | Top-3 local recommendations for a task                    | done                  | Archived 2026-12-22 |
 | S-29       | purchase-options             | Product options for purchase tasks                        | done                  | Archived 2026-12-22 with `local-recommendations` |
 
@@ -589,3 +589,4 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **S-17: user can chat with their tasks — ask questions and request changes to one task or a group — including from inside a task with its research results in context.** — Archived 2026-12-23 → `context/archive/2026-12-23-chat-with-tasks/`. Lesson: —.
 - **S-18: user can let their own AI tools read, create, update, complete and plan tasks on their behalf, with every change logged and undoable.** — Archived 2026-12-23 → `context/archive/2026-12-22-ai-tool-access/`. Lesson: —.
 - **S-15: user can add notes and attachments to a task.** — Archived 2026-12-23 → `context/archive/2026-12-23-notes-and-attachments/`. Lesson: —.
+- **S-27: user receives a weekly summary at a set time and completes a guided review — wins, slipped tasks — ending in approving next week's plan.** — Archived 2026-12-23 → `context/archive/2026-12-21-weekly-review/`. Lesson: —.

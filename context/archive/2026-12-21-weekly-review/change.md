@@ -1,9 +1,10 @@
 ---
 change_id: weekly-review
 title: Weekly review
-status: impl_reviewed
+status: archived
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-23
+archived_at: 2026-12-23T14:24:53Z
 ---
 
 ## Notes
