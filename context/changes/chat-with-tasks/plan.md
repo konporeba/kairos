@@ -498,27 +498,27 @@ Pin the integrations with S-18 and the AI activity screen, and update the docs a
 
 #### Automated
 
-- [x] 1.1 Migration applies cleanly from scratch
-- [x] 1.2 Database tests pass, including the new chat tests and the RLS / tool-token guards
-- [x] 1.3 Function tests and type checks pass, including the unchanged kairos-mcp tests
-- [x] 1.4 App checks pass
+- [x] 1.1 Migration applies cleanly from scratch — 7724f62
+- [x] 1.2 Database tests pass, including the new chat tests and the RLS / tool-token guards — 7724f62
+- [x] 1.3 Function tests and type checks pass, including the unchanged kairos-mcp tests — 7724f62
+- [x] 1.4 App checks pass — 7724f62
 
 #### Manual
 
-- [x] 1.5 A connected MCP client (local) still lists the 9 tools and can read and update a task
+- [x] 1.5 A connected MCP client (local) still lists the 9 tools and can read and update a task — 7724f62
 
 ### Phase 2: The Chat Function
 
 #### Automated
 
-- [ ] 2.1 Function tests and type checks pass, including task-chat/chat_test.ts
-- [ ] 2.2 Database tests still pass
-- [ ] 2.3 App checks pass
+- [x] 2.1 Function tests and type checks pass, including task-chat/chat_test.ts
+- [x] 2.2 Database tests still pass
+- [x] 2.3 App checks pass
 
 #### Manual
 
-- [ ] 2.4 The live check script shows the question answered, the dentist request asking with choices, the Work and delete requests waiting for Confirm, and the research question answered
-- [ ] 2.5 A local curl with the owner's session token streams status lines and then one message event
+- [x] 2.4 The live check script shows the question answered, the dentist request asking with choices, the Work and delete requests waiting for Confirm, and the research question answered
+- [x] 2.5 A local curl with the owner's session token streams status lines and then one message event
 
 ### Phase 3: The Chat Screen
 
