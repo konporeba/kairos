@@ -1,9 +1,10 @@
 ---
 change_id: habits
 title: Habits
-status: impl_reviewed
+status: archived
 created: 2026-12-23
 updated: 2026-12-23
+archived_at: 2026-12-23T18:36:05Z
 ---
 
 ## Notes

@@ -66,7 +66,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-21 | stuck-task-decisions         | decide on a repeatedly postponed task, including an AI breakdown       | S-06           | FR-029, FR-009                   | done        |
 | S-22 | wrap-up-and-streaks          | close the day in one tap and keep a plan streak with rest days         | S-06           | FR-030, FR-031                   | done        |
 | S-23 | task-search                  | search all tasks                                                       | S-02           | FR-014                           | done |
-| S-24 | habits                       | track habits with check-ins and streaks                                | F-01, F-02     | FR-015                           | in-progress |
+| S-24 | habits                       | track habits with check-ins and streaks                                | F-01, F-02     | FR-015                           | done |
 | S-25 | projects-goals-health        | link projects to goals and see each project's health                   | S-20           | FR-017                           | done |
 | S-26 | progress-reports             | see a reporting page with an AI takeaway per section                   | S-06, S-19     | FR-032                           | done        |
 | S-27 | weekly-review                | get a weekly summary and finish a guided review by approving next week | S-09, S-26     | FR-033                           | done |
@@ -434,7 +434,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Independent of the task engine; a good parallel run that doesn't touch the core path.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-25: Projects, goals and health
 
@@ -530,7 +530,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 | S-21       | stuck-task-decisions         | Stuck-task decisions with AI breakdown                    | done                  | Archived 2026-12-22 |
 | S-22       | wrap-up-and-streaks          | End-of-day wrap-up and plan streaks                       | done                  | Archived 2026-12-21 |
 | S-23       | task-search                  | Search all tasks                                          | done                  | Archived 2026-12-22 |
-| S-24       | habits                       | Habits with check-ins and streaks                         | yes                   | Run `/10x-plan habits` |
+| S-24       | habits                       | Habits with check-ins and streaks                         | done                  | Archived 2026-12-23 |
 | S-25       | projects-goals-health        | Projects, goals and project health                        | done                  | Archived 2026-12-21 |
 | S-26       | progress-reports             | Reporting page with AI takeaways                          | done                  | Archived 2026-12-21 |
 | S-27       | weekly-review                | Weekly summary and guided review                          | done                  | Archived 2026-12-23 (check 5.7, first real Sunday summary, still open) |
@@ -591,3 +591,4 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **S-15: user can add notes and attachments to a task.** — Archived 2026-12-23 → `context/archive/2026-12-23-notes-and-attachments/`. Lesson: —.
 - **S-27: user receives a weekly summary at a set time and completes a guided review — wins, slipped tasks — ending in approving next week's plan.** — Archived 2026-12-23 → `context/archive/2026-12-21-weekly-review/`. Lesson: —.
 - **S-14: user can capture a photo or screenshot with a note and get a task built from its content.** — Archived 2026-12-23 → `context/archive/2026-12-23-photo-capture/`. Lesson: —.
+- **S-24: user can track habits with check-ins and streaks.** — Archived 2026-12-23 → `context/archive/2026-12-23-habits/`. Lesson: —.
