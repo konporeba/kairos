@@ -2,12 +2,13 @@
 // * A file is deleted once every row pointing at it went away (removed, or its task deleted) more
 //   than 30 days ago: until then Undo / restore still works. A file shared with a live row (a
 //   repeat copy) is kept.
-// * A file no row points to (an upload whose row never arrived) is deleted after 1 day.
+// * A file no row points to (an upload whose row never arrived) is deleted after 30 days: the
+//   device uploads first and its row may wait in the outbox while it is offline (review F1).
 // Rows are marked purged only after their files were deleted; a failed batch keeps its rows, so
 // the next night tries again. One job_runs row per owner says what happened.
 
 export const KEEP_REMOVED_MS = 30 * 24 * 60 * 60 * 1000;
-export const ORPHAN_AFTER_MS = 24 * 60 * 60 * 1000;
+export const ORPHAN_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 export const BATCH = 100;
 
 export type PurgeFacts = {
@@ -20,6 +21,8 @@ export type PurgeFacts = {
 
 export type PurgeDeps = {
   facts(): Promise<PurgeFacts>;
+  /** Every owner, for the failed run when the facts can't be read. */
+  owners(): Promise<string[]>;
   /** Deletes files from the bucket; throws when the storage refuses. */
   remove(paths: string[]): Promise<void>;
   /** Marks the rows of these files purged; returns how many rows. */
@@ -28,7 +31,7 @@ export type PurgeDeps = {
   now(): number;
 };
 
-/** The files to delete: expired (every row gone for 30 days) and orphans (no row, over 1 day old). */
+/** The files to delete: expired (every row gone for 30 days) and orphans (no row, over 30 days old). */
 export function choosePaths(facts: PurgeFacts, now: number): { expired: string[]; orphans: string[] } {
   const live = new Set<string>();
   const gone = new Set<string>();
@@ -68,9 +71,16 @@ function detailOf(t: Tally): string {
 
 /** One clean-up run. Writes one job_runs row per owner; returns the totals. */
 export async function purge(deps: PurgeDeps) {
-  // Without the facts nothing is deleted and no owner is known: the error goes back to the caller,
-  // and the missing run shows as late on Account → Scheduled jobs.
-  const facts = await deps.facts();
+  // Without the facts nothing is deleted: every owner gets a failed run, then the error goes back.
+  let facts: PurgeFacts;
+  try {
+    facts = await deps.facts();
+  } catch (error) {
+    const reason = (error instanceof Error ? error.message : String(error)).slice(0, 200);
+    const owners = await deps.owners().catch(() => [] as string[]);
+    for (const owner of owners) await deps.logRun(owner, 'failed', `Could not read the attachments (${reason})`);
+    throw error;
+  }
   const { expired, orphans } = choosePaths(facts, deps.now());
   const isOrphan = new Set(orphans);
   const tallies = new Map<string, Tally>(facts.owners.map((o) => [o, { files: 0, leftovers: 0, failed: 0, reason: null }]));
@@ -84,8 +94,18 @@ export async function purge(deps: PurgeDeps) {
   let marked = 0;
   for (let i = 0; i < all.length; i += BATCH) {
     const batch = all.slice(i, i + BATCH);
+    const rowsOf = batch.filter((p) => !isOrphan.has(p));
     try {
       await deps.remove(batch);
+      // A failed mark after a delete heals the next night: the rows still look expired, the
+      // delete finds nothing, and the mark is tried again.
+      if (rowsOf.length > 0) {
+        try {
+          marked += await deps.markPurged(rowsOf);
+        } catch (error) {
+          throw new Error(`files deleted, rows not yet marked: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
     } catch (error) {
       const reason = (error instanceof Error ? error.message : String(error)).slice(0, 200);
       for (const path of batch) {
@@ -95,8 +115,6 @@ export async function purge(deps: PurgeDeps) {
       }
       continue;
     }
-    const rowsOf = batch.filter((p) => !isOrphan.has(p));
-    if (rowsOf.length > 0) marked += await deps.markPurged(rowsOf);
     for (const path of batch) {
       const t = tally(path);
       if (isOrphan.has(path)) t.leftovers++;

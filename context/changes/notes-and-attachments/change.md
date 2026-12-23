@@ -1,7 +1,7 @@
 ---
 change_id: notes-and-attachments
 title: Notes and attachments
-status: implemented
+status: impl_reviewed
 created: 2026-12-23
 updated: 2026-12-23
 ---

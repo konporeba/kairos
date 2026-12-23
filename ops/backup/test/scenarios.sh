@@ -113,16 +113,30 @@ check "exits non-zero" "[ $code -ne 0 ]"
 check "records exactly one run" "[ $(runs) -eq $((before + 1)) ]"
 check "records failed: attachments mirror" "[ '$(latest)' = 'failed|attachments mirror' ]"
 
-echo "== failure: the mirror lacks a file the database lists"
-sql "insert into storage.objects (bucket_id, name, owner_id) values ('attachments', '$KAIROS_OWNER_ID/backup-test-missing', '$KAIROS_OWNER_ID')" >/dev/null
+echo "== failure: the mirror lacks a file the bucket still has"
+mkdir -p /tmp/fakebin-rclone
+cat > /tmp/fakebin-rclone/rclone <<'FAKE'
+#!/bin/sh
+# Real rclone, but the attachment mirror loses one file after its sync.
+/usr/bin/rclone "$@" || exit $?
+case "$*" in *"attachments/files"*) find /tmp/backups/attachments/files -name backup-test-file -delete ;; esac
+FAKE
+chmod +x /tmp/fakebin-rclone/rclone
 before=$(runs)
-bash "$SCRIPT"; code=$?
+PATH=/tmp/fakebin-rclone:$PATH bash "$SCRIPT"; code=$?
 check "exits non-zero" "[ $code -ne 0 ]"
 check "records failed: attachments check" "[ '$(latest)' = 'failed|attachments check' ]"
 check "does not copy attachments offsite" "[ ! -e $KAIROS_ATTACHMENTS_REMOTE/files/$TEST_FILE ]"
+
+echo "== a file deleted from the bucket after the dump is not a mirror fault"
+sql "insert into storage.objects (bucket_id, name, owner_id) values ('attachments', '$KAIROS_OWNER_ID/backup-test-purged', '$KAIROS_OWNER_ID')" >/dev/null
+before=$(runs)
+bash "$SCRIPT" 2>/tmp/purged.log; code=$?
+check "exits 0" "[ $code -eq 0 ] && [ '$(latest)' = 'ok|' ]"
+check "logs it as deleted since the dump" "grep -q '1 files deleted from the bucket since the dump' /tmp/purged.log"
 psql "$KAIROS_DB_URL" -tA >/dev/null <<SQL
 set storage.allow_delete_query = 'true';
-delete from storage.objects where name = '$KAIROS_OWNER_ID/backup-test-missing';
+delete from storage.objects where name = '$KAIROS_OWNER_ID/backup-test-purged';
 SQL
 
 echo "== success"

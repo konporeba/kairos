@@ -286,12 +286,27 @@ limited rclone sync "$KAIROS_ATTACHMENTS_SOURCE" "$ATTACHMENTS_DIR/files" \
 prune_deleted "$ATTACHMENTS_DIR/deleted"
 
 STEP="attachments check"
+# Every file the dump lists must be in the mirror, unless the bucket no longer has it either: a
+# file deleted after the dump (the nightly purge, a catch-up run) is not a mirror fault.
 expected=$(grep -c . "$WORK/attachment-files.txt" || true)
 missing=0
+gone=0
+listed=""
 while read -r name; do
   [ -n "$name" ] || continue
-  [ -f "$ATTACHMENTS_DIR/files/$name" ] || { missing=$((missing + 1)); log "attachments: missing $name"; }
+  [ -f "$ATTACHMENTS_DIR/files/$name" ] && continue
+  if [ -z "$listed" ]; then
+    listed="$WORK/bucket-files.txt"
+    limited rclone lsf -R --files-only "$KAIROS_ATTACHMENTS_SOURCE" >"$listed"
+  fi
+  if grep -qxF -- "$name" "$listed"; then
+    missing=$((missing + 1))
+    log "attachments: missing $name"
+  else
+    gone=$((gone + 1))
+  fi
 done <"$WORK/attachment-files.txt"
+[ "$gone" -eq 0 ] || log "attachments: $gone files deleted from the bucket since the dump"
 mirrored=$(find "$ATTACHMENTS_DIR/files" -type f | wc -l)
 log "attachments: $mirrored files mirrored, $expected in the database"
 if [ "$missing" -gt 0 ]; then

@@ -25,6 +25,9 @@ export const TASK_COLUMNS =
   'important,urgent,keywords,checklist,reminders,waiting_for,follow_up_on,board_status,repeat_rule,repeat_from,' +
   'completed_at,captured_at,field_source';
 
+/** The columns of list and day-plan reads: without notes (S-15), which only tasks read by id carry. */
+export const TASK_LIST_COLUMNS = TASK_COLUMNS.replace(',notes,', ',');
+
 export type ListFilter = {
   listId?: string;
   projectId?: string;
@@ -107,11 +110,16 @@ export function publicTask(t: TaskRow) {
   };
 }
 
-/** A task with its notes and attachment names (S-15), for get_task and search_tasks. */
-export function detailedTask(t: TaskRow, attachments: AttachmentSummary[]) {
+/** The most note characters each search_tasks result carries; get_task gives the whole text. */
+export const SEARCH_NOTES_MAX = 2000;
+
+/** A task with its notes and attachment names (S-15), for get_task and search_tasks (notes cut to notesMax). */
+export function detailedTask(t: TaskRow, attachments: AttachmentSummary[], notesMax = Infinity) {
+  const notes = t.notes ?? '';
   return {
     ...publicTask(t),
-    notes: t.notes ?? '',
+    notes: notes.length > notesMax ? notes.slice(0, notesMax) : notes,
+    ...(notes.length > notesMax ? { notes_truncated: true } : {}),
     attachments: attachments
       .filter((a) => a.task_id === t.id)
       .map((a) => ({ name: a.name, mime_type: a.mime_type, size_bytes: Number(a.size_bytes) })),
@@ -206,7 +214,7 @@ export async function searchTasks(deps: ToolDeps, args: z.infer<typeof searchSch
   const ids = await deps.searchTaskIds(args.query, args.include_completed, args.limit);
   const [found, attachments] = await Promise.all([deps.tasksByIds(ids), deps.attachmentsFor(ids)]);
   const rows = new Map(found.map((t) => [t.id, t]));
-  return { tasks: ids.flatMap((i) => (rows.has(i) ? [detailedTask(rows.get(i)!, attachments)] : [])) };
+  return { tasks: ids.flatMap((i) => (rows.has(i) ? [detailedTask(rows.get(i)!, attachments, SEARCH_NOTES_MAX)] : [])) };
 }
 
 export async function getTask(deps: ToolDeps, args: z.infer<typeof getSchema>) {
@@ -338,7 +346,8 @@ export const TOOL_SPECS = {
     description:
       'Finds tasks whose title, capture text, notes, keywords, checklist, attachment names, tags or list contain every word of the ' +
       'query as a word start (case and accents ignored); title matches first. Open tasks only unless include_completed. ' +
-      'Each task comes with its notes and its attachments (name, type and size only: their contents and links are not available).',
+      'Each task comes with its notes (the first 2,000 characters; notes_truncated marks a longer note, which get_task gives in full) ' +
+      'and its attachments (name, type and size only: their contents and links are not available).',
     schema: searchSchema,
     handler: searchTasks,
     writes: false,

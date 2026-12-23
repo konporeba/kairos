@@ -233,3 +233,21 @@ Deno.test('update_tasks and create_tasks accept notes; over 20,000 characters is
   assert.ok(long.error !== undefined || long.result?.isError === true, JSON.stringify(long).slice(0, 200));
   assert.equal(calls.apply.length, 2);
 });
+
+Deno.test('search_tasks cuts long notes to 2,000 characters and says so; get_task gives them whole', async () => {
+  const long = 'n'.repeat(5000);
+  const { deps } = fakeDeps([task(ID(1), { notes: long }), task(ID(3), { notes: 'short' })]);
+  const found = await searchTasks(deps, { query: 'task', include_completed: false, limit: 50 });
+  const [short, cut] = found.tasks;
+  assert.equal(cut.notes.length, 2000);
+  assert.equal((cut as { notes_truncated?: boolean }).notes_truncated, true);
+  assert.equal('notes_truncated' in short, false);
+  assert.equal((await getTask(deps, { task_id: ID(1) })).task.notes, long);
+});
+
+Deno.test('list reads leave notes out; reads by id carry them', async () => {
+  const { TASK_COLUMNS, TASK_LIST_COLUMNS } = await import('./tools.ts');
+  assert.ok(TASK_COLUMNS.split(',').includes('notes'));
+  assert.equal(TASK_LIST_COLUMNS.split(',').includes('notes'), false);
+  assert.deepEqual(TASK_LIST_COLUMNS.split(','), TASK_COLUMNS.split(',').filter((c) => c !== 'notes'));
+});

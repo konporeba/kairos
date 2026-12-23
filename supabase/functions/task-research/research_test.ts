@@ -328,3 +328,10 @@ Deno.test('the research prompt carries the notes, cut to 2,000 characters, insid
   assert.ok(fenced.length < 2300);
   assert.doesNotMatch(promptFor(boiler, null, '2027-01-11'), /Notes:/);
 });
+
+Deno.test('the research rules keep notes out of web search queries', () => {
+  for (const kind of ['nearby', 'products', 'topic'] as const) {
+    assert.match(systemFor(kind, home), /Notes are the owner's private background/);
+    assert.match(systemFor(kind, home), /never put their names, numbers or quoted text into a web search query/);
+  }
+});

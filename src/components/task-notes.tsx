@@ -19,6 +19,8 @@ const COUNT_FROM = NOTES_MAX - 2_000;
 export function TaskNotes({ value, onChange, footer }: { value: string; onChange: (value: string) => void; footer?: React.ReactNode }) {
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
+  // Set when a change (usually a paste) went past the limit and its end was left out.
+  const [cut, setCut] = useState(false);
   const parts = splitLinks(value);
   const hasLinks = parts.some((p) => p.url);
 
@@ -28,12 +30,15 @@ export function TaskNotes({ value, onChange, footer }: { value: string; onChange
       {editing || !hasLinks ? (
         <ThemedTextInput
           value={value}
-          onChangeText={(text) => onChange(text.slice(0, NOTES_MAX))}
+          onChangeText={(text) => {
+            // No maxLength: the browser would cut a paste silently, before this sees it.
+            setCut(text.length > NOTES_MAX);
+            onChange(text.slice(0, NOTES_MAX));
+          }}
           onFocus={() => setEditing(true)}
           onBlur={() => setEditing(false)}
           autoFocus={editing && hasLinks}
           multiline
-          maxLength={NOTES_MAX}
           placeholder="Anything worth keeping with the task — links open in the browser"
           accessibilityLabel="Notes"
           autoCapitalize="sentences"
@@ -63,6 +68,11 @@ export function TaskNotes({ value, onChange, footer }: { value: string; onChange
           </ThemedText>
         </Pressable>
       )}
+      {cut ? (
+        <ThemedText type="small" themeColor="textSecondary" role="alert">
+          Notes are at most {NOTES_MAX.toLocaleString('en')} characters: the end of the pasted text was left out.
+        </ThemedText>
+      ) : null}
       {value.length >= COUNT_FROM ? (
         <ThemedText type="small" themeColor="textSecondary" role="status">
           {value.length.toLocaleString('en')} of {NOTES_MAX.toLocaleString('en')} characters

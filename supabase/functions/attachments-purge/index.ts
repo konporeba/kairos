@@ -17,6 +17,11 @@ function deps(db: SupabaseClient): PurgeDeps {
       if (error) throw new Error(`read attachments: ${error.message}`);
       return data as PurgeFacts;
     },
+    async owners() {
+      const { data, error } = await db.auth.admin.listUsers({ perPage: 100 });
+      if (error) throw new Error(error.message);
+      return data.users.map((u) => u.id);
+    },
     async remove(paths) {
       const { error } = await db.storage.from('attachments').remove(paths);
       if (error) throw new Error(error.message);

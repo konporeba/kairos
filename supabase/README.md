@@ -40,7 +40,7 @@ The chat (`functions/task-chat`) acts as the owner through the same logged write
 
 Files live in the private `attachments` bucket (`config.jsonc` → `storage.buckets`: 10 MiB a file, the app's file types) at `<owner id>/<file id>`. The device uploads the file first, then syncs the `task_attachments` row; the row is refused while its file is missing.
 
-The `attachments-purge` function deletes files whose every row was removed (or whose task was deleted) over 30 days ago, and uploads with no row after 1 day. It marks the rows `purged_at`, so they leave every device. The job `jobs.attachments_purge()` calls it nightly at 03:30 UTC (`pg_cron`, migration `20270117120000`). It needs two Vault secrets, as the other jobs do:
+The `attachments-purge` function deletes files whose every row was removed (or whose task was deleted) over 30 days ago, and uploads with no row after 30 days (a row can wait in an offline device's outbox). It marks the rows `purged_at`, so they leave every device. The job `jobs.attachments_purge()` calls it nightly at 03:30 UTC (`pg_cron`, migration `20270117120000`). It needs two Vault secrets, as the other jobs do:
 
 ```sql
 select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/attachments-purge', 'kairos_attachments_purge_url');
