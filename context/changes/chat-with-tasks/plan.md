@@ -524,27 +524,27 @@ Pin the integrations with S-18 and the AI activity screen, and update the docs a
 
 #### Automated
 
-- [x] 3.1 App tests pass, including the chat helper and API tests
-- [x] 3.2 Lint and types pass
-- [x] 3.3 Web build passes
-- [x] 3.4 Function and database tests still pass
+- [x] 3.1 App tests pass, including the chat helper and API tests — f1ea55d
+- [x] 3.2 Lint and types pass — f1ea55d
+- [x] 3.3 Web build passes — f1ea55d
+- [x] 3.4 Function and database tests still pass — f1ea55d
 
 #### Manual
 
-- [x] 3.5 Today → Chat answers a question with the working indicator; the dentist request asks with choices and Undo reverts the move
-- [x] 3.6 The Work request shows a proposal; Cancel changes nothing; Confirm applies and AI activity shows it under "Kairos chat"
-- [x] 3.7 From a researched task, Ask about this task answers from its research
-- [x] 3.8 Offline: the links and input are disabled with "Chat needs a connection"
-- [x] 3.9 Reopening shows the conversation; New chat clears it
+- [x] 3.5 Today → Chat answers a question with the working indicator; the dentist request asks with choices and Undo reverts the move — f1ea55d
+- [x] 3.6 The Work request shows a proposal; Cancel changes nothing; Confirm applies and AI activity shows it under "Kairos chat" — f1ea55d
+- [x] 3.7 From a researched task, Ask about this task answers from its research — f1ea55d
+- [x] 3.8 Offline: the links and input are disabled with "Chat needs a connection" — f1ea55d
+- [x] 3.9 Reopening shows the conversation; New chat clears it — f1ea55d
 
 ### Phase 4: Integration and Docs
 
 #### Automated
 
-- [ ] 4.1 All checks pass
+- [x] 4.1 All checks pass
 
 #### Manual
 
-- [ ] 4.2 Connected AI tools does not list "Kairos chat" after chatting
-- [ ] 4.3 AI activity shows a chat change under "Kairos chat" and Undo all reverts it
-- [ ] 4.4 AGENTS.md, PRD and infrastructure notes read correctly
+- [x] 4.2 Connected AI tools does not list "Kairos chat" after chatting
+- [x] 4.3 AI activity shows a chat change under "Kairos chat" and Undo all reverts it
+- [x] 4.4 AGENTS.md, PRD and infrastructure notes read correctly

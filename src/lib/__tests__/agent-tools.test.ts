@@ -33,6 +33,29 @@ describe('connected AI tools', () => {
   });
 });
 
+describe('the in-app chat (S-17)', () => {
+  it('Kairos chat has a tools row but no OAuth grant, so Connected AI tools never lists it', () => {
+    const tools = mergeTools(
+      [{ client: { id: 'a', name: 'Claude Code' }, granted_at: '2027-01-01T00:00:00Z' }],
+      [
+        { client_id: 'a', client_name: 'Claude Code', last_used_at: '2027-01-09T00:00:00Z' },
+        { client_id: 'kairos-chat', client_name: 'Kairos chat', last_used_at: '2027-01-10T00:00:00Z' },
+      ],
+    );
+    expect(tools.map((t) => t.clientId)).toEqual(['a']);
+  });
+
+  it('a chat batch is an agent group named "Kairos chat" in AI activity', () => {
+    const chat = { clientId: 'kairos-chat', clientName: 'Kairos chat', batchId: 'chat-1' };
+    const groups = recentApplied([change('1', chat), change('2', { ...chat, rowId: 'r2' })]);
+    expect(groups).toHaveLength(1);
+    expect(isAgentGroup(groups[0])).toBe(true);
+    const batch = agentBatch(groups[0]);
+    expect(batch.clientName).toBe('Kairos chat');
+    expect(`${batch.clientName} · ${agentSummary(batch)}`).toBe('Kairos chat · changed 2 tasks');
+  });
+});
+
 describe('AI tool calls in AI activity', () => {
   it('a tool call is one group across tasks, named after the tool', () => {
     const groups = recentApplied([change('1'), change('2', { rowId: 'r2' }), change('3', { batchId: 'sort', clientId: null, clientName: null })]);
