@@ -482,14 +482,14 @@ All migrations are additive (new column with a default, new tables, a bucket, po
 
 #### Automated
 
-- [x] 5.1 Edge-function tests pass for attachments-purge
-- [x] 5.2 pgTAP passes incl. purge job missing-secrets row
-- [x] 5.3 Jest passes incl. JOBS entry
-- [x] 5.4 Backup tests pass with a fake S3 remote
-- [x] 5.5 Typecheck, lint and web build pass
+- [x] 5.1 Edge-function tests pass for attachments-purge — f70d043
+- [x] 5.2 pgTAP passes incl. purge job missing-secrets row — f70d043
+- [x] 5.3 Jest passes incl. JOBS entry — f70d043
+- [x] 5.4 Backup tests pass with a fake S3 remote — f70d043
+- [x] 5.5 Typecheck, lint and web build pass — f70d043
 
 #### Manual
 
-- [x] 5.6 Attachment clean-up job shows ok after its first night
-- [x] 5.7 Pi nightly backup mirrors the bucket to Drive, encrypted
-- [x] 5.8 Restore drill brings back an attachment file
+- [x] 5.6 Attachment clean-up job shows ok after its first night — f70d043
+- [x] 5.7 Pi nightly backup mirrors the bucket to Drive, encrypted — f70d043
+- [x] 5.8 Restore drill brings back an attachment file — f70d043
