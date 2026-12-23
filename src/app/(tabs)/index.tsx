@@ -6,6 +6,7 @@ import { BuildVersion } from '@/components/build-version';
 import { CalendarImport } from '@/components/calendar-import';
 import { DueNow } from '@/components/due-now';
 import { FollowUps } from '@/components/follow-ups';
+import { HabitStrip } from '@/components/habit-strip';
 import { JobWarning } from '@/components/job-warning';
 import { MeetingEditor } from '@/components/meeting-editor';
 import { OverloadBanner } from '@/components/overload-banner';
@@ -170,6 +171,7 @@ export default function TodayScreen() {
         <TimeZonePrompt />
         <DueNow now={now} />
         <FollowUps now={now} />
+        <HabitStrip now={now} />
         {wrapShown ? (
           <WrapUpCard
             now={now}

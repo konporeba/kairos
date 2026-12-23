@@ -66,7 +66,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-21 | stuck-task-decisions         | decide on a repeatedly postponed task, including an AI breakdown       | S-06           | FR-029, FR-009                   | done        |
 | S-22 | wrap-up-and-streaks          | close the day in one tap and keep a plan streak with rest days         | S-06           | FR-030, FR-031                   | done        |
 | S-23 | task-search                  | search all tasks                                                       | S-02           | FR-014                           | done |
-| S-24 | habits                       | track habits with check-ins and streaks                                | F-01, F-02     | FR-015                           | proposed |
+| S-24 | habits                       | track habits with check-ins and streaks                                | F-01, F-02     | FR-015                           | in-progress |
 | S-25 | projects-goals-health        | link projects to goals and see each project's health                   | S-20           | FR-017                           | done |
 | S-26 | progress-reports             | see a reporting page with an AI takeaway per section                   | S-06, S-19     | FR-032                           | done        |
 | S-27 | weekly-review                | get a weekly summary and finish a guided review by approving next week | S-09, S-26     | FR-033                           | done |
@@ -434,7 +434,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Independent of the task engine; a good parallel run that doesn't touch the core path.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-25: Projects, goals and health
 

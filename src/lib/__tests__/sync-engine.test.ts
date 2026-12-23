@@ -7,6 +7,7 @@ import { type ApiResult, createSyncEngine, type Fetched, RETRY_DELAYS_MS, reread
 import type { Change } from '@/lib/sync-model';
 import { type Task, todayTasks } from '@/lib/tasks';
 import { isWaiting, knownPeople } from '@/lib/waiting';
+import { habitCheckinId } from '@/lib/habits';
 import { weeklyReviewId } from '@/lib/weekly-reviews';
 import type { Settings } from '@/lib/settings';
 
@@ -205,7 +206,7 @@ describe('task sync', () => {
     // The failed refetch is retried even though nothing is queued.
     const fetch = jest.spyOn(server.api, 'fetchRows');
     await jest.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
-    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'goal', 'project', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan', 'meeting_note', 'time_entry', 'plan_day', 'ready_by_share', 'report_takeaway', 'weekly_review', 'task_attachment']); // one retry run
+    expect(fetch.mock.calls.map(([entity]) => entity)).toEqual(['folder', 'list', 'tag', 'goal', 'project', 'task', 'ai_change', 'setting', 'meeting', 'day_plan', 'postponement', 'week_plan', 'meeting_note', 'time_entry', 'plan_day', 'ready_by_share', 'report_takeaway', 'weekly_review', 'task_attachment', 'habit', 'habit_checkin']); // one retry run
     expect(sync.getState().syncState).toBe('idle');
     sync.stop();
   });
@@ -1466,6 +1467,45 @@ describe('Week plan (S-09)', () => {
       summarisedAt: null,
       pending: true,
     });
+    sync.stop();
+  });
+
+  it('creates a habit from today and checks it in on the day\'s shared id (S-24)', async () => {
+    // The default clock is Monday 14 Dec 2026, 10:00.
+    const { server, sync } = setup(undefined, { uuids: true });
+    server.setSession(false); // keep the changes queued, to inspect them
+    const id = await sync.createHabit({ name: '  Read  ', schedule: { kind: 'daily' }, target: 2 });
+    expect(id).not.toBeNull();
+    const habitId = id as string;
+    expect(sync.getState().habits).toEqual([
+      expect.objectContaining({ id: habitId, name: 'Read', target: 2, schedules: [{ from: '2026-12-14', kind: 'daily' }], pending: true }),
+    ]);
+    expect(await sync.createHabit({ name: '   ', schedule: { kind: 'daily' } })).toBeNull();
+
+    expect(await sync.setHabitCount(habitId, '2026-12-14', 1)).toBe(true);
+    expect(await sync.setHabitCount(habitId, '2026-12-14', 2)).toBe(true);
+    expect(sync.getState().habitCheckins).toEqual([
+      expect.objectContaining({ id: habitCheckinId(OWNER, habitId, '2026-12-14'), habitId, day: '2026-12-14', count: 2 }),
+    ]);
+    // Before the habit starts, or after today: refused on the device.
+    expect(await sync.setHabitCount(habitId, '2026-12-13', 1)).toBe(false);
+    expect(await sync.setHabitCount(habitId, '2026-12-15', 1)).toBe(false);
+    sync.stop();
+  });
+
+  it('sets a habit\'s schedule and archives it from today, keeping the past (S-24)', async () => {
+    const { server, sync } = setup(undefined, { uuids: true });
+    server.setSession(false);
+    const habitId = (await sync.createHabit({ name: 'Gym', schedule: { kind: 'weekdays', days: [1, 3, 5] } })) as string;
+    await sync.setHabitSchedule(habitId, { kind: 'weekly', per_week: 3 });
+    expect(sync.getState().habits[0].schedules).toEqual([{ from: '2026-12-14', kind: 'weekly', per_week: 3 }]);
+    await sync.setHabitArchived(habitId, true);
+    expect(sync.getState().habits[0].schedules).toEqual([{ from: '2026-12-14', kind: 'paused', resume: { kind: 'weekly', per_week: 3 } }]);
+    await sync.setHabitArchived(habitId, false);
+    expect(sync.getState().habits[0].schedules).toEqual([{ from: '2026-12-14', kind: 'weekly', per_week: 3 }]);
+    await sync.setHabitDeleted(habitId, true);
+    expect(sync.getState().habits[0].deletedAt).not.toBeNull();
+    expect(await sync.setHabitCount(habitId, '2026-12-14', 1)).toBe(false);
     sync.stop();
   });
 });

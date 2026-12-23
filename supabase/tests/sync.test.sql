@@ -106,11 +106,11 @@ select is(
 
 select throws_ok(
   $$ select public.apply_changes('[{
-       "id": "c1000000-0000-4000-8000-000000000006", "entity": "habit",
+       "id": "c1000000-0000-4000-8000-000000000006", "entity": "gadget",
        "row_id": "a1000000-0000-4000-8000-000000000001",
        "edited_at": "2026-12-15T14:00:00Z", "fields": {}
      }]'::jsonb) $$,
-  '22023', 'unknown entity: habit',
+  '22023', 'unknown entity: gadget',
   'an unknown entity is refused'
 );
 
