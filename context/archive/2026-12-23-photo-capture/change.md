@@ -1,8 +1,9 @@
 ---
 change_id: photo-capture
 title: Photo capture
-status: impl_reviewed
+status: archived
 created: 2026-12-23
+archived_at: 2026-12-23T16:42:16Z
 updated: 2026-12-23
 ---
 
