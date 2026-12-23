@@ -25,7 +25,7 @@ const task = (over: Partial<Task> = {}): Task => ({
   id: 't1', title: 'Send the agenda', rawInput: 'send the agenda', dueDate: null, dueTime: null, important: null, urgent: null,
   startDate: null, startTime: null, durationMinutes: null, listId: null, tagIds: [], parentId: null, checklist: [], keywords: [],
   completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null,
-  waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: NOTE, sourceQuote: "I'll send the agenda", projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null,
+  waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: NOTE, sourceQuote: "I'll send the agenda", projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '',
   capturedAt: '2026-12-20T09:30:00.000Z', fieldEditedAt: {}, fieldSource: {}, ...over,
 });
 

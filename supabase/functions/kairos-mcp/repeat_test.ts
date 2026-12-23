@@ -93,3 +93,12 @@ Deno.test('a monthly task keeps its day of the month, and "the last day" fits a 
   assert.ok(last && !('ended' in last));
   assert.equal(last.fields.due_date, '2027-02-28');
 });
+
+Deno.test('the next copy carries the notes (S-15); none when there are none', () => {
+  const withNotes = repeatCopy({ ...base, notes: 'Bring the blue towel' }, '2027-01-11', 'id');
+  assert.ok(withNotes && !('ended' in withNotes));
+  assert.equal(withNotes.fields.notes, 'Bring the blue towel');
+  const without = repeatCopy({ ...base, notes: '' }, '2027-01-11', 'id');
+  assert.ok(without && !('ended' in without));
+  assert.equal('notes' in without.fields, false);
+});

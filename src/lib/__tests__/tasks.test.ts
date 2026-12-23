@@ -42,7 +42,7 @@ function task(over: Partial<Task> = {}): Task {
     reminders: [],
     repeatRule: null,
     repeatFrom: 'due',
-    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null,
+    repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '',
     capturedAt: at(14, 9),
     fieldEditedAt: {},
     fieldSource: {},
@@ -434,6 +434,30 @@ describe('research suggestion (S-28)', () => {
     delete old.researchHint;
     delete old.researchDismissedAt;
     expect(taskEntity.normalise(old as Task)).toMatchObject({ researchHint: null, researchDismissedAt: null });
+  });
+});
+
+describe('notes (S-15)', () => {
+  const change = (taskId: string, editedAt: string, fields: Change['fields'], source: Source = 'owner'): Change => ({
+    id: `c-${editedAt}-${source}`, entity: 'task', row_id: taskId, edited_at: editedAt, source, fields,
+  });
+
+  it('are read from the server, odd values as none, and older device rows have none', () => {
+    const base = { id: 't', title: 'T', raw_input: 'T', due_date: null, due_time: null, completed_at: null, deleted_at: null, captured_at: at(15, 9), field_edited_at: {} };
+    expect(taskFromRow({ ...base, notes: 'See https://a.pl' }).notes).toBe('See https://a.pl');
+    expect(taskFromRow({ ...base, notes: null }).notes).toBe('');
+    expect(taskFromRow(base).notes).toBe('');
+    const old = { ...task() } as Partial<Task>;
+    delete old.notes;
+    expect(taskEntity.normalise(old as Task).notes).toBe('');
+    const t = task({ notes: 'kept' });
+    expect(taskEntity.normalise(t)).toBe(t);
+  });
+
+  it('merge as one field: the later edit wins', () => {
+    const t = task({ notes: 'old', fieldEditedAt: { notes: at(14, 10) }, fieldSource: { notes: 'owner' } });
+    expect(applyChanges([t], [change(t.id, at(14, 11), { notes: 'new' })])[0].notes).toBe('new');
+    expect(applyChanges([t], [change(t.id, at(14, 9), { notes: 'stale' })])[0].notes).toBe('old');
   });
 });
 

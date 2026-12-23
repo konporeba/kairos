@@ -21,7 +21,7 @@ export type TaskRow = RepeatSource & {
 };
 
 export const TASK_COLUMNS =
-  'id,title,raw_input,due_date,due_time,start_date,start_time,duration_minutes,list_id,tag_ids,project_id,parent_id,' +
+  'id,title,raw_input,notes,due_date,due_time,start_date,start_time,duration_minutes,list_id,tag_ids,project_id,parent_id,' +
   'important,urgent,keywords,checklist,reminders,waiting_for,follow_up_on,board_status,repeat_rule,repeat_from,' +
   'completed_at,captured_at,field_source';
 

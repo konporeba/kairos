@@ -25,7 +25,7 @@ export function queryWords(query: string): string[] {
 }
 
 /** Where a task matched, in the order a non-title hit is reported. */
-export type SearchField = 'title' | 'capture' | 'keywords' | 'checklist' | 'tag' | 'list';
+export type SearchField = 'title' | 'capture' | 'notes' | 'keywords' | 'checklist' | 'tag' | 'list';
 
 export type TaskMatch = {
   /** Every query word matches in the title alone. */
@@ -38,7 +38,7 @@ export type SearchHit<T extends Task = Task> = TaskMatch & { task: T };
 
 export type SearchContext = { tags: Tag[]; lists: List[] };
 
-type OwnWords = { title: string[]; capture: string[]; keywords: string[]; checklist: string[] };
+type OwnWords = { title: string[]; capture: string[]; notes: string[]; keywords: string[]; checklist: string[] };
 
 // A task's own words, worked out once per task object (the engine replaces objects on change).
 const ownWordsCache = new WeakMap<Task, OwnWords>();
@@ -49,6 +49,7 @@ function ownWords(task: Task): OwnWords {
     words = {
       title: wordsOf(task.title),
       capture: wordsOf(task.rawInput ?? ''),
+      notes: wordsOf(task.notes ?? ''),
       keywords: (task.keywords ?? []).flatMap(wordsOf),
       checklist: (task.checklist ?? []).flatMap((i) => wordsOf(i.text)),
     };
@@ -77,6 +78,7 @@ function matchWith(task: Task, words: string[], names: NameWords): TaskMatch | n
   const fields: [SearchField, string[]][] = [
     ['title', own.title],
     ['capture', own.capture],
+    ['notes', own.notes],
     ['keywords', own.keywords],
     ['checklist', own.checklist],
     ['tag', (task.tagIds ?? []).flatMap((id) => names.tag.get(id) ?? [])], // live tags only

@@ -104,6 +104,7 @@ function fakeApi() {
           stuckDecidedAt: pick('stuck_decided_at', 'stuckDecidedAt', null),
           researchHint: pick('research_hint', 'researchHint', null),
           researchDismissedAt: pick('research_dismissed_at', 'researchDismissedAt', null),
+          notes: pick('notes', 'notes', ''),
           fieldEditedAt: { ...existing?.fieldEditedAt, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.edited_at])) },
           fieldSource: { ...existing?.fieldSource, ...Object.fromEntries(Object.keys(f).map((k) => [k, c.source])) },
         });
@@ -967,6 +968,18 @@ describe('subtasks', () => {
     expect(sync.getState().tasks.find((t) => t.id === id)?.checklist).toEqual([{ id: 'i1', text: 'passport', done: true }]);
     sync.stop();
   });
+
+  it('saves notes as one field (S-15)', async () => {
+    const { server, sync } = setup();
+    const id = (await sync.capture('call the plumber')) as string;
+    expect(sync.getState().tasks.find((t) => t.id === id)?.notes).toBe('');
+    await sync.update(id, { notes: 'Ask about the boiler' });
+    await sync.update(id, { notes: 'Ask about the boiler\nhttps://example.com' });
+    expect(sync.getState().tasks.find((t) => t.id === id)?.notes).toBe('Ask about the boiler\nhttps://example.com');
+    await sync.sync();
+    expect(server.rows.get(id)).toMatchObject({ notes: 'Ask about the boiler\nhttps://example.com', fieldSource: { notes: 'owner' } });
+    sync.stop();
+  });
 });
 
 describe('AI change log (S-04)', () => {
@@ -975,7 +988,7 @@ describe('AI change log (S-04)', () => {
     id: T1, title: 'Call Bob about the invoice', rawInput: 'call bob re invoce', dueDate: null, dueTime: null,
     important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null,
     listId: uuidOf(801), tagIds: [], parentId: null, checklist: [], keywords: ['invoice'], completedAt: null,
-    deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, capturedAt: '2026-12-14T09:00:00.000Z',
+    deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '', capturedAt: '2026-12-14T09:00:00.000Z',
     fieldEditedAt: { title: '2026-12-14T09:01:00.000Z', list_id: '2026-12-14T09:01:00.000Z', keywords: '2026-12-14T09:01:00.000Z' },
     fieldSource: { title: 'ai', list_id: 'ai', keywords: 'ai' },
   };
@@ -1081,7 +1094,7 @@ describe('Meeting tasks in the AI log (S-12)', () => {
     important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null, listId: uuidOf(801), tagIds: [],
     parentId: null, checklist: [], keywords: [], completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [],
     repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null,
-    meetingNoteId: NOTE, sourceQuote: 'Tom will check pricing', projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, capturedAt: '2026-12-14T09:00:00.000Z',
+    meetingNoteId: NOTE, sourceQuote: 'Tom will check pricing', projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '', capturedAt: '2026-12-14T09:00:00.000Z',
     fieldEditedAt: { title: '2026-12-14T09:00:00.000Z', list_id: '2026-12-14T09:01:00.000Z' }, fieldSource: { title: 'ai', list_id: 'ai' },
   };
   const log = (id: string, field: string, after: unknown, kind: AiChange['kind'] = 'suggested'): AiChange => ({
@@ -1450,7 +1463,7 @@ describe('Repeating tasks (S-10)', () => {
     important: true, urgent: null, startDate: null, startTime: null, durationMinutes: 60,
     listId: LIST, tagIds: [], parentId: null, checklist: [{ id: 'c1', text: 'towel', done: true }],
     keywords: [], completedAt: null, deletedAt: null, boardStatus: 'doing',
-    reminders: [{ minutes: 15 }], repeatRule: RULE, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null,
+    reminders: [{ minutes: 15 }], repeatRule: RULE, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '',
     capturedAt: '2026-12-01T09:00:00.000Z',
     fieldEditedAt: { list_id: '2026-12-01T09:00:05.000Z', important: '2026-12-01T09:00:00.000Z' },
     fieldSource: { list_id: 'ai', important: 'owner', duration_minutes: 'owner', repeat_rule: 'owner' },
@@ -1506,6 +1519,23 @@ describe('Repeating tasks (S-10)', () => {
     expect(tasks.get(spawnedId as string)).toMatchObject({ projectId: PROJECT, fieldSource: { project_id: 'owner' } });
     // The subtask copy follows its parent.
     expect(tasks.get(subtaskIds![0])?.projectId).toBeNull();
+    sync.stop();
+  });
+
+  it('the next copy carries the notes (S-15)', async () => {
+    const { store, sync } = await seeded([row({ notes: 'Bring the blue towel' })]);
+    const { spawnedId } = await sync.complete(T, true);
+    expect(sync.getState().tasks.find((t) => t.id === spawnedId)?.notes).toBe('Bring the blue towel');
+    const sent = (await store.loadState(OWNER)).outbox.find((c) => c.row_id === spawnedId && c.source === 'owner');
+    expect(sent?.fields).toMatchObject({ notes: 'Bring the blue towel' });
+    sync.stop();
+  });
+
+  it('a copy of a task without notes sends none', async () => {
+    const { store, sync } = await seeded([row({})]);
+    const { spawnedId } = await sync.complete(T, true);
+    const sent = (await store.loadState(OWNER)).outbox.find((c) => c.row_id === spawnedId && c.source === 'owner');
+    expect(sent?.fields).not.toHaveProperty('notes');
     sync.stop();
   });
 
@@ -2018,7 +2048,7 @@ describe('AI tool changes in the AI log (S-18)', () => {
     important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null, listId: null, tagIds: [],
     parentId: null, checklist: [], keywords: [], completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [],
     repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null,
-    meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, capturedAt: AT,
+    meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '', capturedAt: AT,
     fieldEditedAt: { title: AT, raw_input: AT, captured_at: AT }, fieldSource: { title: 'owner', raw_input: 'owner', captured_at: 'owner' },
     ...extra,
   });

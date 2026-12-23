@@ -10,6 +10,8 @@ export type RepeatSource = {
   id: string;
   title: string;
   raw_input: string;
+  /** The owner's notes (S-15); '' or missing when none. */
+  notes?: string | null;
   due_date: string | null;
   due_time: string | null;
   start_date: string | null;
@@ -52,6 +54,7 @@ export function repeatCopy(original: RepeatSource, today: string, newId: string)
     repeat_rule: original.repeat_rule,
     repeat_from: original.repeat_from,
   };
+  if (original.notes) fields.notes = original.notes;
   if (original.parent_id) fields.parent_id = original.parent_id;
   if (original.project_id) fields.project_id = original.project_id;
   if (original.due_time) fields.due_time = original.due_time;

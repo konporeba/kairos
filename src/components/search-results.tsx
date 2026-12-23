@@ -15,6 +15,7 @@ import type { PendingTask } from '@/lib/tasks';
 
 const FIELD_LABEL: Record<Exclude<SearchField, 'title'>, string> = {
   capture: 'capture text',
+  notes: 'notes',
   keywords: 'keywords',
   checklist: 'checklist',
   tag: 'tags',

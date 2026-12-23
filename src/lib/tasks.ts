@@ -84,6 +84,8 @@ export type Task = {
   researchHint: ResearchHint | null;
   /** When the owner dismissed the research suggestion (S-28): it never comes back for this task. Owner only. */
   researchDismissedAt: string | null;
+  /** The owner's notes (S-15): plain text, at most NOTES_MAX characters; '' when none. */
+  notes: string;
   /** Derived for screens and planners by the sync engine; never stored or sent. */
   inActiveProject?: boolean;
   /** Time was logged on it (S-19; set by the server): kept a year after completion, for estimates. */
@@ -144,6 +146,7 @@ export type TaskFields = Partial<{
   stuck_decided_at: string | null;
   research_hint: ResearchHint | null;
   research_dismissed_at: string | null;
+  notes: string;
 }>;
 
 export type TaskRow = {
@@ -182,6 +185,7 @@ export type TaskRow = {
   stuck_decided_at?: string | null;
   research_hint?: string | null;
   research_dismissed_at?: string | null;
+  notes?: string | null;
   has_time?: boolean | null;
   field_edited_at: Record<string, string> | null;
   field_source?: Record<string, Source> | null;
@@ -224,6 +228,7 @@ export function taskFromRow(row: TaskRow): Task {
     stuckDecidedAt: row.stuck_decided_at ?? null,
     researchHint: researchHintOf(row.research_hint),
     researchDismissedAt: row.research_dismissed_at ?? null,
+    notes: notesOf(row.notes),
     ...(row.has_time ? { hasTime: true } : {}),
     fieldEditedAt: row.field_edited_at ?? {},
     fieldSource: row.field_source ?? {},
@@ -306,6 +311,14 @@ export function sourceQuote(value: unknown): string | null {
   return quote === '' ? null : quote;
 }
 
+/** The most characters notes may hold (the server's check on tasks.notes). */
+export const NOTES_MAX = 20_000;
+
+/** Notes as stored: text, '' for none (rows stored before S-15 have none). */
+export function notesOf(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
 /** Like the server's sync.follow_up_count: a whole number from 0, else none. */
 export function followUpCount(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 999999 ? value : null;
@@ -350,6 +363,7 @@ const FIELD_TO_KEY = {
   stuck_decided_at: 'stuckDecidedAt',
   research_hint: 'researchHint',
   research_dismissed_at: 'researchDismissedAt',
+  notes: 'notes',
 } as const satisfies Record<keyof TaskFields, keyof Task>;
 
 const EMPTY_REMINDERS: Reminder[] = [];
@@ -377,7 +391,7 @@ export const taskEntity: EntityDef<Task> = {
     'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, keywords, ' +
     'completed_at, deleted_at, captured_at, board_status, reminders, repeat_rule, repeat_from, repeat_of, ' +
     'waiting_for, follow_up_on, follow_up_count, followed_up_on, meeting_note_id, source_quote, project_id, ' +
-    'completed_estimate_minutes, completed_estimate_source, stuck_decided_at, research_hint, research_dismissed_at, has_time, field_edited_at, field_source, updated_at',
+    'completed_estimate_minutes, completed_estimate_source, stuck_decided_at, research_hint, research_dismissed_at, notes, has_time, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
   create(id, fields) {
@@ -419,6 +433,7 @@ export const taskEntity: EntityDef<Task> = {
       stuckDecidedAt: f.stuck_decided_at ?? null,
       researchHint: researchHintOf(f.research_hint),
       researchDismissedAt: f.research_dismissed_at ?? null,
+      notes: notesOf(f.notes),
     };
   },
   // Like the server: the AI may correct a title still exactly as captured (and nothing else the
@@ -505,6 +520,8 @@ export const taskEntity: EntityDef<Task> = {
     // Nor, before S-28, a research hint or dismissal.
     const researchHint = researchHintOf(task.researchHint);
     const researchDismissedAt = task.researchDismissedAt ?? null;
+    // Nor, before S-15, notes.
+    const notes = notesOf(task.notes);
     return dueTime === task.dueTime &&
       startTime === task.startTime &&
       durationMinutes === task.durationMinutes &&
@@ -530,7 +547,8 @@ export const taskEntity: EntityDef<Task> = {
       completedEstimateSource === task.completedEstimateSource &&
       stuckDecidedAt === task.stuckDecidedAt &&
       researchHint === task.researchHint &&
-      researchDismissedAt === task.researchDismissedAt
+      researchDismissedAt === task.researchDismissedAt &&
+      notes === task.notes
       ? task
       : {
           ...task,
@@ -558,6 +576,7 @@ export const taskEntity: EntityDef<Task> = {
           stuckDecidedAt,
           researchHint,
           researchDismissedAt,
+          notes,
         };
   },
   // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them),

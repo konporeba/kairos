@@ -424,6 +424,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
           if (source.startTime) owner.start_time = source.startTime;
         }
       }
+      if (source.notes) owner.notes = source.notes;
       if (source.checklist.length > 0) owner.checklist = source.checklist.map((item) => ({ ...item, done: false }));
       if (owner.due_date && source.reminders.length > 0) owner.reminders = source.reminders;
       // Still waiting on the same person, with a fresh default follow-up; the count starts over (S-11).

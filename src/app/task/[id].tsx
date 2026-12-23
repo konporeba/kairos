@@ -8,6 +8,7 @@ import { AiMark, AiSuggestions } from '@/components/ai-suggestions';
 import { PostponeHistory } from '@/components/postpone-history';
 import { ReadyBy } from '@/components/ready-by';
 import { ReminderField } from '@/components/reminder-field';
+import { NoteHistory } from '@/components/note-history';
 import { RepeatField } from '@/components/repeat-field';
 import { StuckDecisions } from '@/components/stuck-decisions';
 import { type WaitingDraft, WaitingField } from '@/components/waiting-field';
@@ -18,6 +19,7 @@ import { TaskBreakdown } from '@/components/task-breakdown';
 import { TaskChecklist } from '@/components/task-checklist';
 import { ResearchChoice, TaskResearch } from '@/components/task-research';
 import { TaskEstimate } from '@/components/task-estimate';
+import { TaskNotes } from '@/components/task-notes';
 import { TaskSource } from '@/components/task-source';
 import { TaskSubtasks } from '@/components/task-subtasks';
 import { TaskTimer } from '@/components/task-timer';
@@ -151,6 +153,7 @@ function TaskEditor({
   const [initial, setInitial] = useState(() => ({ task, listId: currentList, projectId: currentProject?.id ?? null }));
 
   const [title, setTitle] = useState(task.title);
+  const [notes, setNotes] = useState(task.notes ?? '');
   const [due, setDue] = useState<DateDraft>({ date: task.dueDate, phrase: '', time: task.dueTime ?? '' });
   const [start, setStart] = useState<DateDraft>({ date: task.startDate ?? null, phrase: '', time: task.startTime ?? '' });
   const [important, setImportant] = useState<boolean | null>(task.important ?? null);
@@ -275,6 +278,7 @@ function TaskEditor({
     const fields: TaskFields = {};
     const was = initial.task;
     if (nextTitle !== was.title) fields.title = nextTitle;
+    if (notes !== (was.notes ?? '')) fields.notes = notes;
     if (nextDue !== was.dueDate) fields.due_date = nextDue;
     const nextDueTime = nextDue ? dueResolved.time : null;
     if (nextDueTime !== was.dueTime) fields.due_time = nextDueTime;
@@ -310,6 +314,19 @@ function TaskEditor({
     const follow = name ? (followPhrase ?? waiting.followUp ?? defaultFollowUp(today, nextDue)) : null;
     if (name && follow !== (was.followUpOn ?? null)) fields.follow_up_on = follow;
     return { fields };
+  }
+
+  /** "Restore" on an earlier version of the notes: saved now as an ordinary edit (S-15). */
+  async function restoreNotes(text: string): Promise<string | null> {
+    if (notes !== (initial.task.notes ?? '')) return 'Save or undo your changes to the notes first, then restore.';
+    try {
+      await update(task.id, { notes: text });
+    } catch {
+      return "Couldn't restore it on this device. Try again.";
+    }
+    setNotes(text);
+    setInitial((was) => ({ ...was, task: { ...was.task, notes: text } }));
+    return null;
   }
 
   /** A repeat picked on a task with no due date: due on its first occurrence from today. */
@@ -407,6 +424,12 @@ function TaskEditor({
           </ThemedText>
         ) : null}
       </View>
+
+      <TaskNotes
+        value={notes}
+        onChange={setNotes}
+        footer={<NoteHistory taskId={task.id} offline={syncState === 'offline'} onRestore={restoreNotes} />}
+      />
 
       <TaskChecklist task={task} />
 
