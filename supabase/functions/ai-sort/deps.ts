@@ -7,7 +7,7 @@ import { callJev, type Named } from '../_shared/jev.ts';
 import { createClaude, tidyTask } from '../_shared/claude.ts';
 import { bandsFrom, type SortDeps, type TaskRow } from './sort.ts';
 
-const TASK_COLUMNS = 'id,title,raw_input,due_date,list_id,tag_ids,important,urgent,keywords,research_hint,research_dismissed_at,completed_at,field_source,field_edited_at';
+const TASK_COLUMNS = 'id,title,raw_input,notes,due_date,list_id,tag_ids,important,urgent,keywords,research_hint,research_dismissed_at,completed_at,field_source,field_edited_at';
 
 export function deps(db: SupabaseClient): SortDeps {
   let claude: ReturnType<typeof createClaude> | undefined;

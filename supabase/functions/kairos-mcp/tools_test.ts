@@ -4,6 +4,7 @@ import { createMcpHandler } from 'npm:@modelcontextprotocol/server@2.6.0';
 
 import {
   type AgentChange,
+  type AttachmentSummary,
   buildServer,
   completeTasks,
   createTasks,
@@ -48,8 +49,8 @@ function task(id: string, extra: Partial<TaskRow> = {}): TaskRow {
   };
 }
 
-function fakeDeps(rows: TaskRow[] = []) {
-  const calls = { apply: [] as AgentChange[][], sorted: [] as string[][], lists: [] as ListFilter[] };
+function fakeDeps(rows: TaskRow[] = [], attachments: AttachmentSummary[] = []) {
+  const calls = { apply: [] as AgentChange[][], sorted: [] as string[][], lists: [] as ListFilter[], attachments: [] as string[][] };
   let n = 0;
   const deps: ToolDeps = {
     today: () => Promise.resolve('2027-01-11'),
@@ -58,6 +59,10 @@ function fakeDeps(rows: TaskRow[] = []) {
       return Promise.resolve(rows.filter((r) => !f.parentId || r.parent_id === f.parentId).slice(f.offset, f.offset + f.limit));
     },
     tasksByIds: (ids) => Promise.resolve(rows.filter((r) => ids.includes(r.id))),
+    attachmentsFor: (ids) => {
+      calls.attachments.push(ids);
+      return Promise.resolve(attachments.filter((a) => ids.includes(a.task_id)));
+    },
     searchTaskIds: () => Promise.resolve(['00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000001']),
     containers: () => Promise.resolve({ lists: [], folders: [], tags: [], projects: [] }),
     dayPlan: () => Promise.resolve({ plan: null, meetings: [], settings: null, tasks: [] }),
@@ -192,4 +197,39 @@ Deno.test('a call through the handler reaches the write path', async () => {
   });
   assert.notEqual(reply.result?.isError, true, JSON.stringify(reply));
   assert.deepEqual(calls.apply[0], [{ op: 'update', task_id: ID(1), fields: { start_date: '2027-01-12', start_time: '09:30', duration_minutes: 45 } }]);
+});
+
+// --- S-15: notes and attachment names -------------------------------------------------------
+
+const PDF: AttachmentSummary = { task_id: ID(1), name: 'Gwarancja.pdf', mime_type: 'application/pdf', size_bytes: 2000 };
+
+Deno.test('get_task returns the notes and attachment names, types and sizes, never paths or links', async () => {
+  const { deps, calls } = fakeDeps([task(ID(1), { notes: 'Bring the invoice' }), task(ID(2), { parent_id: ID(1), notes: 'sub' })], [PDF]);
+  const result = await getTask(deps, { task_id: ID(1) });
+  assert.equal(result.task.notes, 'Bring the invoice');
+  assert.deepEqual(result.task.attachments, [{ name: 'Gwarancja.pdf', mime_type: 'application/pdf', size_bytes: 2000 }]);
+  assert.equal(JSON.stringify(result).includes('file_path'), false);
+  assert.deepEqual(calls.attachments, [[ID(1)]]);
+  // Subtasks stay compact.
+  assert.equal('notes' in result.subtasks[0], false);
+});
+
+Deno.test('search_tasks reads the attachments of all results in one call', async () => {
+  const { deps, calls } = fakeDeps([task(ID(1)), task(ID(3), { notes: 'kocioł' })], [PDF]);
+  const result = await searchTasks(deps, { query: 'task', include_completed: false, limit: 50 });
+  assert.deepEqual(calls.attachments, [[ID(3), ID(1)]]);
+  assert.deepEqual(result.tasks.map((t) => [t.id, t.notes, t.attachments.length]), [[ID(3), 'kocioł', 0], [ID(1), '', 1]]);
+});
+
+Deno.test('update_tasks and create_tasks accept notes; over 20,000 characters is refused', async () => {
+  const { deps, calls } = fakeDeps();
+  const ok = await call(deps, 'tools/call', { name: 'update_tasks', arguments: { changes: [{ task_id: ID(1), fields: { notes: 'Bring the invoice' } }] } });
+  assert.notEqual(ok.result?.isError, true, JSON.stringify(ok));
+  assert.deepEqual(calls.apply[0], [{ op: 'update', task_id: ID(1), fields: { notes: 'Bring the invoice' } }]);
+  const created = await createTasks(deps, { tasks: [{ title: 'call bank', notes: 'Ask about the fee' }] });
+  assert.ok(created);
+  assert.deepEqual(calls.apply[1][0].fields, { title: 'call bank', notes: 'Ask about the fee' });
+  const long = await call(deps, 'tools/call', { name: 'update_tasks', arguments: { changes: [{ task_id: ID(1), fields: { notes: 'x'.repeat(20001) } }] } });
+  assert.ok(long.error !== undefined || long.result?.isError === true, JSON.stringify(long).slice(0, 200));
+  assert.equal(calls.apply.length, 2);
 });

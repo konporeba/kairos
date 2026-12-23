@@ -15,6 +15,8 @@ export type TaskRow = {
   id: string;
   title: string;
   raw_input: string;
+  /** The owner's notes (S-15): read as context, never written. */
+  notes?: string | null;
   due_date: string | null;
   list_id: string | null;
   tag_ids: string[];
@@ -198,7 +200,7 @@ export const RUN_DEADLINE_MS = 100_000;
 async function sortOne(deps: SortDeps, owner: string, task: TaskRow, ctx: Awaited<ReturnType<SortDeps['context']>>) {
   try {
     const request = buildJevRequest(
-      { title: task.title, rawInput: task.raw_input, dueDate: task.due_date },
+      { title: task.title, rawInput: task.raw_input, dueDate: task.due_date, notes: task.notes },
       ctx.lists,
       ctx.tags,
       deps.today(ctx.timeZone),
@@ -216,7 +218,7 @@ async function sortOne(deps: SortDeps, owner: string, task: TaskRow, ctx: Awaite
       (async () => (request ? parseJevAnswers(await deps.jev(request.body), request) : null))(),
       (async () =>
         fixTitle || !ownerSet(task, 'keywords') || mayHint(task)
-          ? await deps.tidy({ title: task.title, rawInput: task.raw_input, fixTitle })
+          ? await deps.tidy({ title: task.title, rawInput: task.raw_input, fixTitle, notes: task.notes })
           : null)(),
     ]);
     const decisions = decide(task, jev, tidy, ctx.bands);

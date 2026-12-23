@@ -89,6 +89,14 @@ describe('AI tool calls in AI activity', () => {
     expect(describeValue('deleted_at', null, [], [])).toBe('Not deleted');
   });
 
+  it('shows a notes change as the start of the text (S-15)', () => {
+    expect(fieldLabel('notes')).toBe('Notes');
+    expect(describeValue('notes', '', [], [])).toBe('No notes');
+    expect(describeValue('notes', 'Bring\n the invoice', [], [])).toBe('“Bring the invoice”');
+    const long = describeValue('notes', 'a'.repeat(200), [], []);
+    expect(long).toBe(`“${'a'.repeat(80)}…”`);
+  });
+
   it("the app's own AI keeps its rule: any owner field means it was worked on", () => {
     const task = { deletedAt: null, completedAt: null, fieldSource: { title: 'owner' }, fieldEditedAt: { title: 'x', captured_at: 'x' }, capturedAt: 'x' };
     expect(canUndo(change('m', { field: 'created', clientId: null }), task as never)).toBe(false);

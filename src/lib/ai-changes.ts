@@ -159,6 +159,7 @@ const FIELD_LABELS: Record<string, string> = {
   created: 'Created',
   keep: 'Keep',
   waiting_for: 'Waiting for',
+  notes: 'Notes',
 };
 
 export function fieldLabel(field: string): string {
@@ -216,6 +217,11 @@ export function describeValue(
     }
     case 'waiting_for':
       return typeof value === 'string' ? value : 'No one';
+    case 'notes': {
+      // Notes can be long: the first 80 characters on one line (S-15).
+      const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+      return text ? `“${text.length > 80 ? `${text.slice(0, 80).trimEnd()}…` : text}”` : 'No notes';
+    }
     default:
       return typeof value === 'string' ? `“${value}”` : value == null ? 'None' : JSON.stringify(value);
   }

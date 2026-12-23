@@ -8,6 +8,7 @@ import { z } from 'npm:zod@4.6.7';
 
 import { CLAUDE_MODEL } from '../_shared/claude.ts';
 import { ProviderError } from '../_shared/jev.ts';
+import { notesLines } from '../_shared/notes.ts';
 
 /** Most steps returned (the save allows 10, so the owner can add a few). */
 export const MAX_STEPS = 7;
@@ -34,6 +35,8 @@ export type TaskContext = {
   checklist: string[];
   /** Live subtasks (of the task, or of its parent when it is a subtask). */
   existing: string[];
+  /** The owner's notes (S-15), as context. */
+  notes?: string | null;
 };
 
 export type Proposal = { model: string; steps: { title: string }[] };
@@ -58,6 +61,7 @@ export function promptFor(task: TaskContext): string {
   if (task.rawInput.trim() && task.rawInput.trim() !== task.title.trim()) lines.push(`Captured as: ${task.rawInput}`);
   if (task.listName) lines.push(`List: ${task.listName}`);
   if (task.dueDate) lines.push(`Due: ${task.dueDate}`);
+  lines.push(...notesLines(task.notes));
   if (task.checklist.length > 0) lines.push('Checklist:', ...task.checklist.map((c) => `- ${c}`));
   if (task.existing.length > 0) lines.push('Existing steps:', ...task.existing.map((s) => `- ${s}`));
   // A task text that tries to close the fence is still data.

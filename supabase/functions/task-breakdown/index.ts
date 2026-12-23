@@ -13,6 +13,7 @@ type TaskRow = {
   id: string;
   title: string;
   raw_input: string;
+  notes: string | null;
   due_date: string | null;
   list_id: string | null;
   parent_id: string | null;
@@ -23,7 +24,7 @@ type TaskRow = {
 async function load(db: SupabaseClient, owner: string, taskId: string): Promise<TaskContext | null> {
   const { data, error } = await db
     .from('tasks')
-    .select('id,title,raw_input,due_date,list_id,parent_id,checklist')
+    .select('id,title,raw_input,notes,due_date,list_id,parent_id,checklist')
     .eq('owner_id', owner)
     .eq('id', taskId)
     .is('deleted_at', null)
@@ -47,6 +48,7 @@ async function load(db: SupabaseClient, owner: string, taskId: string): Promise<
   return {
     title: task.title,
     rawInput: task.raw_input,
+    notes: task.notes,
     dueDate: task.due_date,
     listName: (list.data as { name?: string } | null)?.name ?? null,
     checklist,

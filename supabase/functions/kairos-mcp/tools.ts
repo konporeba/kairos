@@ -38,6 +38,9 @@ export type ListFilter = {
 };
 
 export type Named = { id: string; name: string };
+
+/** An attachment as tools see it (S-15): never its file path, a link or its contents. */
+export type AttachmentSummary = { task_id: string; name: string; mime_type: string; size_bytes: number };
 export type Containers = { lists: (Named & { folder_id: string | null })[]; folders: Named[]; tags: Named[]; projects: Named[] };
 
 export type DayPlanData = {
@@ -60,6 +63,8 @@ export type ToolDeps = {
   today(): Promise<string>;
   listTasks(filter: ListFilter): Promise<TaskRow[]>;
   tasksByIds(ids: string[]): Promise<TaskRow[]>;
+  /** The live attachments of these tasks, in one read: names, types and sizes only (S-15). */
+  attachmentsFor(taskIds: string[]): Promise<AttachmentSummary[]>;
   searchTaskIds(query: string, includeCompleted: boolean, limit: number): Promise<string[]>;
   containers(): Promise<Containers>;
   dayPlan(date: string, includeOverdue: boolean): Promise<DayPlanData>;
@@ -102,6 +107,17 @@ export function publicTask(t: TaskRow) {
   };
 }
 
+/** A task with its notes and attachment names (S-15), for get_task and search_tasks. */
+export function detailedTask(t: TaskRow, attachments: AttachmentSummary[]) {
+  return {
+    ...publicTask(t),
+    notes: t.notes ?? '',
+    attachments: attachments
+      .filter((a) => a.task_id === t.id)
+      .map((a) => ({ name: a.name, mime_type: a.mime_type, size_bytes: Number(a.size_bytes) })),
+  };
+}
+
 // --- Input ----------------------------------------------------------------------------------
 
 const id = z.guid();
@@ -127,6 +143,11 @@ const taskFields = {
   board_status: z.enum(['todo', 'doing']).optional(),
   waiting_for: z.string().max(200).nullable().optional().describe('Who the owner is waiting on; null ends waiting.'),
   follow_up_on: day.nullable().optional().describe('When to follow up with waiting_for.'),
+  notes: z
+    .string()
+    .max(20000)
+    .optional()
+    .describe('The task\'s notes, plain text (links allowed), replacing what is there; send the whole text. The replaced text stays in the task\'s note history.'),
 };
 
 const createSchema = z.object({
@@ -183,15 +204,19 @@ export async function listTasks(deps: ToolDeps, args: z.infer<typeof listSchema>
 
 export async function searchTasks(deps: ToolDeps, args: z.infer<typeof searchSchema>) {
   const ids = await deps.searchTaskIds(args.query, args.include_completed, args.limit);
-  const rows = new Map((await deps.tasksByIds(ids)).map((t) => [t.id, t]));
-  return { tasks: ids.flatMap((i) => (rows.has(i) ? [publicTask(rows.get(i)!)] : [])) };
+  const [found, attachments] = await Promise.all([deps.tasksByIds(ids), deps.attachmentsFor(ids)]);
+  const rows = new Map(found.map((t) => [t.id, t]));
+  return { tasks: ids.flatMap((i) => (rows.has(i) ? [detailedTask(rows.get(i)!, attachments)] : [])) };
 }
 
 export async function getTask(deps: ToolDeps, args: z.infer<typeof getSchema>) {
   const [task] = await deps.tasksByIds([args.task_id]);
   if (!task) throw new ToolError(`No task ${args.task_id}.`);
-  const subtasks = await deps.listTasks({ parentId: task.id, status: 'all', offset: 0, limit: MAX_READ });
-  return { task: publicTask(task), subtasks: subtasks.map(publicTask) };
+  const [subtasks, attachments] = await Promise.all([
+    deps.listTasks({ parentId: task.id, status: 'all', offset: 0, limit: MAX_READ }),
+    deps.attachmentsFor([task.id]),
+  ]);
+  return { task: detailedTask(task, attachments), subtasks: subtasks.map(publicTask) };
 }
 
 export async function dayPlan(deps: ToolDeps, args: z.infer<typeof dayPlanSchema>) {
@@ -311,8 +336,9 @@ export const TOOL_SPECS = {
     name: 'search_tasks',
     title: 'Search tasks',
     description:
-      'Finds tasks whose title, capture text, keywords, checklist, tags or list contain every word of the query as a word start ' +
-      '(case and accents ignored); title matches first. Open tasks only unless include_completed.',
+      'Finds tasks whose title, capture text, notes, keywords, checklist, attachment names, tags or list contain every word of the ' +
+      'query as a word start (case and accents ignored); title matches first. Open tasks only unless include_completed. ' +
+      'Each task comes with its notes and its attachments (name, type and size only: their contents and links are not available).',
     schema: searchSchema,
     handler: searchTasks,
     writes: false,
@@ -321,7 +347,8 @@ export const TOOL_SPECS = {
   get_task: spec({
     name: 'get_task',
     title: 'Get a task',
-    description: 'One task with its subtasks and checklist.',
+    description:
+      'One task with its notes, checklist, attachments and subtasks. Attachments are names, types and sizes only: their contents and links are not available.',
     schema: getSchema,
     handler: getTask,
     writes: false,

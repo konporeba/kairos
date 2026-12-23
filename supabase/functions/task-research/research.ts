@@ -15,6 +15,7 @@ import { z } from 'npm:zod@4.6.7';
 
 import { fence } from '../_shared/claude.ts';
 import { ProviderError } from '../_shared/jev.ts';
+import { notesLines } from '../_shared/notes.ts';
 
 export const RESEARCH_MODEL = 'claude-opus-5-5';
 const BETAS = ['server-side-fallback-2026-07-01'];
@@ -47,7 +48,7 @@ export function readRunId(body: unknown): { runId: string } | { problem: string 
 export type RunRow = { id: string; owner_id: string; task_id: string; kind: Kind; query: string | null; attempt: number };
 
 /** The owner's task, read on the server. */
-export type TaskContext = { title: string; rawInput: string; listName: string | null };
+export type TaskContext = { title: string; rawInput: string; listName: string | null; /** The owner's notes (S-15), as context. */ notes?: string | null };
 
 /** What research may use about where the owner is: only the saved home area (PRD NFR). */
 export type ResearchSettings = { homeArea: string | null; radiusKm: number; timeZone: string };
@@ -148,6 +149,7 @@ export function promptFor(task: TaskContext, query: string | null, today: string
   const lines = [`Title: ${task.title}`];
   if (task.rawInput.trim() && task.rawInput.trim() !== task.title.trim()) lines.push(`Captured as: ${task.rawInput}`);
   if (task.listName) lines.push(`List: ${task.listName}`);
+  lines.push(...notesLines(task.notes));
   const parts = [fence('task', lines.join('\n'))];
   if (query) parts.push(fence('hint', `What to look for: ${query}`));
   parts.push(`Today is ${today}.`);

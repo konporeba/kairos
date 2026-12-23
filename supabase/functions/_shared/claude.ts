@@ -7,10 +7,11 @@ import { zodOutputFormat } from 'npm:@anthropic-ai/sdk@1.20.0/helpers/zod';
 import { z } from 'npm:zod@4.6.7';
 
 import { ProviderError } from './jev.ts';
+import { notesLines } from './notes.ts';
 
 export const CLAUDE_MODEL = 'claude-haiku-5-5';
 
-export type TidyInput = { title: string; rawInput: string; fixTitle: boolean };
+export type TidyInput = { title: string; rawInput: string; fixTitle: boolean; /** The owner's notes (S-15), as context only. */ notes?: string | null };
 export type ResearchHint = 'nearby' | 'products' | 'topic';
 export type TidyResult = { model: string; title: string | null; keywords: string[]; research: ResearchHint | null };
 
@@ -39,6 +40,7 @@ export function createClaude(apiKey: string | undefined): Anthropic {
 export async function tidyTask(client: Anthropic, input: TidyInput): Promise<TidyResult> {
   const lines = [`Title: ${input.title}`];
   if (input.rawInput.trim() !== input.title.trim()) lines.push(`Captured as: ${input.rawInput}`);
+  lines.push(...notesLines(input.notes));
 
   let response;
   try {

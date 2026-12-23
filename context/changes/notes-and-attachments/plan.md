@@ -452,31 +452,31 @@ All migrations are additive (new column with a default, new tables, a bucket, po
 
 #### Automated
 
-- [x] 3.1 Jest passes incl. attachment-prepare, upload queue, component states
-- [x] 3.2 Typecheck and lint pass
-- [x] 3.3 Web build succeeds
+- [x] 3.1 Jest passes incl. attachment-prepare, upload queue, component states — 68a419b
+- [x] 3.2 Typecheck and lint pass — 68a419b
+- [x] 3.3 Web build succeeds — 68a419b
 
 #### Manual
 
-- [x] 3.4 iPhone camera photo attaches, ~0.5–1 MB, readable when zoomed
-- [x] 3.5 PDF and .docx attach on web and open on iPhone
-- [x] 3.6 Oversize and unsupported files refused with clear messages
-- [x] 3.7 Offline photo waits, then uploads on reconnect
-- [x] 3.8 Remove + Undo restores the attachment on both devices
-- [x] 3.9 Account shows storage used, rising after upload
+- [x] 3.4 iPhone camera photo attaches, ~0.5–1 MB, readable when zoomed — 68a419b
+- [x] 3.5 PDF and .docx attach on web and open on iPhone — 68a419b
+- [x] 3.6 Oversize and unsupported files refused with clear messages — 68a419b
+- [x] 3.7 Offline photo waits, then uploads on reconnect — 68a419b
+- [x] 3.8 Remove + Undo restores the attachment on both devices — 68a419b
+- [x] 3.9 Account shows storage used, rising after upload — 68a419b
 
 ### Phase 4: AI Access to Notes and Attachment Names
 
 #### Automated
 
-- [ ] 4.1 pgTAP passes incl. agent notes, ai_changes, undo, ai note version
-- [ ] 4.2 Edge-function tests pass for tools, chat and AI features
-- [ ] 4.3 Typecheck and lint pass
+- [x] 4.1 pgTAP passes incl. agent notes, ai_changes, undo, ai note version
+- [x] 4.2 Edge-function tests pass for tools, chat and AI features
+- [x] 4.3 Typecheck and lint pass
 
 #### Manual
 
-- [ ] 4.4 Chat changes a note and Undo restores it
-- [ ] 4.5 MCP get_task shows attachment name and size, no link
+- [x] 4.4 Chat changes a note and Undo restores it
+- [x] 4.5 MCP get_task shows attachment name and size, no link
 
 ### Phase 5: Purge Job, Backup and Docs
 

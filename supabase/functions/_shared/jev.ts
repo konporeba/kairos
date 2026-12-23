@@ -4,6 +4,8 @@
 // whether the task is important and urgent (the PRD's Eisenhower definitions).
 // API: POST https://api.typesafe.ai/v1/systemone (docs.typesafe.ai/api/system-one).
 
+import { notesLines } from './notes.ts';
+
 export const JEV_URL = 'https://api.typesafe.ai/v1/systemone';
 /** Pinned so a model update never changes behaviour unannounced. */
 export const JEV_MODEL = 'jev-1.14.0';
@@ -14,6 +16,8 @@ export type JevTask = {
   title: string;
   rawInput: string;
   dueDate: string | null;
+  /** The owner's notes (S-15), cut for the prompt. */
+  notes?: string | null;
 };
 
 /** Which fields to ask about (the ones the owner did not set). */
@@ -102,6 +106,7 @@ export function buildJevRequest(task: JevTask, lists: Named[], tags: Named[], to
     `Task: ${task.title}`,
     task.rawInput.trim() !== task.title.trim() ? `Captured as: ${task.rawInput}` : null,
     `Due: ${task.dueDate ?? 'no date'}`,
+    ...notesLines(task.notes),
   ]
     .filter((line) => line !== null)
     .join('\n');
