@@ -272,103 +272,132 @@ const ACTS_AS_OWNER =
   'Changes act as the owner (they may change what the owner set), are logged in Kairos AI activity under this tool ' +
   `and can be undone there. At most ${MAX_WRITE} tasks per call; any refusal changes nothing.`;
 
+type Annotations = { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint?: boolean };
+
+/** One tool: its MCP registration and the handler behind it, shared by kairos-mcp and task-chat. */
+export type ToolSpec = {
+  name: string;
+  title: string;
+  description: string;
+  /** The input schema; parse a tool call's arguments with it before calling `handler`. */
+  schema: z.ZodObject;
+  // deno-lint-ignore no-explicit-any
+  handler: (deps: ToolDeps, args: any) => Promise<unknown>;
+  /** Whether the tool changes data (through deps.apply). */
+  writes: boolean;
+  annotations: Annotations;
+};
+
+function spec<S extends z.ZodObject>(s: Omit<ToolSpec, 'schema' | 'handler'> & { schema: S; handler: (deps: ToolDeps, args: z.infer<S>) => Promise<unknown> }): ToolSpec {
+  return s;
+}
+
+const read: Annotations = { readOnlyHint: true, openWorldHint: false };
+
+/** The tools, in the order MCP clients list them. */
+export const TOOL_SPECS = {
+  list_tasks: spec({
+    name: 'list_tasks',
+    title: 'List tasks',
+    description:
+      `The owner's tasks, filtered by status (default open), list, project, tag, parent or due-date range; at most ${MAX_READ} a page, ` +
+      'earliest due first (undated last). Pass next_cursor to get the next page.',
+    schema: listSchema,
+    handler: listTasks,
+    writes: false,
+    annotations: read,
+  }),
+  search_tasks: spec({
+    name: 'search_tasks',
+    title: 'Search tasks',
+    description:
+      'Finds tasks whose title, capture text, keywords, checklist, tags or list contain every word of the query as a word start ' +
+      '(case and accents ignored); title matches first. Open tasks only unless include_completed.',
+    schema: searchSchema,
+    handler: searchTasks,
+    writes: false,
+    annotations: read,
+  }),
+  get_task: spec({
+    name: 'get_task',
+    title: 'Get a task',
+    description: 'One task with its subtasks and checklist.',
+    schema: getSchema,
+    handler: getTask,
+    writes: false,
+    annotations: read,
+  }),
+  list_containers: spec({
+    name: 'list_containers',
+    title: 'List lists, folders, tags and projects',
+    description: 'Ids and names of the owner\'s lists (with folder), folders, tags and projects, to file tasks with. Tools cannot change these.',
+    schema: z.object({}),
+    handler: async (d) => await d.containers(),
+    writes: false,
+    annotations: read,
+  }),
+  day_plan: spec({
+    name: 'day_plan',
+    title: "A day's plan",
+    description:
+      "What the day plan is built from: the owner's approved order and pinned times, meetings, work hours, and the open tasks " +
+      'due or starting that day (today also includes overdue ones). The app computes the time slots itself.',
+    schema: dayPlanSchema,
+    handler: dayPlan,
+    writes: false,
+    annotations: read,
+  }),
+  create_tasks: spec({
+    name: 'create_tasks',
+    title: 'Create tasks',
+    description: `Creates tasks (title required). Fields left empty are filled by Kairos's AI sort. ${ACTS_AS_OWNER}`,
+    schema: createSchema,
+    handler: createTasks,
+    writes: true,
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  }),
+  update_tasks: spec({
+    name: 'update_tasks',
+    title: 'Update or schedule tasks',
+    description:
+      'Changes task fields, including scheduling: due_date/due_time, start_date/start_time and duration_minutes (a task with a start ' +
+      `time is kept at that time in the day plan). Send only the fields to change. ${ACTS_AS_OWNER}`,
+    schema: updateSchema,
+    handler: updateTasks,
+    writes: true,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }),
+  complete_tasks: spec({
+    name: 'complete_tasks',
+    title: 'Complete tasks',
+    description: `Marks tasks done. A repeating task gets its next copy, as in the app; a running timer stops. ${ACTS_AS_OWNER}`,
+    schema: idsSchema,
+    handler: completeTasks,
+    writes: true,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }),
+  delete_tasks: spec({
+    name: 'delete_tasks',
+    title: 'Delete tasks',
+    description: `Deletes tasks and their subtasks (Undo in AI activity brings them back). ${ACTS_AS_OWNER}`,
+    schema: idsSchema,
+    handler: deleteTasks,
+    writes: true,
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  }),
+} satisfies Record<string, ToolSpec>;
+
+export type ToolName = keyof typeof TOOL_SPECS;
+
 /** A fresh MCP server for one request (Edge Functions are stateless). */
 export function buildServer(deps: ToolDeps): McpServer {
   const server = new McpServer({ name: 'kairos', version: '1.0.0' });
-  const read = { readOnlyHint: true, openWorldHint: false };
-
-  server.registerTool(
-    'list_tasks',
-    {
-      title: 'List tasks',
-      description:
-        `The owner's tasks, filtered by status (default open), list, project, tag, parent or due-date range; at most ${MAX_READ} a page, ` +
-        'earliest due first (undated last). Pass next_cursor to get the next page.',
-      inputSchema: listSchema,
-      annotations: read,
-    },
-    (args) => run(deps, listTasks, args),
-  );
-  server.registerTool(
-    'search_tasks',
-    {
-      title: 'Search tasks',
-      description:
-        'Finds tasks whose title, capture text, keywords, checklist, tags or list contain every word of the query as a word start ' +
-        '(case and accents ignored); title matches first. Open tasks only unless include_completed.',
-      inputSchema: searchSchema,
-      annotations: read,
-    },
-    (args) => run(deps, searchTasks, args),
-  );
-  server.registerTool(
-    'get_task',
-    { title: 'Get a task', description: 'One task with its subtasks and checklist.', inputSchema: getSchema, annotations: read },
-    (args) => run(deps, getTask, args),
-  );
-  server.registerTool(
-    'list_containers',
-    {
-      title: 'List lists, folders, tags and projects',
-      description: 'Ids and names of the owner\'s lists (with folder), folders, tags and projects, to file tasks with. Tools cannot change these.',
-      inputSchema: z.object({}),
-      annotations: read,
-    },
-    () => run(deps, async (d) => await d.containers(), {}),
-  );
-  server.registerTool(
-    'day_plan',
-    {
-      title: "A day's plan",
-      description:
-        "What the day plan is built from: the owner's approved order and pinned times, meetings, work hours, and the open tasks " +
-        'due or starting that day (today also includes overdue ones). The app computes the time slots itself.',
-      inputSchema: dayPlanSchema,
-      annotations: read,
-    },
-    (args) => run(deps, dayPlan, args),
-  );
-  server.registerTool(
-    'create_tasks',
-    {
-      title: 'Create tasks',
-      description: `Creates tasks (title required). Fields left empty are filled by Kairos's AI sort. ${ACTS_AS_OWNER}`,
-      inputSchema: createSchema,
-      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-    },
-    (args) => run(deps, createTasks, args),
-  );
-  server.registerTool(
-    'update_tasks',
-    {
-      title: 'Update or schedule tasks',
-      description:
-        'Changes task fields, including scheduling: due_date/due_time, start_date/start_time and duration_minutes (a task with a start ' +
-        `time is kept at that time in the day plan). Send only the fields to change. ${ACTS_AS_OWNER}`,
-      inputSchema: updateSchema,
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    },
-    (args) => run(deps, updateTasks, args),
-  );
-  server.registerTool(
-    'complete_tasks',
-    {
-      title: 'Complete tasks',
-      description: `Marks tasks done. A repeating task gets its next copy, as in the app; a running timer stops. ${ACTS_AS_OWNER}`,
-      inputSchema: idsSchema,
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    },
-    (args) => run(deps, completeTasks, args),
-  );
-  server.registerTool(
-    'delete_tasks',
-    {
-      title: 'Delete tasks',
-      description: `Deletes tasks and their subtasks (Undo in AI activity brings them back). ${ACTS_AS_OWNER}`,
-      inputSchema: idsSchema,
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-    },
-    (args) => run(deps, deleteTasks, args),
-  );
+  for (const s of Object.values(TOOL_SPECS) as ToolSpec[]) {
+    server.registerTool(
+      s.name,
+      { title: s.title, description: s.description, inputSchema: s.schema, annotations: s.annotations },
+      (args: unknown) => run(deps, s.handler, args),
+    );
+  }
   return server;
 }
