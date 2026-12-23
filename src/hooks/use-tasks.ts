@@ -27,7 +27,7 @@ function installTriggers() {
   globalThis.window?.addEventListener?.('online', syncAll);
 }
 
-function engineFor(ownerId: string): SyncEngine {
+export function engineFor(ownerId: string): SyncEngine {
   let engine = engines.get(ownerId);
   if (!engine) {
     installTriggers();

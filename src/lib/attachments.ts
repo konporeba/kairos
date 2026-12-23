@@ -130,3 +130,36 @@ export function formatBytes(bytes: number): string {
   const mb = bytes / (1024 * 1024);
   return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
 }
+
+/** A short kind for the list ("PDF", "Photo", "Word"…), from the type. */
+export function attachmentKind(mimeType: string): string {
+  if (mimeType.startsWith('image/')) return 'Photo';
+  if (mimeType === 'application/pdf') return 'PDF';
+  if (mimeType.includes('word')) return 'Word';
+  if (mimeType.includes('excel') || mimeType.includes('spreadsheet')) return 'Excel';
+  if (mimeType.includes('powerpoint') || mimeType.includes('presentation')) return 'PowerPoint';
+  if (mimeType === 'text/csv') return 'CSV';
+  return 'Text';
+}
+
+/** The state line of a file still on its way up. */
+export function queuedLabel(item: { state: 'waiting' | 'uploading' | 'failed'; error?: string }): string {
+  if (item.state === 'uploading') return 'Uploading…';
+  if (item.state === 'failed') return item.error ?? 'Couldn’t upload';
+  return 'Waiting to upload';
+}
+
+/** Whether another file may be added to a task holding `live` attachments (plus `queued` on the way). */
+export function canAddAttachment(live: number, queued: number): boolean {
+  return live + queued < ATTACHMENTS_PER_TASK;
+}
+
+/** What Account says about storage: the line, and whether to warn (from 800 MB). */
+export function storageSummary(usedBytes: number): { text: string; warn: boolean; full: boolean } {
+  const mb = Math.round(usedBytes / (1024 * 1024));
+  return {
+    text: `Attachments: ${mb.toLocaleString('en')} MB of 1 GB`,
+    warn: usedBytes >= STORAGE_WARN_BYTES,
+    full: usedBytes >= STORAGE_MAX_BYTES,
+  };
+}

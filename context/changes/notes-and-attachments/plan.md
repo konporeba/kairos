@@ -440,30 +440,30 @@ All migrations are additive (new column with a default, new tables, a bucket, po
 
 #### Automated
 
-- [x] 2.1 pgTAP passes incl. task_attachments.test.sql and the guard tests
-- [x] 2.2 Jest passes incl. attachment sync and search by name
-- [x] 2.3 Typecheck and lint pass
+- [x] 2.1 pgTAP passes incl. task_attachments.test.sql and the guard tests — 9dcd8d8
+- [x] 2.2 Jest passes incl. attachment sync and search by name — 9dcd8d8
+- [x] 2.3 Typecheck and lint pass — 9dcd8d8
 
 #### Manual
 
-- [x] 2.4 db:reset applies; private attachments bucket with 10 MB limit visible
+- [x] 2.4 db:reset applies; private attachments bucket with 10 MB limit visible — 9dcd8d8
 
 ### Phase 3: Attachments in the App
 
 #### Automated
 
-- [ ] 3.1 Jest passes incl. attachment-prepare, upload queue, component states
-- [ ] 3.2 Typecheck and lint pass
-- [ ] 3.3 Web build succeeds
+- [x] 3.1 Jest passes incl. attachment-prepare, upload queue, component states
+- [x] 3.2 Typecheck and lint pass
+- [x] 3.3 Web build succeeds
 
 #### Manual
 
-- [ ] 3.4 iPhone camera photo attaches, ~0.5–1 MB, readable when zoomed
-- [ ] 3.5 PDF and .docx attach on web and open on iPhone
-- [ ] 3.6 Oversize and unsupported files refused with clear messages
-- [ ] 3.7 Offline photo waits, then uploads on reconnect
-- [ ] 3.8 Remove + Undo restores the attachment on both devices
-- [ ] 3.9 Account shows storage used, rising after upload
+- [x] 3.4 iPhone camera photo attaches, ~0.5–1 MB, readable when zoomed
+- [x] 3.5 PDF and .docx attach on web and open on iPhone
+- [x] 3.6 Oversize and unsupported files refused with clear messages
+- [x] 3.7 Offline photo waits, then uploads on reconnect
+- [x] 3.8 Remove + Undo restores the attachment on both devices
+- [x] 3.9 Account shows storage used, rising after upload
 
 ### Phase 4: AI Access to Notes and Attachment Names
 

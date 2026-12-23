@@ -15,6 +15,7 @@ import { type WaitingDraft, WaitingField } from '@/components/waiting-field';
 import { Choice } from '@/components/choice';
 import { type DateDraft, DateFields, resolveDate } from '@/components/date-fields';
 import { TagChip } from '@/components/tag-chip';
+import { TaskAttachments } from '@/components/task-attachments';
 import { TaskBreakdown } from '@/components/task-breakdown';
 import { TaskChecklist } from '@/components/task-checklist';
 import { ResearchChoice, TaskResearch } from '@/components/task-research';
@@ -430,6 +431,8 @@ function TaskEditor({
         onChange={setNotes}
         footer={<NoteHistory taskId={task.id} offline={syncState === 'offline'} onRestore={restoreNotes} />}
       />
+
+      <TaskAttachments taskId={task.id} />
 
       <TaskChecklist task={task} />
 

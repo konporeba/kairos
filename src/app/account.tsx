@@ -10,6 +10,7 @@ import { ReminderDevices } from '@/components/reminder-devices';
 import { ResearchArea } from '@/components/research-area';
 import { ReviewTime } from '@/components/review-time';
 import { ScheduledJobs } from '@/components/scheduled-jobs';
+import { StorageUsage } from '@/components/storage-usage';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WisprConnection } from '@/components/wispr-connection';
@@ -140,6 +141,8 @@ export default function AccountScreen() {
         <ConnectedTools />
 
         <ScheduledJobs />
+
+        <StorageUsage />
 
         <WorkHours />
 

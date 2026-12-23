@@ -1,9 +1,13 @@
 import {
   ATTACHMENT_MAX_BYTES,
   attachmentEntity,
+  attachmentKind,
   attachmentsOf,
+  canAddAttachment,
   formatBytes,
   isAttachmentType,
+  queuedLabel,
+  storageSummary,
   type TaskAttachment,
 } from '@/lib/attachments';
 import { type Change, overlay } from '@/lib/sync-model';
@@ -82,5 +86,39 @@ describe('types and sizes', () => {
     expect(formatBytes(820 * 1024)).toBe('820 KB');
     expect(formatBytes(3.4 * 1024 * 1024)).toBe('3.4 MB');
     expect(formatBytes(12 * 1024 * 1024)).toBe('12 MB');
+  });
+});
+
+describe('the attachments list (task screen states)', () => {
+  it('names each kind of file', () => {
+    expect(attachmentKind('image/jpeg')).toBe('Photo');
+    expect(attachmentKind('application/pdf')).toBe('PDF');
+    expect(attachmentKind('application/vnd.openxmlformats-officedocument.wordprocessingml.document')).toBe('Word');
+    expect(attachmentKind('application/vnd.ms-excel')).toBe('Excel');
+    expect(attachmentKind('application/vnd.openxmlformats-officedocument.presentationml.presentation')).toBe('PowerPoint');
+    expect(attachmentKind('text/csv')).toBe('CSV');
+    expect(attachmentKind('text/plain')).toBe('Text');
+  });
+
+  it('says where a file on its way up is', () => {
+    expect(queuedLabel({ state: 'waiting' })).toBe('Waiting to upload');
+    expect(queuedLabel({ state: 'uploading' })).toBe('Uploading…');
+    expect(queuedLabel({ state: 'failed', error: 'The server refused the file.' })).toBe('The server refused the file.');
+    expect(queuedLabel({ state: 'failed' })).toBe('Couldn’t upload');
+  });
+
+  it('stops adding at 20, counting files still on their way up', () => {
+    expect(canAddAttachment(19, 0)).toBe(true);
+    expect(canAddAttachment(18, 2)).toBe(false);
+    expect(canAddAttachment(20, 0)).toBe(false);
+  });
+});
+
+describe('storage used on Account', () => {
+  it('shows MB of 1 GB, warns from 800 MB, and says when full', () => {
+    expect(storageSummary(0)).toEqual({ text: 'Attachments: 0 MB of 1 GB', warn: false, full: false });
+    expect(storageSummary(799 * 1024 * 1024)).toMatchObject({ warn: false });
+    expect(storageSummary(800 * 1024 * 1024)).toEqual({ text: 'Attachments: 800 MB of 1 GB', warn: true, full: false });
+    expect(storageSummary(1024 * 1024 * 1024)).toMatchObject({ text: 'Attachments: 1,024 MB of 1 GB', full: true });
   });
 });
