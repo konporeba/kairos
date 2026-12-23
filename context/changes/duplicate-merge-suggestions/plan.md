@@ -267,24 +267,24 @@ Both migrations add only (a column, a table, functions, an extension and an inde
 
 #### Automated
 
-- [x] 2.1 `npm run test:db` passes (merge and undo tests)
-- [x] 2.2 `npx expo lint`, `npm run typecheck`, `npm test` pass
+- [x] 2.1 `npm run test:db` passes (merge and undo tests) — bb25a25
+- [x] 2.2 `npx expo lint`, `npm run typecheck`, `npm test` pass — bb25a25
 
 #### Manual
 
-- [x] 2.3 A merge and its undo locally leave both tasks exactly as before
+- [x] 2.3 A merge and its undo locally leave both tasks exactly as before — bb25a25
 
 ### Phase 3: Screens
 
 #### Automated
 
-- [ ] 3.1 `npx expo lint`, `npm run typecheck`, `npm test`, `npm run build:web` pass
+- [x] 3.1 `npx expo lint`, `npm run typecheck`, `npm test`, `npm run build:web` pass
 
 #### Manual
 
-- [ ] 3.2 Chip, Not the same, Merge with toast and "Also from" work at phone width
-- [ ] 3.3 Undo from toast and AI activity works; refused after an edit
-- [ ] 3.4 Offline, the chip says Merge needs a connection
+- [x] 3.2 Chip, Not the same, Merge with toast and "Also from" work at phone width
+- [x] 3.3 Undo from toast and AI activity works; refused after an edit
+- [x] 3.4 Offline, the chip says Merge needs a connection
 
 ### Phase 4: Production
 

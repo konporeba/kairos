@@ -1082,6 +1082,17 @@ describe('AI change log (S-04)', () => {
     sync.stop();
   });
 
+  it('never accepts a merge suggestion as a field, and Dismiss all leaves it (S-16)', async () => {
+    const merge = log('m1', 'merge', null, { into: 'other', title: 'Call Bob' }, 'suggested');
+    const { sync, store } = await withLog(base, [merge, log('s1', 'important', null, true, 'suggested')]);
+    expect(await sync.acceptSuggestion('m1')).toBe(false);
+    await sync.dismissSuggestionsFor(T1);
+    expect(sync.getState().aiChanges.map((c) => [c.id, c.status])).toEqual([['m1', 'active'], ['s1', 'dismissed']]);
+    const { outbox } = await store.loadState(OWNER);
+    expect(outbox.map((c) => c.row_id)).toEqual(['s1']);
+    sync.stop();
+  });
+
   it('hides a suggestion once its field moved on, and will not accept it (review F2)', async () => {
     const tagA = uuidOf(701);
     const tagB = uuidOf(702);

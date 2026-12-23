@@ -395,7 +395,12 @@ function TaskEditor({
 
       <ResearchChoice research={research} />
 
-      <AiSuggestions task={task} onValue={takeAiValue} onDeleted={goBack} />
+      <AiSuggestions
+        task={task}
+        onValue={takeAiValue}
+        onDeleted={goBack}
+        onMerged={(keptId) => router.replace({ pathname: '/task/[id]', params: { id: keptId } })}
+      />
 
       {/* S-21: a decision changes saved fields, so the form starts again from the saved task. */}
       {isStuck(task, postponements) ? (

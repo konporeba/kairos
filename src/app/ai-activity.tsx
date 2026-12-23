@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MeetingSuggestion } from '@/components/ai-suggestions';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { showUndo, UndoToast } from '@/components/undo-toast';
+import { showActions, showUndo, UndoToast } from '@/components/undo-toast';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -27,6 +27,7 @@ import {
 } from '@/lib/ai-changes';
 import { noteLabel } from '@/lib/meeting-notes';
 import { type AiLearning, fetchAiLearning, groupLabel } from '@/lib/ai-api';
+import { fetchMerges, type MergeRecord, undoMerge } from '@/lib/merge-api';
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
@@ -45,10 +46,35 @@ const STATUS_LABEL: Partial<Record<AiChange['status'], string>> = { undone: 'Und
 /** Every change the AI made (with Undo) and every suggestion waiting for one tap (FR-007, FR-008). */
 export default function AiActivityScreen() {
   const theme = useTheme();
-  const { tasks, lists, tags, aiChanges, taskById, subtasks, meetingNotes, undoAi, restore, acceptSuggestion, dismissSuggestion } = useTasks();
+  const { tasks, taskHistory, lists, tags, aiChanges, taskById, subtasks, meetingNotes, undoAi, restore, acceptSuggestion, dismissSuggestion, sync } =
+    useTasks();
   const undoable = (c: AiChange) => canUndo(c, taskById.get(c.rowId), subtasks(c.rowId).length > 0);
   const [note, setNote] = useState<string | null>(null);
   const [learning, setLearning] = useState<AiLearning | null>(null);
+  // S-16: merges of the last 30 days, read online (not synced); refreshed with the log.
+  const [merges, setMerges] = useState<MergeRecord[] | null>(null);
+  const [mergeRefresh, setMergeRefresh] = useState(0);
+  const [mergeNotes, setMergeNotes] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let live = true;
+    void fetchMerges().then((m) => {
+      if (live && m) setMerges(m);
+    });
+    return () => {
+      live = false;
+    };
+  }, [aiChanges.length, mergeRefresh]);
+
+  const historyTitle = (id: string) => taskHistory.find((t) => t.id === id)?.title ?? 'a task';
+
+  async function undoOneMerge(m: MergeRecord) {
+    const refused = await undoMerge(m.id);
+    if (refused) return setMergeNotes((n) => ({ ...n, [m.id]: refused }));
+    await sync();
+    setMergeRefresh((k) => k + 1);
+    showActions(`Put “${historyTitle(m.mergedId)}” back`, []);
+  }
 
   // Read when the screen opens and again after the log changes (an undo may move a bar on the
   // next sort, so this is only ever as fresh as the last sort).
@@ -187,6 +213,41 @@ export default function AiActivityScreen() {
               </View>
             ))
           )}
+
+          {merges && merges.length > 0 ? (
+            <>
+              <ThemedText type="smallBold" style={styles.section}>
+                Merges
+              </ThemedText>
+              {merges.map((m) => (
+                <View key={m.id} style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+                  <View style={styles.row}>
+                    <Pressable role="link" style={styles.grow} onPress={() => router.push(`/task/${m.undoneAt ? m.mergedId : m.keptId}`)}>
+                      <ThemedText type="small">
+                        Merged “{historyTitle(m.mergedId)}” into “{historyTitle(m.keptId)}”
+                      </ThemedText>
+                    </Pressable>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {when(m.mergedAt)}
+                    </ThemedText>
+                  </View>
+                  <View style={styles.row}>
+                    {m.undoneAt || mergeNotes[m.id] ? (
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {m.undoneAt ? 'Undone' : mergeNotes[m.id]}
+                      </ThemedText>
+                    ) : (
+                      <Pressable role="button" accessibilityLabel={`Undo merging ${historyTitle(m.mergedId)}`} onPress={() => void undoOneMerge(m)}>
+                        <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                          Undo
+                        </ThemedText>
+                      </Pressable>
+                    )}
+                  </View>
+                </View>
+              ))}
+            </>
+          ) : null}
 
           <ThemedText type="smallBold" style={styles.section}>
             Recent changes
