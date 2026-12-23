@@ -143,6 +143,12 @@ export function useTasks() {
     setAttachmentRemoved: engine.setAttachmentRemoved,
     saveWeekPlan: engine.saveWeekPlan,
     saveWeeklyReview: engine.saveWeeklyReview,
+    createHabit: engine.createHabit,
+    updateHabit: engine.updateHabit,
+    setHabitSchedule: engine.setHabitSchedule,
+    setHabitArchived: engine.setHabitArchived,
+    setHabitDeleted: engine.setHabitDeleted,
+    setHabitCount: engine.setHabitCount,
     /** Sync now (e.g. to pull rows the server just wrote). */
     sync: engine.sync,
     retry: engine.retry,

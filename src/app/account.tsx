@@ -130,6 +130,16 @@ export default function AccountScreen() {
 
         <Pressable
           role="link"
+          onPress={() => router.push('/habits' as never)}
+          style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
+          <ThemedText type="smallBold">Habits</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Habits with check-ins, streaks and reminders
+          </ThemedText>
+        </Pressable>
+
+        <Pressable
+          role="link"
           onPress={() => router.push('/meeting-notes')}
           style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
           <ThemedText type="smallBold">Meetings</ThemedText>

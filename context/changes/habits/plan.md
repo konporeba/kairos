@@ -358,15 +358,15 @@ Both migrations only add things, except that `public.apply_changes` and `jobs.re
 
 #### Automated
 
-- [x] 2.1 Unit tests pass: `npm test`
-- [x] 2.2 Lint and typecheck pass: `npx expo lint`, `npm run typecheck`
-- [x] 2.3 Sync round-trip with a habit and a check-in: `npm test`
+- [x] 2.1 Unit tests pass: `npm test` — 7437007
+- [x] 2.2 Lint and typecheck pass: `npx expo lint`, `npm run typecheck` — 7437007
+- [x] 2.3 Sync round-trip with a habit and a check-in: `npm test` — 7437007
 
 ### Phase 3: Screens — Today strip and Habits screen
 
 #### Automated
 
-- [ ] 3.1 Lint, typecheck, unit tests and web build pass
+- [x] 3.1 Lint, typecheck, unit tests and web build pass
 
 #### Manual
 
