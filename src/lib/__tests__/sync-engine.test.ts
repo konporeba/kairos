@@ -98,6 +98,7 @@ function fakeApi() {
           followedUpOn: pick('followed_up_on', 'followedUpOn', null),
           meetingNoteId: pick('meeting_note_id', 'meetingNoteId', null),
           sourceQuote: pick('source_quote', 'sourceQuote', null),
+          captureKind: existing?.captureKind ?? (f.capture_kind === 'photo' ? 'photo' : null),
           projectId: pick('project_id', 'projectId', null),
           completedEstimateMinutes: pick('completed_estimate_minutes', 'completedEstimateMinutes', null),
           completedEstimateSource: pick('completed_estimate_source', 'completedEstimateSource', null),
@@ -1005,7 +1006,7 @@ describe('AI change log (S-04)', () => {
     id: T1, title: 'Call Bob about the invoice', rawInput: 'call bob re invoce', dueDate: null, dueTime: null,
     important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null,
     listId: uuidOf(801), tagIds: [], parentId: null, checklist: [], keywords: ['invoice'], completedAt: null,
-    deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '', capturedAt: '2026-12-14T09:00:00.000Z',
+    deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, captureKind: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '', capturedAt: '2026-12-14T09:00:00.000Z',
     fieldEditedAt: { title: '2026-12-14T09:01:00.000Z', list_id: '2026-12-14T09:01:00.000Z', keywords: '2026-12-14T09:01:00.000Z' },
     fieldSource: { title: 'ai', list_id: 'ai', keywords: 'ai' },
   };
@@ -1111,7 +1112,7 @@ describe('Meeting tasks in the AI log (S-12)', () => {
     important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null, listId: uuidOf(801), tagIds: [],
     parentId: null, checklist: [], keywords: [], completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [],
     repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null,
-    meetingNoteId: NOTE, sourceQuote: 'Tom will check pricing', projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '', capturedAt: '2026-12-14T09:00:00.000Z',
+    meetingNoteId: NOTE, sourceQuote: 'Tom will check pricing', captureKind: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '', capturedAt: '2026-12-14T09:00:00.000Z',
     fieldEditedAt: { title: '2026-12-14T09:00:00.000Z', list_id: '2026-12-14T09:01:00.000Z' }, fieldSource: { title: 'ai', list_id: 'ai' },
   };
   const log = (id: string, field: string, after: unknown, kind: AiChange['kind'] = 'suggested'): AiChange => ({
@@ -1480,7 +1481,7 @@ describe('Repeating tasks (S-10)', () => {
     important: true, urgent: null, startDate: null, startTime: null, durationMinutes: 60,
     listId: LIST, tagIds: [], parentId: null, checklist: [{ id: 'c1', text: 'towel', done: true }],
     keywords: [], completedAt: null, deletedAt: null, boardStatus: 'doing',
-    reminders: [{ minutes: 15 }], repeatRule: RULE, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '',
+    reminders: [{ minutes: 15 }], repeatRule: RULE, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, captureKind: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '',
     capturedAt: '2026-12-01T09:00:00.000Z',
     fieldEditedAt: { list_id: '2026-12-01T09:00:05.000Z', important: '2026-12-01T09:00:00.000Z' },
     fieldSource: { list_id: 'ai', important: 'owner', duration_minutes: 'owner', repeat_rule: 'owner' },
@@ -2065,7 +2066,7 @@ describe('AI tool changes in the AI log (S-18)', () => {
     important: null, urgent: null, startDate: null, startTime: null, durationMinutes: null, listId: null, tagIds: [],
     parentId: null, checklist: [], keywords: [], completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [],
     repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null,
-    meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '', capturedAt: AT,
+    meetingNoteId: null, sourceQuote: null, captureKind: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '', capturedAt: AT,
     fieldEditedAt: { title: AT, raw_input: AT, captured_at: AT }, fieldSource: { title: 'owner', raw_input: 'owner', captured_at: 'owner' },
     ...extra,
   });
@@ -2102,5 +2103,62 @@ describe('AI tool changes in the AI log (S-18)', () => {
 
     const edited = task(MADE, { title: 'renamed', fieldEditedAt: { title: '2026-12-14T09:20:00.000Z', raw_input: AT, captured_at: AT } });
     expect(await (await withLog([edited], [created])).undoAi(['c1'])).toEqual({ undone: [], changedSince: ['c1'], deletedTaskIds: [] });
+  });
+});
+
+describe('Photo capture (S-14)', () => {
+  function photoApi() {
+    let online = false;
+    const sent: Change[] = [];
+    const readPhoto = jest.fn(async (_id: string) => true);
+    const api: SyncApi = {
+      hasSession: async () => online,
+      async applyChanges(changes) {
+        sent.push(...changes);
+        return { ok: true, data: {} };
+      },
+      fetchRows: async () => ({ ok: true, data: { rows: [], newest: null } }) as never,
+      readPhoto,
+    };
+    return { api, sent, readPhoto, goOnline: () => (online = true) };
+  }
+
+  it('saves a photo capture with the note as typed, marked as a photo, into the list it was captured in', async () => {
+    const { api } = photoApi();
+    const store = createLocalStore(memoryKeyValue());
+    const sync = createSyncEngine({ ownerId: OWNER, store, api, now: () => new Date(2026, 11, 23, 9, 0), newId: () => 'task-1' });
+    expect(await sync.capturePhoto('  boiler   service tomorrow ', { listId: 'list-1' })).toBe('task-1');
+    const { outbox } = await store.loadState(OWNER);
+    expect(outbox.map((c) => c.fields)).toEqual([
+      { title: 'boiler service tomorrow', raw_input: 'boiler service tomorrow', captured_at: new Date(2026, 11, 23, 9, 0).toISOString(), capture_kind: 'photo', list_id: 'list-1' },
+    ]);
+    expect(sync.getState().tasks[0]).toMatchObject({ title: 'boiler service tomorrow', captureKind: 'photo', dueDate: null });
+    sync.stop();
+  });
+
+  it('with no note, the title is "Photo from <day>"', async () => {
+    const sync = createSyncEngine({ ownerId: OWNER, store: createLocalStore(memoryKeyValue()), api: photoApi().api, now: () => new Date(2026, 11, 23, 9, 0), newId: () => 'task-1' });
+    await sync.capturePhoto('');
+    expect(sync.getState().tasks[0]).toMatchObject({ title: 'Photo from 23 Dec', rawInput: 'Photo from 23 Dec' });
+    sync.stop();
+  });
+
+  it('asks for each photo to read once its row reaches the server, and only once', async () => {
+    const { api, readPhoto, goOnline } = photoApi();
+    let n = 0;
+    const sync = createSyncEngine({ ownerId: OWNER, store: createLocalStore(memoryKeyValue()), api, now: () => new Date(2026, 11, 23, 9, 0), newId: () => `id-${++n}` });
+    const taskId = await sync.capturePhoto('letter');
+    const file = { task_id: taskId, name: 'a.jpg', mime_type: 'image/jpeg', size_bytes: 10 };
+    await sync.addAttachment({ ...file, file_path: `${OWNER}/p1`, read_mode: 'new' }, 'att-1');
+    await sync.addAttachment({ ...file, file_path: `${OWNER}/p2` }, 'att-2');
+    await sync.addAttachment({ ...file, file_path: `${OWNER}/p3`, read_mode: 'add' }, 'att-3');
+    await sync.sync();
+    expect(readPhoto).not.toHaveBeenCalled(); // offline: nothing on the server yet
+
+    goOnline();
+    await sync.sync();
+    await sync.sync();
+    expect(readPhoto.mock.calls).toEqual([['att-1'], ['att-3']]);
+    sync.stop();
   });
 });

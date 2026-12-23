@@ -89,6 +89,7 @@ export function useTasks() {
     ...state,
     ...indexOf(state.tasks),
     capture: engine.capture,
+    capturePhoto: engine.capturePhoto,
     update: engine.update,
     complete: engine.complete,
     remove: engine.remove,

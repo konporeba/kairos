@@ -9,6 +9,10 @@ select plan(6);
 insert into auth.users (id, aud, role, email) values
   ('1b000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'fu-owner@example.com');
 
+-- Start from an empty send log: the local stack's own cron may have claimed real nudges
+-- (e.g. the seeded owner's 17:00 wrap-up). Rolled back with the test.
+delete from public.reminder_sends;
+
 -- The follow-up time 5 minutes ago, in the owner's zone (Warsaw).
 create temporary table l as
   select date_trunc('minute', (now() at time zone 'Europe/Warsaw') - interval '5 minutes') as at;

@@ -25,7 +25,7 @@ const task = (over: Partial<Task> = {}): Task => ({
   id: 't1', title: 'Send the agenda', rawInput: 'send the agenda', dueDate: null, dueTime: null, important: null, urgent: null,
   startDate: null, startTime: null, durationMinutes: null, listId: null, tagIds: [], parentId: null, checklist: [], keywords: [],
   completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null,
-  waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: NOTE, sourceQuote: "I'll send the agenda", projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '',
+  waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: NOTE, sourceQuote: "I'll send the agenda", captureKind: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '',
   capturedAt: '2026-12-20T09:30:00.000Z', fieldEditedAt: {}, fieldSource: {}, ...over,
 });
 
@@ -101,7 +101,7 @@ describe('meeting note entity (S-12)', () => {
     expect(taskEntity.fromRow({ id: 't1', title: 'x', raw_input: 'x', due_date: null, due_time: null, completed_at: null, deleted_at: null,
       captured_at: '2026-12-20T09:00:00Z', field_edited_at: null, meeting_note_id: NOTE, source_quote: '  send it  ' })).toMatchObject({
       meetingNoteId: NOTE,
-      sourceQuote: 'send it',
+      sourceQuote: 'send it', captureKind: null,
     });
     const old = { ...task() } as Partial<Task>;
     delete old.meetingNoteId;

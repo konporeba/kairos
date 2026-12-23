@@ -155,3 +155,31 @@ describe('uploadFailure', () => {
     expect(uploadFailure({ status: 409, message: 'The resource already exists' })).toEqual({ ok: true });
   });
 });
+
+describe('photos to read (S-14)', () => {
+  const photo = (): PreparedAttachment => ({ ok: true, blob: new Blob([new Uint8Array(10)]), name: 'letter.jpg', mimeType: 'image/jpeg', sizeBytes: 10 });
+
+  it('passes the read mode on to the row', async () => {
+    const { queue, rows } = setup();
+    await queue.add('t1', photo(), { readMode: 'new' });
+    await queue.add('t1', prepared());
+    expect(rows.map((r) => r.fields.read_mode)).toEqual(['new', undefined]);
+    expect('read_mode' in rows[1].fields).toBe(false);
+  });
+
+  it('keeps the read mode of a waiting photo across a reload', async () => {
+    const first = setup({ used: null });
+    await first.queue.add('t1', photo(), { readMode: 'add' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(first.store?.saved).toEqual([expect.objectContaining({ id: 'f1', readMode: 'add' })]);
+    expect(first.rows).toEqual([]);
+
+    // The app reopens online: a new queue over the same device store.
+    const again = setup({ store: first.store });
+    await again.queue.ready;
+    expect(again.queue.getItems()).toEqual([expect.objectContaining({ id: 'f1', readMode: 'add' })]);
+    await again.queue.flush();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(again.rows).toEqual([{ id: 'f1', fields: expect.objectContaining({ task_id: 't1', read_mode: 'add' }) }]);
+  });
+});

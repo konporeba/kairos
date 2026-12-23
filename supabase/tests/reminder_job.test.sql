@@ -9,6 +9,10 @@ select plan(17);
 insert into auth.users (id, aud, role, email) values
   ('1a000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'rj-owner@example.com');
 
+-- Start from an empty send log: the local stack's own cron may have claimed real nudges
+-- (e.g. the seeded owner's 17:00 wrap-up). Rolled back with the test.
+delete from public.reminder_sends;
+
 select ok((select relrowsecurity from pg_class where oid = 'public.reminder_sends'::regclass), 'reminder_sends has RLS');
 
 -- Tasks due relative to now, in the owner's zone (Warsaw: no settings row).

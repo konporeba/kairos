@@ -7,7 +7,7 @@ const NOW = new Date('2026-12-22T10:00:00.000Z');
 
 const task = (id: string, over: Partial<Task> = {}): Task => ({
   id, title: id, rawInput: id, dueDate: null, dueTime: null, important: null, urgent: null, startDate: null,
-  startTime: null, durationMinutes: null, listId: null, tagIds: [], parentId: null, checklist: [], keywords: [], completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '',
+  startTime: null, durationMinutes: null, listId: null, tagIds: [], parentId: null, checklist: [], keywords: [], completedAt: null, deletedAt: null, boardStatus: 'todo', reminders: [], repeatRule: null, repeatFrom: 'due', repeatOf: null, waitingFor: null, followUpOn: null, followUpCount: 0, followedUpOn: null, meetingNoteId: null, sourceQuote: null, captureKind: null, projectId: null, completedEstimateMinutes: null, completedEstimateSource: null, stuckDecidedAt: null, researchHint: null, researchDismissedAt: null, notes: '',
   capturedAt: '2026-12-20T09:00:00.000Z', fieldEditedAt: {}, fieldSource: {}, ...over,
 });
 const tag = (id: string, name: string, over: Partial<Tag> = {}): Tag =>
@@ -71,7 +71,7 @@ describe('matching', () => {
 
   it('finds a task by the names of its live attachments (S-15)', () => {
     const at = (id: string, taskId: string, name: string, removedAt: string | null = null) =>
-      ({ id, taskId, filePath: `o/${id}`, name, mimeType: 'application/pdf', sizeBytes: 1, removedAt, purgedAt: null, createdAt: null, fieldEditedAt: {}, fieldSource: {} });
+      ({ id, taskId, filePath: `o/${id}`, name, mimeType: 'application/pdf', sizeBytes: 1, removedAt, purgedAt: null, readMode: null, createdAt: null, fieldEditedAt: {}, fieldSource: {} });
     const context = { ...EMPTY, attachments: [at('1', 'a', 'Gwarancja kotła.pdf'), at('2', 'b', 'Faktura.pdf', '2026-12-21T10:00:00.000Z')] };
     expect(matches(task('a'), 'gwarancja kotl', context)).toEqual({ titleHit: false, field: 'attachment' });
     expect(matches(task('b'), 'faktura', context)).toBeNull();

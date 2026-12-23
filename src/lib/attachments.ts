@@ -19,10 +19,19 @@ export type TaskAttachment = {
   removedAt: string | null;
   /** When the server deleted the file (30 days after its last live link). */
   purgedAt: string | null;
+  /** S-14: the photo is read with the AI onto a new photo capture (new) or an open task (add). Insert only. */
+  readMode: ReadMode | null;
   createdAt: string | null;
   fieldEditedAt: Record<string, string>;
   fieldSource: Record<string, Source>;
 };
+
+/** How a photo is read (S-14): onto a new photo capture, or added to an open task. */
+export type ReadMode = 'new' | 'add';
+
+export function readModeOf(value: unknown): ReadMode | null {
+  return value === 'new' || value === 'add' ? value : null;
+}
 
 /** The fields a new attachment row is queued with. */
 export type AttachmentFields = {
@@ -31,6 +40,8 @@ export type AttachmentFields = {
   name: string;
   mime_type: string;
   size_bytes: number;
+  /** S-14: read this photo with the AI (JPEG, PNG and WebP only; the server refuses others). */
+  read_mode?: ReadMode;
 };
 
 /** Most bytes one file may have (the bucket's limit). */
@@ -72,7 +83,7 @@ const text = (value: unknown): string | null => (typeof value === 'string' ? val
 export const attachmentEntity: EntityDef<TaskAttachment> = {
   name: 'task_attachment',
   table: 'task_attachments',
-  columns: 'id, task_id, file_path, name, mime_type, size_bytes, removed_at, purged_at, created_at, field_edited_at, field_source, updated_at',
+  columns: 'id, task_id, file_path, name, mime_type, size_bytes, removed_at, purged_at, read_mode, created_at, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => ({
     id: row.id as string,
     taskId: row.task_id as string,
@@ -82,6 +93,7 @@ export const attachmentEntity: EntityDef<TaskAttachment> = {
     sizeBytes: Number(row.size_bytes) || 0,
     removedAt: text(row.removed_at),
     purgedAt: text(row.purged_at),
+    readMode: readModeOf(row.read_mode),
     createdAt: text(row.created_at),
     fieldEditedAt: (row.field_edited_at as Record<string, string> | null) ?? {},
     fieldSource: (row.field_source as Record<string, Source> | null) ?? {},
@@ -101,6 +113,7 @@ export const attachmentEntity: EntityDef<TaskAttachment> = {
       sizeBytes,
       removedAt: text(fields.removed_at),
       purgedAt: null,
+      readMode: readModeOf(fields.read_mode),
       createdAt: null,
     };
   },
@@ -110,7 +123,8 @@ export const attachmentEntity: EntityDef<TaskAttachment> = {
     const stamp = row.fieldEditedAt[field];
     return stamp === undefined || Date.parse(change.edited_at) > Date.parse(stamp);
   },
-  normalise: (row) => row,
+  // Rows stored before S-14 have no read mode.
+  normalise: (row) => (row.readMode === undefined ? { ...row, readMode: null } : row),
   // Small rows: keep every link whose file still exists, removed ones too (for Undo and search).
   keep: (row) => row.purgedAt === null,
   fullFetchFilters: () => ['purged_at.is.null'],

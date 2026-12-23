@@ -48,3 +48,16 @@ select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/attac
 ```
 
 Without them every run is a failed `attachments-purge` row ("Not set up: …"), which Account → Scheduled jobs shows as "Attachment clean-up". Deploy with `npx supabase functions deploy attachments-purge` (verify_jwt is off; it checks `x-kairos-cron` itself). To try it locally: `npx supabase functions serve attachments-purge --env-file supabase/functions/.env`, then `curl -X POST http://127.0.0.1:55321/functions/v1/attachments-purge -H "x-kairos-cron: $KAIROS_CRON_SECRET"`.
+
+## Photo capture (S-14): read-photo and its sweep
+
+A photo capture is a task with `capture_kind = 'photo'` whose photo is an attachment with `read_mode` (`new` for a capture, `add` for "Read a photo" on an open task). When that attachment row arrives, a trigger queues a `photo_readings` row; the app then calls `read-photo` with the attachment's id. The function downloads the photo with the server key, reads it with Claude Haiku vision (45 s, no retries), and writes the result with `public.apply_photo_reading` as the app's AI, in one batch logged in `ai_changes` (batch id = the reading's id). The batch holds the title while it is untouched, empty dates, the details appended to the notes (with a note version), further items as subtasks, and "keep?" when the AI was unsure. It then asks AI sort to sort the task (AI sort skips a fresh photo capture until its reading has finished). A reading is tried at most twice; then it fails with a reason the task screen shows, and the owner can tap Try again (`retry_photo_reading`, 10 a day).
+
+The job `jobs.photo_reading_sweep()` runs every 5 minutes (migration `20270118110000`) and reads up to 3 photos the app didn't get read. It needs one more Vault secret:
+
+```sql
+select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/read-photo', 'kairos_read_photo_url');
+-- kairos_cron_secret already exists (same value as the KAIROS_CRON_SECRET function secret).
+```
+
+Without it every run is a failed `photo-reading` row ("Not set up: …"), which Account → Scheduled jobs shows as "Photo reading". Deploy with `npx supabase functions deploy read-photo ai-sort` (verify_jwt is off; it checks the owner's token or `x-kairos-cron` itself; `ai-sort` shares the sort code it calls). To try it locally: `npx supabase functions serve read-photo --env-file supabase/functions/.env` (it uses `ANTHROPIC_API_KEY`), then capture a photo in `npm run web`, or run the sweep with `curl -X POST http://127.0.0.1:55321/functions/v1/read-photo -H "x-kairos-cron: $KAIROS_CRON_SECRET"`.

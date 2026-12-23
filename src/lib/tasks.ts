@@ -66,6 +66,8 @@ export type Task = {
   meetingNoteId: string | null;
   /** The words in the meeting notes it came from, at most 500 characters. Plain text. */
   sourceQuote: string | null;
+  /** 'photo' for a photo capture (S-14), set on insert only; null for any other capture. */
+  captureKind: 'photo' | null;
   /** The task's project (S-25), owner only; a subtask follows its parent's instead (see projects.ts). */
   projectId: string | null;
   /**
@@ -140,6 +142,7 @@ export type TaskFields = Partial<{
   followed_up_on: string | null;
   meeting_note_id: string | null;
   source_quote: string | null;
+  capture_kind: 'photo' | null;
   project_id: string | null;
   completed_estimate_minutes: number | null;
   completed_estimate_source: EstimateSource | null;
@@ -179,6 +182,7 @@ export type TaskRow = {
   followed_up_on?: string | null;
   meeting_note_id?: string | null;
   source_quote?: string | null;
+  capture_kind?: 'photo' | null;
   project_id?: string | null;
   completed_estimate_minutes?: number | null;
   completed_estimate_source?: string | null;
@@ -222,6 +226,7 @@ export function taskFromRow(row: TaskRow): Task {
     followedUpOn: row.followed_up_on ?? null,
     meetingNoteId: row.meeting_note_id ?? null,
     sourceQuote: sourceQuote(row.source_quote),
+    captureKind: captureKindOf(row.capture_kind),
     projectId: row.project_id ?? null,
     completedEstimateMinutes: wholeMinutes(row.completed_estimate_minutes),
     completedEstimateSource: estimateSource(row.completed_estimate_source),
@@ -305,6 +310,11 @@ export function waitingName(value: unknown): string | null {
 }
 
 /** Like the server's sync.source_quote: trimmed, cut to 500; blank or not text = none. */
+/** How a task was captured (S-14): 'photo', or null for any other capture. */
+export function captureKindOf(value: unknown): 'photo' | null {
+  return value === 'photo' ? 'photo' : null;
+}
+
 export function sourceQuote(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const quote = value.trim().slice(0, 500).trim();
@@ -357,6 +367,7 @@ const FIELD_TO_KEY = {
   followed_up_on: 'followedUpOn',
   meeting_note_id: 'meetingNoteId',
   source_quote: 'sourceQuote',
+  capture_kind: 'captureKind',
   project_id: 'projectId',
   completed_estimate_minutes: 'completedEstimateMinutes',
   completed_estimate_source: 'completedEstimateSource',
@@ -390,7 +401,7 @@ export const taskEntity: EntityDef<Task> = {
   columns:
     'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, keywords, ' +
     'completed_at, deleted_at, captured_at, board_status, reminders, repeat_rule, repeat_from, repeat_of, ' +
-    'waiting_for, follow_up_on, follow_up_count, followed_up_on, meeting_note_id, source_quote, project_id, ' +
+    'waiting_for, follow_up_on, follow_up_count, followed_up_on, meeting_note_id, source_quote, capture_kind, project_id, ' +
     'completed_estimate_minutes, completed_estimate_source, stuck_decided_at, research_hint, research_dismissed_at, notes, has_time, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
@@ -427,6 +438,7 @@ export const taskEntity: EntityDef<Task> = {
       followedUpOn: f.followed_up_on ?? null,
       meetingNoteId: f.meeting_note_id ?? null,
       sourceQuote: sourceQuote(f.source_quote),
+      captureKind: captureKindOf(f.capture_kind),
       projectId: f.project_id ?? null,
       completedEstimateMinutes: wholeMinutes(f.completed_estimate_minutes),
       completedEstimateSource: estimateSource(f.completed_estimate_source),
@@ -446,6 +458,8 @@ export const taskEntity: EntityDef<Task> = {
     // Repeats too; and the link to the original is set on create only.
     if ((field === 'repeat_rule' || field === 'repeat_from') && change.source === 'ai') return false;
     if (field === 'repeat_of') return false;
+    // How it was captured is set on create only (S-14).
+    if (field === 'capture_kind') return false;
     // Waiting-for too (S-11).
     if (WAITING_FIELDS.has(field) && change.source === 'ai') return false;
     // So is the project (S-25).
@@ -510,6 +524,8 @@ export const taskEntity: EntityDef<Task> = {
     // Rows stored before S-12 have no meeting link.
     const meetingNoteId = task.meetingNoteId ?? null;
     const sourceQuote = task.sourceQuote ?? null;
+    // Nor, before S-14, a capture kind.
+    const captureKind = captureKindOf(task.captureKind);
     // Nor, before S-25, a project.
     const projectId = task.projectId ?? null;
     // Like the server: clean minutes and source; none on rows stored before S-26.
@@ -542,6 +558,7 @@ export const taskEntity: EntityDef<Task> = {
       followedUpOn === task.followedUpOn &&
       meetingNoteId === task.meetingNoteId &&
       sourceQuote === task.sourceQuote &&
+      captureKind === task.captureKind &&
       projectId === task.projectId &&
       completedEstimateMinutes === task.completedEstimateMinutes &&
       completedEstimateSource === task.completedEstimateSource &&
@@ -570,6 +587,7 @@ export const taskEntity: EntityDef<Task> = {
           followedUpOn,
           meetingNoteId,
           sourceQuote,
+          captureKind,
           projectId,
           completedEstimateMinutes,
           completedEstimateSource,

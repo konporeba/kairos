@@ -7,10 +7,13 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { Spacing } from '@/constants/theme';
 import { useAiPreview } from '@/hooks/use-ai-preview';
+import { usePhotoCapture } from '@/hooks/use-attachments';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { declinedFields, previewChips, previewRequest } from '@/lib/ai-preview';
+import type { PickedAsset } from '@/lib/attachment-prepare';
 import { type Ignore, parseCapture } from '@/lib/capture-parser';
+import { CameraDeniedError, pickPhoto, takePhoto } from '@/lib/pick-photo';
 
 // Keep the field focused after Enter, for rapid multi-capture. react-native-web reads
 // blurOnSubmit; native reads submitBehavior.
@@ -23,7 +26,8 @@ const keepFocusOnSubmit = (Platform.OS === 'web' ? { blurOnSubmit: false } : { s
  * another; in `projectId`, if any), then clears the field and keeps focus. After a short pause, the AI's guess at the
  * list, tags and priority shows below as chips (S-04); removing one keeps the AI off that field.
  * Saving never waits for the AI. While the field is empty, "From meeting notes" offers pasting a
- * meeting's notes instead (S-12).
+ * meeting's notes instead (S-12). "Add photo" (S-14) captures a photo with what was typed as its
+ * note: the task is saved at once with the photo attached, and the AI reads the photo later.
  */
 export function CaptureBar({
   listId = null,
@@ -42,6 +46,8 @@ export function CaptureBar({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removed, setRemoved] = useState<string[]>([]);
+  const capturePhoto = usePhotoCapture();
+  const [notice, setNotice] = useState<string | null>(null);
 
   const preview = useMemo(
     () => (text.trim() ? parseCapture(text, new Date(), ignored, lists, tags) : null),
@@ -64,17 +70,45 @@ export function CaptureBar({
     try {
       const declined = declinedFields(ai.preview, removed, request);
       await capture(text, ignored, { listId, tagIds, projectId, declined }); // resolves once stored on the device
-      setText('');
-      setIgnored([]);
-      setRemoved([]);
-      ai.reset();
-      setError(null);
+      clear();
+      setNotice(null);
     } catch {
       // Keep what was typed: nothing is lost when the device store refuses the write.
       setError("Couldn't save on this device. Your text is still here — try again.");
     } finally {
       setSaving(false);
       input.current?.focus();
+    }
+  }
+
+  function clear() {
+    setText('');
+    setIgnored([]);
+    setRemoved([]);
+    ai.reset();
+    setError(null);
+  }
+
+  async function addPhoto(pick: () => Promise<PickedAsset | null>) {
+    if (saving) return;
+    setError(null);
+    setNotice(null);
+    let asset: PickedAsset | null;
+    try {
+      asset = await pick();
+    } catch (e) {
+      return setError(e instanceof CameraDeniedError ? e.message : "Couldn't open the photos. Try again.");
+    }
+    if (!asset) return;
+    setSaving(true);
+    try {
+      // The note is kept as typed (no chips): the photo's reading fills in the rest.
+      const result = await capturePhoto(asset, text, { listId, tagIds, projectId });
+      if (!result.ok) return setError(result.message); // nothing saved: the text stays
+      clear();
+      setNotice(result.attachMessage ? `Task saved, but the photo wasn't attached: ${result.attachMessage}` : 'Photo task saved. Reading the photo…');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -117,11 +151,17 @@ export function CaptureBar({
           {error}
         </ThemedText>
       ) : null}
+      {notice && !error ? (
+        <ThemedText type="small" role="status" themeColor="textSecondary">
+          {notice}
+        </ThemedText>
+      ) : null}
       <ThemedTextInput
         ref={input}
         value={text}
         onChangeText={(next) => {
           setText(next);
+          setNotice(null);
           if (!next.trim()) {
             setIgnored([]);
             setRemoved([]);
@@ -136,17 +176,34 @@ export function CaptureBar({
         autoCorrect
         {...keepFocusOnSubmit}
       />
-      {text === '' ? (
+      <View style={styles.alts}>
+        {text === '' ? (
+          <Pressable
+            role="link"
+            accessibilityHint="Paste a meeting's notes and get its action items as tasks"
+            onPress={() => router.push('/meeting-notes/new')}>
+            <ThemedText type="small" style={{ color: theme.accent }}>
+              From meeting notes
+            </ThemedText>
+          </Pressable>
+        ) : null}
         <Pressable
-          role="link"
-          accessibilityHint="Paste a meeting's notes and get its action items as tasks"
-          onPress={() => router.push('/meeting-notes/new')}
-          style={styles.alt}>
+          role="button"
+          disabled={saving}
+          accessibilityHint={text.trim() ? 'Capture a photo with what you typed as its note' : 'Capture a photo or screenshot as a task'}
+          onPress={() => void addPhoto(pickPhoto)}>
           <ThemedText type="small" style={{ color: theme.accent }}>
-            From meeting notes
+            Add photo
           </ThemedText>
         </Pressable>
-      ) : null}
+        {Platform.OS !== 'web' ? (
+          <Pressable role="button" disabled={saving} accessibilityHint="Take a photo and capture it as a task" onPress={() => void addPhoto(takePhoto)}>
+            <ThemedText type="small" style={{ color: theme.accent }}>
+              Take photo
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -158,8 +215,10 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.two,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  alt: {
-    alignSelf: 'flex-start',
+  alts: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.three,
   },
   chips: {
     flexDirection: 'row',

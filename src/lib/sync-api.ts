@@ -54,6 +54,9 @@ export function afterUpdated(row: ServerRow): string {
   return `updated_at.gt.${at},and(updated_at.eq.${at},id.gt.${id})`;
 }
 
+/** read-photo waits on one vision call (45 s at most) and the apply; the sweep catches a dropped call. */
+const READ_PHOTO_TIMEOUT_MS = 90_000;
+
 export const supabaseSyncApi: SyncApi = {
   async hasSession(ownerId) {
     try {
@@ -141,6 +144,15 @@ export const supabaseSyncApi: SyncApi = {
   async processNote(noteId) {
     try {
       const { error } = await supabase.functions.invoke('meeting-notes', { body: { process: noteId }, timeout: PROCESS_TIMEOUT_MS });
+      return !error;
+    } catch {
+      return false;
+    }
+  },
+
+  async readPhoto(attachmentId) {
+    try {
+      const { error } = await supabase.functions.invoke('read-photo', { body: { attachmentId }, timeout: READ_PHOTO_TIMEOUT_MS });
       return !error;
     } catch {
       return false;

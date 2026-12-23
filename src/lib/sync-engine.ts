@@ -21,6 +21,7 @@ import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
 import type { Declined } from '@/lib/ai-preview';
 import { acceptedValue, type AiChange, canUndo, isCreated, KEEP_FIELD, suggestionFresh, withDeletedSubtasks } from '@/lib/ai-changes';
 import { type Ignore, parseCapture } from '@/lib/capture-parser';
+import { photoCaptureTitle, photosToRead } from '@/lib/photo-capture';
 import { ATTACHMENT_NAME_MAX, type AttachmentFields, type TaskAttachment } from '@/lib/attachments';
 import { emptyRows, ENTITIES, ENTITY_NAMES, type EntityRows } from '@/lib/entities';
 import type { FetchState, LocalStore, QuarantinedChange } from '@/lib/local-store-core';
@@ -114,6 +115,12 @@ export type SyncApi = {
    * leaves it to the 10-minute sweep, so the device never retries. Optional: absent in tests.
    */
   processNote?(noteId: string): Promise<boolean>;
+  /**
+   * Asks the server to read a captured photo now (S-14), by its attachment's id. True when it
+   * ran; any failure leaves it to the 5-minute sweep, so the device never retries. Optional:
+   * absent in tests.
+   */
+  readPhoto?(attachmentId: string): Promise<boolean>;
 };
 
 /** How an on-request AI sort went. */
@@ -524,6 +531,24 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     emit();
     requestSort(changes);
     requestProcess(changes);
+    requestPhotoReading(changes);
+  }
+
+  /**
+   * Photos to read now on the server (S-14): their readings were queued when their rows
+   * arrived. Have each read right away (fire and forget), then sync again to bring the result
+   * down. The task was saved before any AI step; a failure only waits for the server's sweep.
+   */
+  function requestPhotoReading(sent: Change[]) {
+    if (!api.readPhoto) return;
+    for (const id of photosToRead(sent)) {
+      void api
+        .readPhoto(id)
+        .catch(() => false)
+        .then((ran) => {
+          if (ran && !stopped) void sync();
+        });
+    }
   }
 
   /**
@@ -813,6 +838,26 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
         for (const [field, value] of Object.entries(declined) as [keyof Declined, Declined[keyof Declined]][]) {
           if (!(field in fields)) (fields as Record<string, unknown>)[field] = value;
         }
+        return fields;
+      });
+      return taskId;
+    },
+    /**
+     * Saves a photo capture (S-14) like any capture, on the device first: titled with the note,
+     * or "Photo from 23 Dec" when nothing was typed, marked as a photo capture, into `listId`
+     * (null = Inbox). The note is kept as typed (no date or list parsing): the reading may still
+     * replace the title while it is untouched. The photo is attached after, by the upload queue.
+     * Resolves with the task id once stored on the device.
+     */
+    async capturePhoto(note: string, { listId = null, tagIds = [], projectId = null }: Omit<CaptureInto, 'parentId' | 'declined'> = {}): Promise<string> {
+      await ready;
+      const taskId = newId();
+      await task(taskId, (editedAt) => {
+        const title = photoCaptureTitle(note, new Date(editedAt));
+        const fields: TaskFields = { title, raw_input: title, captured_at: editedAt, capture_kind: 'photo' };
+        if (listId !== null) fields.list_id = listId;
+        if (tagIds.length > 0) fields.tag_ids = idSet(tagIds);
+        if (projectId !== null) fields.project_id = projectId;
         return fields;
       });
       return taskId;

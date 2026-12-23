@@ -40,6 +40,9 @@ export const JOBS: readonly JobDefinition[] = [
   { name: 'research-sweep', label: 'Research', intervalMs: 5 * MINUTE_MS, graceMs: 30 * MINUTE_MS },
   // S-15: nightly at 03:30 UTC, deletes attachment files removed over 30 days ago and left-over uploads.
   { name: 'attachments-purge', label: 'Attachment clean-up', intervalMs: 24 * HOUR_MS, graceMs: 2 * HOUR_MS },
+  // S-14: reads captured photos the app didn't get read (app closed, call dropped, captured
+  // offline); writes a heartbeat every 5 minutes, even with nothing to read.
+  { name: 'photo-reading', label: 'Photo reading', intervalMs: 5 * MINUTE_MS, graceMs: 30 * MINUTE_MS },
 ];
 
 export type JobRun = {
