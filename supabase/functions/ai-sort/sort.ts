@@ -5,8 +5,11 @@
 // them through public.apply_ai_sort (which logs every change for undo and never overrides the
 // owner), then mark the task sorted. A provider failure writes nothing and leaves the task for
 // the sweep to retry.
+//
+// S-16: on a task's first sort, a third parallel step looks for an open task that is the same
+// item (a pg_trgm shortlist, then Claude) and logs a merge suggestion. It never fails the sort.
 import { type JevRequest, type JevResult, type Named, buildJevRequest, parseJevAnswers } from '../_shared/jev.ts';
-import type { TidyInput, TidyResult } from '../_shared/claude.ts';
+import type { DuplicateInput, DuplicateResult, TidyInput, TidyResult } from '../_shared/claude.ts';
 
 export type AiField = 'title' | 'list_id' | 'tag_ids' | 'important' | 'urgent' | 'keywords' | 'research_hint';
 export type FieldGroup = 'list' | 'tags' | 'important' | 'urgent' | 'title' | 'keywords';
@@ -27,6 +30,10 @@ export type TaskRow = {
   research_hint?: string | null;
   research_dismissed_at?: string | null;
   completed_at?: string | null;
+  /** S-16: only a top-level task outside a repeat series, on its first sort, is checked for a duplicate. */
+  parent_id?: string | null;
+  repeat_of?: string | null;
+  ai_sorted_at?: string | null;
   field_source: Record<string, string>;
   field_edited_at: Record<string, string>;
 };
@@ -54,6 +61,14 @@ export function bandsFrom(rows: { field_group: string; auto_at: number | string;
     }
   }
   return bands;
+}
+
+/** S-16: a merge is only ever suggested, at or above the 'merge' group's suggest_at. */
+export const DEFAULT_MERGE_AT = 0.8;
+
+export function mergeAtFrom(rows: { field_group: string; suggest_at: number | string }[]): number {
+  const row = rows.find((r) => r.field_group === 'merge');
+  return row ? Number(row.suggest_at) : DEFAULT_MERGE_AT;
 }
 
 /** 'applied' at or above auto_at, 'suggested' at or above suggest_at, otherwise nothing. */
@@ -176,9 +191,22 @@ export function mayHint(task: TaskRow): boolean {
   );
 }
 
+/** S-16: a new top-level task outside a repeat series, sorted for the first time (not a re-sort). */
+export function mayCheckDuplicate(task: TaskRow, force: boolean): boolean {
+  return (
+    !force &&
+    (task.ai_sorted_at ?? null) === null &&
+    (task.parent_id ?? null) === null &&
+    (task.repeat_of ?? null) === null &&
+    (task.completed_at ?? null) === null
+  );
+}
+
+export type MergeCandidate = { id: string; title: string; notes_head: string | null; due_date: string | null };
+
 export type SortDeps = {
   claim(owner: string, ids: string[] | null, force: boolean, limit: number): Promise<TaskRow[]>;
-  context(owner: string): Promise<{ lists: Named[]; tags: Named[]; bands: Bands; timeZone?: string }>;
+  context(owner: string): Promise<{ lists: Named[]; tags: Named[]; bands: Bands; timeZone?: string; mergeAt?: number }>;
   jev(body: JevRequest['body']): Promise<unknown>;
   tidy(input: TidyInput): Promise<TidyResult>;
   apply(owner: string, taskId: string, decisions: Decision[], batch: string): Promise<void>;
@@ -187,6 +215,12 @@ export type SortDeps = {
   release(owner: string, taskIds: string[]): Promise<void>;
   today(timeZone?: string): string;
   newId(): string;
+  /** S-16: open tasks that look like this one; without these three, no duplicate check runs. */
+  candidates?(owner: string, taskId: string): Promise<MergeCandidate[]>;
+  matchDuplicate?(input: DuplicateInput): Promise<DuplicateResult>;
+  suggestMerge?(owner: string, taskId: string, into: string, confidence: number, model: string): Promise<void>;
+  /** Where a failure that must not fail the sort is reported; console.warn by default. */
+  warn?(message: string): void;
   /** Milliseconds now; tests pass a fake clock. */
   now?(): number;
 };
@@ -196,8 +230,32 @@ export type SortReport = { claimed: number; sorted: number; failed: number; rele
 /** A run stops starting new tasks after this, well inside the 150 s wall clock (review F4). */
 export const RUN_DEADLINE_MS = 100_000;
 
+type Context = Awaited<ReturnType<SortDeps['context']>>;
+
+/**
+ * S-16: the open task that is the same item as this one, at or above the merge bar, or null.
+ * Never throws: a failure is reported and the sort goes on without it.
+ */
+async function findDuplicate(deps: SortDeps, owner: string, task: TaskRow, ctx: Context): Promise<DuplicateResult | null> {
+  if (!deps.candidates || !deps.matchDuplicate || !deps.suggestMerge) return null;
+  try {
+    const shortlist = await deps.candidates(owner, task.id);
+    if (shortlist.length === 0) return null;
+    const result = await deps.matchDuplicate({
+      task: { title: task.title, rawInput: task.raw_input, notes: task.notes },
+      candidates: shortlist.map((c) => ({ id: c.id, title: c.title, notes: c.notes_head, dueDate: c.due_date })),
+    });
+    // Only a task from the shortlist: never one Claude made up or the task itself.
+    if (!result.into || result.into === task.id || !shortlist.some((c) => c.id === result.into)) return null;
+    return result.confidence >= (ctx.mergeAt ?? DEFAULT_MERGE_AT) ? result : null;
+  } catch (error) {
+    (deps.warn ?? console.warn)(`duplicate check failed: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  }
+}
+
 /** Sorts one task. Throws (after releasing the claim as failed) when a provider or the write fails. */
-async function sortOne(deps: SortDeps, owner: string, task: TaskRow, ctx: Awaited<ReturnType<SortDeps['context']>>) {
+async function sortOne(deps: SortDeps, owner: string, task: TaskRow, ctx: Context, force: boolean) {
   try {
     const request = buildJevRequest(
       { title: task.title, rawInput: task.raw_input, dueDate: task.due_date, notes: task.notes },
@@ -214,15 +272,22 @@ async function sortOne(deps: SortDeps, owner: string, task: TaskRow, ctx: Awaite
     const fixTitle = titleUntouched(task);
     // Async wrappers: a provider that throws synchronously (e.g. a missing key) must reject,
     // never leave the other request's failure unhandled (that would kill the worker).
-    const [jev, tidy] = await Promise.all([
+    const [jev, tidy, duplicate] = await Promise.all([
       (async () => (request ? parseJevAnswers(await deps.jev(request.body), request) : null))(),
       (async () =>
         fixTitle || !ownerSet(task, 'keywords') || mayHint(task)
           ? await deps.tidy({ title: task.title, rawInput: task.raw_input, fixTitle, notes: task.notes })
           : null)(),
+      mayCheckDuplicate(task, force) ? findDuplicate(deps, owner, task, ctx) : Promise.resolve(null),
     ]);
     const decisions = decide(task, jev, tidy, ctx.bands);
     if (decisions.length > 0) await deps.apply(owner, task.id, decisions, deps.newId());
+    if (duplicate?.into) {
+      // The other task may have closed meanwhile (the server refuses then): never fail the sort.
+      await deps.suggestMerge!(owner, task.id, duplicate.into, duplicate.confidence, duplicate.model).catch((error) =>
+        (deps.warn ?? console.warn)(`merge suggestion not saved: ${error instanceof Error ? error.message : String(error)}`)
+      );
+    }
     await deps.finish(owner, task.id, true);
   } catch (error) {
     await deps.finish(owner, task.id, false).catch(() => undefined);
@@ -248,7 +313,7 @@ export async function sortOwnerTasks(
   const report: SortReport = { claimed: tasks.length, sorted: 0, failed: 0, released: 0, errors: [] };
   if (tasks.length === 0) return report;
 
-  let ctx: Awaited<ReturnType<SortDeps['context']>>;
+  let ctx: Context;
   try {
     ctx = await deps.context(owner);
   } catch (error) {
@@ -266,7 +331,7 @@ export async function sortOwnerTasks(
         return;
       }
       try {
-        await sortOne(deps, owner, task, ctx);
+        await sortOne(deps, owner, task, ctx, force);
         report.sorted++;
       } catch (error) {
         report.failed++;
