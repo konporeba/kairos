@@ -57,7 +57,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-12 | meeting-action-items         | get meeting action items as tasks automatically, others' as waiting-for | S-04, S-11    | FR-004                           | done |
 | S-13 | email-capture                | turn starred, labelled or forwarded emails into linked tasks           | S-04           | FR-003                           | blocked  |
 | S-14 | photo-capture                | capture a photo or screenshot with a note and get a task from it       | S-04           | FR-005                           | proposed |
-| S-15 | notes-and-attachments        | add notes and attachments to a task                                   | S-02           | FR-013                           | in-progress |
+| S-15 | notes-and-attachments        | add notes and attachments to a task                                   | S-02           | FR-013                           | done |
 | S-16 | duplicate-merge-suggestions  | confirm AI-suggested merges of the same item from different sources    | S-13           | FR-006                           | proposed |
 | S-17 | chat-with-tasks              | chat with tasks to ask and change things, also from inside a task      | S-04           | FR-010, FR-038                   | done        |
 | S-18 | ai-tool-access               | let the owner's AI tools read, create, update, complete and plan tasks | S-04           | FR-008                           | done        |
@@ -326,7 +326,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** First file storage; originals stay attached and private per the NFRs. Free plan: 1 GB total and 50 MB per file — compress images, reject oversize files with a clear message, and show storage used.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-16: Duplicate merge suggestions
 
@@ -521,7 +521,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 | S-12       | meeting-action-items         | Meeting action items become tasks automatically           | done                  | Archived 2026-12-20 |
 | S-13       | email-capture                | Turn emails into linked tasks                             | no                    | Blocked: email capture mechanism |
 | S-14       | photo-capture                | Photo or screenshot to task                               | yes                   | Run `/10x-plan photo-capture` |
-| S-15       | notes-and-attachments        | Notes and attachments on tasks                            | yes                   | Run `/10x-plan notes-and-attachments` |
+| S-15       | notes-and-attachments        | Notes and attachments on tasks                            | done                  | Archived 2026-12-23 |
 | S-16       | duplicate-merge-suggestions  | Suggested merges for duplicate captures                   | no                    | After S-13 |
 | S-17       | chat-with-tasks              | Chat with tasks, also from inside a task                  | done                  | Archived 2026-12-23 |
 | S-18       | ai-tool-access               | Access for the owner's AI tools with change log           | done                  | Archived 2026-12-23 |
@@ -588,3 +588,4 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **S-23: user can search all tasks.** — Archived 2026-12-22 → `context/archive/2026-12-22-task-search/`. Lesson: —.
 - **S-17: user can chat with their tasks — ask questions and request changes to one task or a group — including from inside a task with its research results in context.** — Archived 2026-12-23 → `context/archive/2026-12-23-chat-with-tasks/`. Lesson: —.
 - **S-18: user can let their own AI tools read, create, update, complete and plan tasks on their behalf, with every change logged and undoable.** — Archived 2026-12-23 → `context/archive/2026-12-22-ai-tool-access/`. Lesson: —.
+- **S-15: user can add notes and attachments to a task.** — Archived 2026-12-23 → `context/archive/2026-12-23-notes-and-attachments/`. Lesson: —.
