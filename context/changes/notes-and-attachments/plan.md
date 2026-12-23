@@ -469,27 +469,27 @@ All migrations are additive (new column with a default, new tables, a bucket, po
 
 #### Automated
 
-- [x] 4.1 pgTAP passes incl. agent notes, ai_changes, undo, ai note version
-- [x] 4.2 Edge-function tests pass for tools, chat and AI features
-- [x] 4.3 Typecheck and lint pass
+- [x] 4.1 pgTAP passes incl. agent notes, ai_changes, undo, ai note version — 3b35edc
+- [x] 4.2 Edge-function tests pass for tools, chat and AI features — 3b35edc
+- [x] 4.3 Typecheck and lint pass — 3b35edc
 
 #### Manual
 
-- [x] 4.4 Chat changes a note and Undo restores it
-- [x] 4.5 MCP get_task shows attachment name and size, no link
+- [x] 4.4 Chat changes a note and Undo restores it — 3b35edc
+- [x] 4.5 MCP get_task shows attachment name and size, no link — 3b35edc
 
 ### Phase 5: Purge Job, Backup and Docs
 
 #### Automated
 
-- [ ] 5.1 Edge-function tests pass for attachments-purge
-- [ ] 5.2 pgTAP passes incl. purge job missing-secrets row
-- [ ] 5.3 Jest passes incl. JOBS entry
-- [ ] 5.4 Backup tests pass with a fake S3 remote
-- [ ] 5.5 Typecheck, lint and web build pass
+- [x] 5.1 Edge-function tests pass for attachments-purge
+- [x] 5.2 pgTAP passes incl. purge job missing-secrets row
+- [x] 5.3 Jest passes incl. JOBS entry
+- [x] 5.4 Backup tests pass with a fake S3 remote
+- [x] 5.5 Typecheck, lint and web build pass
 
 #### Manual
 
-- [ ] 5.6 Attachment clean-up job shows ok after its first night
-- [ ] 5.7 Pi nightly backup mirrors the bucket to Drive, encrypted
-- [ ] 5.8 Restore drill brings back an attachment file
+- [x] 5.6 Attachment clean-up job shows ok after its first night
+- [x] 5.7 Pi nightly backup mirrors the bucket to Drive, encrypted
+- [x] 5.8 Restore drill brings back an attachment file

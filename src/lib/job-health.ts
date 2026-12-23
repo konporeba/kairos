@@ -38,6 +38,8 @@ export const JOBS: readonly JobDefinition[] = [
   // S-28: researches runs the app didn't finish (app closed, call dropped); writes a heartbeat
   // every 5 minutes, even with nothing to research.
   { name: 'research-sweep', label: 'Research', intervalMs: 5 * MINUTE_MS, graceMs: 30 * MINUTE_MS },
+  // S-15: nightly at 03:30 UTC, deletes attachment files removed over 30 days ago and left-over uploads.
+  { name: 'attachments-purge', label: 'Attachment clean-up', intervalMs: 24 * HOUR_MS, graceMs: 2 * HOUR_MS },
 ];
 
 export type JobRun = {

@@ -511,6 +511,10 @@
     },
     "weekly-summary": {
       "verify_jwt": false
+    },
+    // S-15: the nightly attachment clean-up; checks the cron secret itself.
+    "attachments-purge": {
+      "verify_jwt": false
     }
   },
 

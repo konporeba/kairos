@@ -58,7 +58,7 @@
     "db:reset": "supabase db reset",
     "test:db": "supabase test db",
     "vapid-keys": "node scripts/vapid-keys.mjs",
-    "test:functions": "cd supabase/functions && npx -y deno@2.9.9 check ai-sort/index.ts ai-preview/index.ts read-calendar/index.ts report-takeaways/index.ts send-reminders/index.ts wispr-auth/index.ts meeting-notes/index.ts meeting-notes/golden.ts weekly-summary/index.ts task-breakdown/index.ts task-research/index.ts kairos-mcp/index.ts task-chat/index.ts task-chat/live_check.ts && npx -y deno@2.9.9 test --no-prompt",
+    "test:functions": "cd supabase/functions && npx -y deno@2.9.9 check ai-sort/index.ts ai-preview/index.ts read-calendar/index.ts report-takeaways/index.ts send-reminders/index.ts wispr-auth/index.ts meeting-notes/index.ts meeting-notes/golden.ts weekly-summary/index.ts task-breakdown/index.ts task-research/index.ts kairos-mcp/index.ts task-chat/index.ts task-chat/live_check.ts attachments-purge/index.ts && npx -y deno@2.9.9 test --no-prompt",
     "eval:meetings": "cd supabase/functions && npx -y deno@2.9.9 run --allow-env=ANTHROPIC_API_KEY --allow-net=api.anthropic.com --allow-read=../../ops/golden/meetings meeting-notes/golden.ts ../../ops/golden/meetings",
     "test": "jest"
   },
