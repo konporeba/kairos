@@ -1,9 +1,10 @@
 ---
 change_id: duplicate-merge-suggestions
 title: Duplicate merge suggestions
-status: implemented
+status: archived
 created: 2026-12-23
 updated: 2026-12-23
+archived_at: 2026-12-23T21:43:38Z
 ---
 
 ## Notes
