@@ -416,25 +416,25 @@ All migrations are additive: two nullable columns, a new table, and redefined fu
 
 #### Automated
 
-- [x] 1.1 pgTAP passes incl. readings, apply rules and AI sort skip
-- [x] 1.2 Jest passes incl. JOBS entry
-- [x] 1.3 Typecheck and lint pass
+- [x] 1.1 pgTAP passes incl. readings, apply rules and AI sort skip — f658b24
+- [x] 1.2 Jest passes incl. JOBS entry — f658b24
+- [x] 1.3 Typecheck and lint pass — f658b24
 
 #### Manual
 
-- [x] 1.4 An attachment with read_mode queues a reading locally
+- [x] 1.4 An attachment with read_mode queues a reading locally — f658b24
 
 ### Phase 2: The read-photo Function
 
 #### Automated
 
-- [ ] 2.1 Edge-function tests pass for read-photo
-- [ ] 2.2 pgTAP still passes
+- [x] 2.1 Edge-function tests pass for read-photo
+- [x] 2.2 pgTAP still passes
 
 #### Manual
 
-- [ ] 2.3 A sample letter photo reads sensibly
-- [ ] 2.4 Golden photo set shows no invented facts
+- [x] 2.3 A sample letter photo reads sensibly
+- [x] 2.4 Golden photo set shows no invented facts
 
 ### Phase 3: The App
 

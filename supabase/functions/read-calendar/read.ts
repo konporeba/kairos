@@ -7,12 +7,10 @@ import { zodOutputFormat } from 'npm:@anthropic-ai/sdk@1.20.0/helpers/zod';
 import { z } from 'npm:zod@4.6.7';
 
 import { CLAUDE_MODEL } from '../_shared/claude.ts';
+import { base64Bytes, isMediaType, MAX_IMAGE_BYTES, type MediaType } from '../_shared/image.ts';
 import { ProviderError } from '../_shared/jev.ts';
 
-/** Largest image accepted, in bytes (the device sends ~300 KB after compressing). */
-export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
-type MediaType = (typeof MEDIA_TYPES)[number];
+export { base64Bytes, MAX_IMAGE_BYTES };
 
 export type ReadInput = { image: string; mediaType: MediaType; date: string };
 export type Meeting = { title: string; start: string; end: string; date: string };
@@ -22,12 +20,6 @@ export type ReadResult = { meetings: Meeting[]; note?: string; undated?: true };
 /** How far ahead a read meeting may be; later (or past) dates are dropped as misreadings. */
 export const MAX_DAYS_AHEAD = 62;
 
-/** Bytes a base64 string decodes to. */
-export function base64Bytes(b64: string): number {
-  const padding = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
-  return Math.floor((b64.length * 3) / 4) - padding;
-}
-
 /** The request body when it is usable, else a reason. */
 export function readInput(body: unknown): ReadInput | { problem: string } {
   if (!body || typeof body !== 'object') return { problem: 'a JSON body is required' };
@@ -35,14 +27,14 @@ export function readInput(body: unknown): ReadInput | { problem: string } {
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
     return { problem: 'date must be YYYY-MM-DD' };
   }
-  if (typeof mediaType !== 'string' || !MEDIA_TYPES.includes(mediaType as MediaType)) {
+  if (!isMediaType(mediaType)) {
     return { problem: 'mediaType must be image/jpeg, image/png or image/webp' };
   }
   if (typeof image !== 'string' || image.length === 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(image)) {
     return { problem: 'image must be base64' };
   }
   if (base64Bytes(image) > MAX_IMAGE_BYTES) return { problem: 'image is larger than 4 MB' };
-  return { image, mediaType: mediaType as MediaType, date };
+  return { image, mediaType, date };
 }
 
 function hhmm(value: unknown): string | null {
