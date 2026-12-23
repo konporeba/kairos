@@ -511,31 +511,31 @@ Pin the integrations with S-18 and the AI activity screen, and update the docs a
 
 #### Automated
 
-- [x] 2.1 Function tests and type checks pass, including task-chat/chat_test.ts
-- [x] 2.2 Database tests still pass
-- [x] 2.3 App checks pass
+- [x] 2.1 Function tests and type checks pass, including task-chat/chat_test.ts — 3f0d2db
+- [x] 2.2 Database tests still pass — 3f0d2db
+- [x] 2.3 App checks pass — 3f0d2db
 
 #### Manual
 
-- [x] 2.4 The live check script shows the question answered, the dentist request asking with choices, the Work and delete requests waiting for Confirm, and the research question answered
-- [x] 2.5 A local curl with the owner's session token streams status lines and then one message event
+- [x] 2.4 The live check script shows the question answered, the dentist request asking with choices, the Work and delete requests waiting for Confirm, and the research question answered — 3f0d2db
+- [x] 2.5 A local curl with the owner's session token streams status lines and then one message event — 3f0d2db
 
 ### Phase 3: The Chat Screen
 
 #### Automated
 
-- [ ] 3.1 App tests pass, including the chat helper and API tests
-- [ ] 3.2 Lint and types pass
-- [ ] 3.3 Web build passes
-- [ ] 3.4 Function and database tests still pass
+- [x] 3.1 App tests pass, including the chat helper and API tests
+- [x] 3.2 Lint and types pass
+- [x] 3.3 Web build passes
+- [x] 3.4 Function and database tests still pass
 
 #### Manual
 
-- [ ] 3.5 Today → Chat answers a question with the working indicator; the dentist request asks with choices and Undo reverts the move
-- [ ] 3.6 The Work request shows a proposal; Cancel changes nothing; Confirm applies and AI activity shows it under "Kairos chat"
-- [ ] 3.7 From a researched task, Ask about this task answers from its research
-- [ ] 3.8 Offline: the links and input are disabled with "Chat needs a connection"
-- [ ] 3.9 Reopening shows the conversation; New chat clears it
+- [x] 3.5 Today → Chat answers a question with the working indicator; the dentist request asks with choices and Undo reverts the move
+- [x] 3.6 The Work request shows a proposal; Cancel changes nothing; Confirm applies and AI activity shows it under "Kairos chat"
+- [x] 3.7 From a researched task, Ask about this task answers from its research
+- [x] 3.8 Offline: the links and input are disabled with "Chat needs a connection"
+- [x] 3.9 Reopening shows the conversation; New chat clears it
 
 ### Phase 4: Integration and Docs
 

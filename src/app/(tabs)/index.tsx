@@ -31,6 +31,7 @@ import { useStreak } from '@/hooks/use-streak';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { useWeekPlan } from '@/hooks/use-week-plan';
+import { OFFLINE_TEXT } from '@/lib/chat';
 import { buildDayPlan, canMove, dayIsOver, movedOrder, needsApproval, pinFits, plannedOrder } from '@/lib/day-plan';
 import { minutesOf } from '@/lib/settings';
 import { planFor } from '@/lib/day-plans';
@@ -58,7 +59,7 @@ function freeLabel(minutes: number): string {
  */
 export default function TodayScreen() {
   const theme = useTheme();
-  const { tasks, meetings, dayPlans, settings, weekPlan, loaded, saveDayPlan } = useTasks();
+  const { tasks, meetings, dayPlans, settings, weekPlan, loaded, saveDayPlan, syncState } = useTasks();
   const now = useNow();
   const estimates = useEstimates();
   const date = localDay(now);
@@ -122,11 +123,24 @@ export default function TodayScreen() {
               <ThemedText type="small" themeColor="textSecondary">
                 {dateLabel.format(now)}
               </ThemedText>
-              <Link href="/account">
-                <ThemedText type="small" style={{ color: theme.accent }}>
-                  Account
-                </ThemedText>
-              </Link>
+              <ThemedView style={styles.links}>
+                {syncState === 'offline' ? (
+                  <ThemedText type="small" themeColor="textSecondary" accessibilityLabel={OFFLINE_TEXT}>
+                    Chat
+                  </ThemedText>
+                ) : (
+                  <Link href="/chat">
+                    <ThemedText type="small" style={{ color: theme.accent }}>
+                      Chat
+                    </ThemedText>
+                  </Link>
+                )}
+                <Link href="/account">
+                  <ThemedText type="small" style={{ color: theme.accent }}>
+                    Account
+                  </ThemedText>
+                </Link>
+              </ThemedView>
             </ThemedView>
             <ThemedText type="subtitle">Today</ThemedText>
             <ThemedView style={styles.topRow}>
@@ -286,6 +300,10 @@ export default function TodayScreen() {
 const styles = StyleSheet.create({
   header: {
     gap: Spacing.half,
+  },
+  links: {
+    flexDirection: 'row',
+    gap: Spacing.three,
   },
   topRow: {
     flexDirection: 'row',

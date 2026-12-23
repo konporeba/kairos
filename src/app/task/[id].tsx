@@ -50,6 +50,7 @@ import { type Reminder, sameReminder } from '@/lib/reminders';
 import { liveTags, matchTag } from '@/lib/tags';
 import { formatDay, formatDuration, liveParent, localDay, type PendingTask, type TaskFields, taskEntity, waitingName } from '@/lib/tasks';
 import { defaultFollowUp, knownPeople } from '@/lib/waiting';
+import { OFFLINE_TEXT } from '@/lib/chat';
 
 const DURATIONS = [15, 30, 60, 90];
 
@@ -419,6 +420,18 @@ function TaskEditor({
           onPress={() => setBreakingDown(true)}>
           <ThemedText type="small" themeColor={syncState === 'offline' ? 'textSecondary' : undefined} style={syncState === 'offline' ? undefined : { color: theme.accent }}>
             {syncState === 'offline' ? 'Break down needs a connection' : 'Break down with AI'}
+          </ThemedText>
+        </Pressable>
+      )}
+
+      {task.completedAt ? null : (
+        <Pressable
+          role="button"
+          accessibilityState={{ disabled: syncState === 'offline' }}
+          disabled={syncState === 'offline'}
+          onPress={() => router.push({ pathname: '/chat', params: { taskId: task.id } })}>
+          <ThemedText type="small" themeColor={syncState === 'offline' ? 'textSecondary' : undefined} style={syncState === 'offline' ? undefined : { color: theme.accent }}>
+            {syncState === 'offline' ? OFFLINE_TEXT : 'Ask about this task'}
           </ThemedText>
         </Pressable>
       )}
