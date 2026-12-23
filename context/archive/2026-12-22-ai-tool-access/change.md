@@ -1,9 +1,10 @@
 ---
 change_id: ai-tool-access
 title: AI tool access
-status: impl_reviewed
+status: archived
 created: 2026-12-22
-updated: 2026-12-22
+updated: 2026-12-23
+archived_at: 2026-12-23T11:27:32Z
 ---
 
 ## Notes
