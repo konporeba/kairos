@@ -44,6 +44,10 @@ describe('JOBS', () => {
     expect(JOBS).toContainEqual({ name: 'attachments-purge', label: 'Attachment clean-up', intervalMs: 24 * HOUR_MS, graceMs: 2 * HOUR_MS });
   });
 
+  it('lists the photo reading sweep (S-14): every 5 minutes with 30 min grace', () => {
+    expect(JOBS).toContainEqual({ name: 'photo-reading', label: 'Photo reading', intervalMs: 5 * 60_000, graceMs: 30 * 60_000 });
+  });
+
   it('has unique job names', () => {
     expect(new Set(JOBS.map((j) => j.name)).size).toBe(JOBS.length);
   });
