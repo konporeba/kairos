@@ -1,9 +1,10 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
-import { showUndo } from '@/components/undo-toast';
+import { showActions, showUndo } from '@/components/undo-toast';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -14,9 +15,12 @@ import {
   isMeetingSuggestion,
   KEEP_FIELD,
   meetingSuggestionLabel,
+  MERGE_FIELD,
+  mergeTarget,
   pendingSuggestions,
   waitingCandidate,
 } from '@/lib/ai-changes';
+import { mergeTasks, OFFLINE_MESSAGE, undoMerge } from '@/lib/merge-api';
 import type { PendingTask } from '@/lib/tasks';
 
 /** Called after a field took a new value from the AI log (accept or undo), so a form can follow. */
@@ -27,7 +31,18 @@ export type OnAiValue = (field: string, value: unknown) => void;
  * Accept all, and Accept / Dismiss per item. Accepting makes the value the owner's own, so the
  * AI never changes it again.
  */
-export function AiSuggestions({ task, onValue, onDeleted }: { task: PendingTask; onValue?: OnAiValue; onDeleted?: () => void }) {
+export function AiSuggestions({
+  task,
+  onValue,
+  onDeleted,
+  onMerged,
+}: {
+  task: PendingTask;
+  onValue?: OnAiValue;
+  onDeleted?: () => void;
+  /** After a merge: open the kept task (default: push it). */
+  onMerged?: (keptId: string) => void;
+}) {
   const theme = useTheme();
   const { aiChanges, tasks, lists, tags, acceptSuggestion, dismissSuggestion, dismissSuggestionsFor } = useTasks();
   const all = pendingSuggestions(aiChanges, tasks).filter((c) => c.rowId === task.id);
@@ -48,7 +63,7 @@ export function AiSuggestions({ task, onValue, onDeleted }: { task: PendingTask;
       accessibilityLabel="AI suggestions">
       <ThemedText type="smallBold">AI suggests</ThemedText>
       {meeting.map((c) => (
-        <MeetingSuggestion key={c.id} change={c} onValue={onValue} onDeleted={onDeleted} />
+        <MeetingSuggestion key={c.id} change={c} onValue={onValue} onDeleted={onDeleted} onMerged={onMerged} />
       ))}
       {open.map((c) => (
         <View key={c.id} style={styles.row}>
@@ -100,10 +115,101 @@ export function MeetingSuggestion({
   change,
   onValue,
   onDeleted,
+  onMerged,
 }: {
   change: AiChange;
   onValue?: OnAiValue;
   /** The task was deleted from here. */
+  onDeleted?: () => void;
+  /** A duplicate was merged: open the kept task (default: push it). */
+  onMerged?: (keptId: string) => void;
+}) {
+  if (change.field === MERGE_FIELD) return <MergeSuggestion change={change} onMerged={onMerged} />;
+  return <KeepOrWaitingSuggestion change={change} onValue={onValue} onDeleted={onDeleted} />;
+}
+
+/**
+ * "Same as “Call Anna re the offer”? · 92% sure · Merge · Not the same" (S-16). The title opens
+ * that task. Merge (online only) keeps the task captured first, opens it and offers Undo; Not the
+ * same dismisses the suggestion, and the pair is never suggested again.
+ */
+export function MergeSuggestion({ change, onMerged }: { change: AiChange; onMerged?: (keptId: string) => void }) {
+  const theme = useTheme();
+  const { dismissSuggestion, currentTask, sync, syncState } = useTasks();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const target = mergeTarget(change);
+  if (!target) return null;
+  const offline = syncState === 'offline';
+  const sure = change.confidence !== null ? ` · ${Math.round(change.confidence * 100)}% sure` : '';
+
+  async function merge() {
+    if (busy) return;
+    setBusy(true);
+    setNote(null);
+    const result = await mergeTasks(change.id);
+    if (typeof result === 'string') {
+      setBusy(false);
+      return setNote(result);
+    }
+    await sync();
+    const kept = currentTask(result.keptId)?.title ?? target!.title;
+    (onMerged ?? ((id: string) => router.push(`/task/${id}`)))(result.keptId);
+    showUndo(`Merged into “${kept}”`, () => void undo(result.mergeId));
+  }
+
+  async function undo(mergeId: string) {
+    const refused = await undoMerge(mergeId);
+    if (refused) return showActions(refused, []);
+    await sync();
+    showActions('Merge undone', []);
+  }
+
+  return (
+    <View style={styles.row}>
+      <ThemedText type="small" style={styles.grow}>
+        {'Same as '}
+        <ThemedText
+          type="small"
+          role="link"
+          accessibilityLabel={`Open ${target.title}`}
+          style={{ color: theme.accent }}
+          onPress={() => router.push(`/task/${target.into}`)}>
+          “{target.title}”
+        </ThemedText>
+        ?
+        <ThemedText type="small" themeColor="textSecondary">
+          {sure}
+        </ThemedText>
+      </ThemedText>
+      {note || offline ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {note ?? OFFLINE_MESSAGE}
+        </ThemedText>
+      ) : null}
+      {offline ? null : (
+        <Pressable role="button" accessibilityLabel={`Merge into ${target.title}`} disabled={busy} onPress={() => void merge()}>
+          <ThemedText type="smallBold" style={{ color: theme.accent }}>
+            {busy ? 'Merging…' : 'Merge'}
+          </ThemedText>
+        </Pressable>
+      )}
+      <Pressable role="button" accessibilityLabel={`Not the same as ${target.title}`} onPress={() => void dismissSuggestion(change.id)}>
+        <ThemedText type="small" themeColor="textSecondary">
+          Not the same
+        </ThemedText>
+      </Pressable>
+    </View>
+  );
+}
+
+function KeepOrWaitingSuggestion({
+  change,
+  onValue,
+  onDeleted,
+}: {
+  change: AiChange;
+  onValue?: OnAiValue;
   onDeleted?: () => void;
 }) {
   const theme = useTheme();

@@ -92,6 +92,11 @@ export type Task = {
   inActiveProject?: boolean;
   /** Time was logged on it (S-19; set by the server): kept a year after completion, for estimates. */
   hasTime?: boolean;
+  /**
+   * The task this one was merged into (S-16; set by the server's merge only, never sent). Such a
+   * task is deleted, and the device keeps it so the kept task can name it as a source.
+   */
+  mergedInto?: string;
   /** Device time of capture (ISO). */
   capturedAt: string;
   /** Per field (server field names), the time of the edit that set it (ISO). */
@@ -191,6 +196,7 @@ export type TaskRow = {
   research_dismissed_at?: string | null;
   notes?: string | null;
   has_time?: boolean | null;
+  merged_into?: string | null;
   field_edited_at: Record<string, string> | null;
   field_source?: Record<string, Source> | null;
 };
@@ -235,6 +241,7 @@ export function taskFromRow(row: TaskRow): Task {
     researchDismissedAt: row.research_dismissed_at ?? null,
     notes: notesOf(row.notes),
     ...(row.has_time ? { hasTime: true } : {}),
+    ...(typeof row.merged_into === 'string' ? { mergedInto: row.merged_into } : {}),
     fieldEditedAt: row.field_edited_at ?? {},
     fieldSource: row.field_source ?? {},
   };
@@ -402,7 +409,7 @@ export const taskEntity: EntityDef<Task> = {
     'id, title, raw_input, due_date, due_time, important, urgent, start_date, start_time, duration_minutes, list_id, tag_ids, parent_id, checklist, keywords, ' +
     'completed_at, deleted_at, captured_at, board_status, reminders, repeat_rule, repeat_from, repeat_of, ' +
     'waiting_for, follow_up_on, follow_up_count, followed_up_on, meeting_note_id, source_quote, capture_kind, project_id, ' +
-    'completed_estimate_minutes, completed_estimate_source, stuck_decided_at, research_hint, research_dismissed_at, notes, has_time, field_edited_at, field_source, updated_at',
+    'completed_estimate_minutes, completed_estimate_source, stuck_decided_at, research_hint, research_dismissed_at, notes, has_time, merged_into, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => taskFromRow(row as TaskRow),
   fieldToKey: FIELD_TO_KEY,
   create(id, fields) {
@@ -598,9 +605,11 @@ export const taskEntity: EntityDef<Task> = {
         };
   },
   // Open tasks, plus those completed or deleted in the last 7 days (so an Undo still finds them),
-  // plus completed tasks with logged time from the last year (history for estimates, S-19).
+  // plus completed tasks with logged time from the last year (history for estimates, S-19),
+  // plus tasks merged into another (S-16): the kept task names them as its sources.
   keep(task, now) {
     if (isCurrentTask(task, now)) return true;
+    if (task.mergedInto) return true;
     return (
       task.hasTime === true &&
       task.deletedAt === null &&
@@ -612,7 +621,7 @@ export const taskEntity: EntityDef<Task> = {
     const since = new Date(now.getTime() - COMPLETED_KEPT_MS).toISOString();
     const timedSince = new Date(now.getTime() - TIMED_KEPT_MS).toISOString();
     return [
-      `deleted_at.is.null,deleted_at.gte.${since}`,
+      `deleted_at.is.null,deleted_at.gte.${since},merged_into.not.is.null`,
       `completed_at.is.null,completed_at.gte.${since},and(has_time.is.true,completed_at.gte.${timedSince})`,
     ];
   },

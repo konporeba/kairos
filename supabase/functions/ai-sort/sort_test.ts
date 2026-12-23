@@ -8,6 +8,7 @@ import {
   type Decision,
   DEFAULT_BAND,
   isTitleFix,
+  mergeAtFrom,
   mayHint,
   type SortDeps,
   sortOwnerTasks,
@@ -284,4 +285,109 @@ Deno.test('tasks waiting after failed attempts make the sweep fail visibly (revi
     detail: 'Sorted 0 of 0 tasks; 2 tasks waiting after failed attempts (retried daily)',
   });
   assert.deepEqual(sweepRun(report, 0), { status: 'ok', detail: 'Sorted 0 of 0 tasks' });
+});
+
+// --- S-16: duplicates -------------------------------------------------------------------------
+
+const shortlist = [
+  { id: 'task-old', title: 'Call Anna re the offer', notes_head: null, due_date: null },
+  { id: 'task-q1', title: 'Send Q1 report to Anna', notes_head: null, due_date: null },
+];
+
+function duplicateDeps(over: Partial<SortDeps> = {}, tasks: TaskRow[] = [task({ id: 'task-new', title: 'call Anna about the offer' })]) {
+  const warnings: string[] = [];
+  const made = fakeDeps(tasks, {
+    candidates: async (owner, taskId) => {
+      made.calls.push(['candidates', taskId]);
+      return shortlist;
+    },
+    matchDuplicate: async (input) => {
+      made.calls.push(['match', input.task.title, input.candidates.map((c) => c.id)]);
+      return { into: 'task-old', confidence: 0.92, model: 'claude-haiku-5-5' };
+    },
+    suggestMerge: async (owner, taskId, into, confidence) => {
+      made.calls.push(['suggestMerge', taskId, into, confidence]);
+    },
+    warn: (message) => warnings.push(message),
+    ...over,
+  });
+  return { ...made, warnings };
+}
+
+Deno.test('duplicates: a confident match on a first sort is suggested, after the sort writes', async () => {
+  const { deps, calls } = duplicateDeps();
+  const report = await sortOwnerTasks(deps, 'owner-1');
+  assert.equal(report.sorted, 1);
+  assert.deepEqual(calls.slice(1), [
+    ['candidates', 'task-new'],
+    ['match', 'call Anna about the offer', ['task-old', 'task-q1']],
+    ['apply', 'task-new', ['list_id:applied', 'keywords:applied']],
+    ['suggestMerge', 'task-new', 'task-old', 0.92],
+    ['finish', 'task-new', true],
+  ]);
+});
+
+Deno.test('duplicates: below the merge bar, or no match, nothing is suggested', async () => {
+  for (const [result, mergeAt] of [
+    [{ into: 'task-old', confidence: 0.79, model: 'm' }, undefined],
+    [{ into: 'task-old', confidence: 0.85, model: 'm' }, 0.86],
+    [{ into: null, confidence: 0, model: 'm' }, undefined],
+  ] as const) {
+    const { deps, calls } = duplicateDeps({
+      matchDuplicate: async () => result,
+      context: async () => ({ lists: [], tags: [], bands, mergeAt }),
+    });
+    await sortOwnerTasks(deps, 'owner-1');
+    assert.equal(calls.some((c) => c[0] === 'suggestMerge'), false, JSON.stringify(result));
+  }
+});
+
+Deno.test('duplicates: a match outside the shortlist, or the task itself, is ignored', async () => {
+  for (const into of ['task-elsewhere', 'task-new']) {
+    const { deps, calls } = duplicateDeps({ matchDuplicate: async () => ({ into, confidence: 0.99, model: 'm' }) });
+    await sortOwnerTasks(deps, 'owner-1');
+    assert.equal(calls.some((c) => c[0] === 'suggestMerge'), false, into);
+  }
+});
+
+Deno.test('duplicates: an empty shortlist never asks Claude', async () => {
+  const { deps, calls } = duplicateDeps({ candidates: async () => [] });
+  await sortOwnerTasks(deps, 'owner-1');
+  assert.equal(calls.some((c) => c[0] === 'match'), false);
+});
+
+Deno.test('duplicates: re-sorts, subtasks, repeat copies and done tasks are not checked', async () => {
+  const cases: [Partial<TaskRow>, boolean][] = [
+    [{ ai_sorted_at: CAPTURED }, false],
+    [{ parent_id: 'task-parent' }, false],
+    [{ repeat_of: 'task-series' }, false],
+    [{ completed_at: CAPTURED }, false],
+  ];
+  for (const [over] of cases) {
+    const { deps, calls } = duplicateDeps({}, [task({ id: 'task-new', ...over })]);
+    await sortOwnerTasks(deps, 'owner-1');
+    assert.equal(calls.some((c) => c[0] === 'candidates'), false, JSON.stringify(over));
+  }
+  const { deps, calls } = duplicateDeps();
+  await sortOwnerTasks(deps, 'owner-1', { force: true });
+  assert.equal(calls.some((c) => c[0] === 'candidates'), false, 'force');
+});
+
+Deno.test('duplicates: a failing check or suggestion never fails the sort', async () => {
+  for (const over of [
+    { candidates: async () => { throw new Error('rpc down'); } },
+    { matchDuplicate: async () => { throw new ProviderError('claude', 'Claude rate limited (HTTP 429)', 429); } },
+    { suggestMerge: async () => { throw new Error('suggest merge: task is not open'); } },
+  ] as Partial<SortDeps>[]) {
+    const { deps, calls, warnings } = duplicateDeps(over);
+    const report = await sortOwnerTasks(deps, 'owner-1');
+    assert.deepEqual([report.sorted, report.failed], [1, 0]);
+    assert.deepEqual(calls.at(-1), ['finish', 'task-new', true]);
+    assert.equal(warnings.length, 1);
+  }
+});
+
+Deno.test('duplicates: the merge bar comes from the merge group, 0.80 by default', () => {
+  assert.equal(mergeAtFrom([]), 0.8);
+  assert.equal(mergeAtFrom([{ field_group: 'list', suggest_at: '0.5' }, { field_group: 'merge', suggest_at: '0.83' }]), 0.83);
 });

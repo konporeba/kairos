@@ -36,8 +36,11 @@ const GROUP_LABELS: Record<string, string> = {
 /** The groups whose bars learning moves, in screen order. */
 export const LEARNED_GROUPS = Object.keys(GROUP_LABELS);
 
+/** S-16: the merge bar moves too (shown in its moves), but a merge is only ever suggested. */
+const OTHER_LABELS: Record<string, string> = { merge: 'Duplicates' };
+
 export function groupLabel(group: string): string {
-  return GROUP_LABELS[group] ?? group;
+  return GROUP_LABELS[group] ?? OTHER_LABELS[group] ?? group;
 }
 
 /** Default bars for groups without a stored row (the server's defaults). */

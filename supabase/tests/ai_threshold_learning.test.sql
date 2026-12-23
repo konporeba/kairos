@@ -15,8 +15,8 @@ select ok(not has_function_privilege('authenticated', 'public.adjust_ai_threshol
 
 -- Nothing decided yet: no move, default rows created.
 select is((select count(*)::int from public.adjust_ai_thresholds('11111111-1111-4111-8111-111111111111')), 0, 'no outcomes, no move');
-select is((select count(*)::int from public.ai_thresholds where owner_id = '11111111-1111-4111-8111-111111111111'), 4,
-  'a row per learnable field group');
+select is((select count(*)::int from public.ai_thresholds where owner_id = '11111111-1111-4111-8111-111111111111'), 5,
+  'a row per learnable field group (S-16 added merge)');
 
 -- Two undone list changes: not enough.
 insert into public.ai_changes (owner_id, row_id, field, before, after, confidence, kind, status, created_at)

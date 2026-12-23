@@ -58,7 +58,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-13 | email-capture                | turn starred, labelled or forwarded emails into linked tasks           | S-04           | FR-003                           | dropped  |
 | S-14 | photo-capture                | capture a photo or screenshot with a note and get a task from it       | S-04           | FR-005                           | done        |
 | S-15 | notes-and-attachments        | add notes and attachments to a task                                   | S-02           | FR-013                           | done |
-| S-16 | duplicate-merge-suggestions  | confirm AI-suggested merges of the same item from different sources    | S-12, S-14     | FR-006                           | proposed |
+| S-16 | duplicate-merge-suggestions  | confirm AI-suggested merges of the same item from different sources    | S-12, S-14     | FR-006                           | in-progress |
 | S-17 | chat-with-tasks              | chat with tasks to ask and change things, also from inside a task      | S-04           | FR-010, FR-038                   | done        |
 | S-18 | ai-tool-access               | let the owner's AI tools read, create, update, complete and plan tasks | S-04           | FR-008                           | done        |
 | S-19 | learned-estimates            | time a task and see estimates improve from real durations              | S-05           | FR-016, FR-026                   | done        |
@@ -338,7 +338,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Only meaningful once at least two automatic sources exist; a wrong silent merge would break the "nothing lost" guardrail.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-17: Chat with tasks
 

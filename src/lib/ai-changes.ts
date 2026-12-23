@@ -116,9 +116,27 @@ export function isCreated(change: Pick<AiChange, 'field'>): boolean {
   return change.field === CREATED_FIELD;
 }
 
-/** A suggestion with its own chip (not "field: value · Accept"). */
+/**
+ * A duplicate (S-16): the AI thinks this task is the same item as an open one (`after` names
+ * it: { into, title }). Only the server merges (public.merge_tasks); accepting it as a field
+ * would write nothing. "Not the same" dismisses it, and the pair is never suggested again.
+ */
+export const MERGE_FIELD = 'merge';
+
+/** The task a merge suggestion points at, read leniently; null when `after` has no id. */
+export function mergeTarget(change: Pick<AiChange, 'field' | 'after'>): { into: string; title: string } | null {
+  if (change.field !== MERGE_FIELD || typeof change.after !== 'object' || change.after === null) return null;
+  const { into, title } = change.after as { into?: unknown; title?: unknown };
+  if (typeof into !== 'string' || !into) return null;
+  return { into, title: typeof title === 'string' && title.trim() ? title : 'another task' };
+}
+
+/**
+ * A suggestion with its own chip (not "field: value · Accept"): a meeting's keep? and waiting
+ * for? (S-12), and a duplicate's merge (S-16).
+ */
 export function isMeetingSuggestion(change: Pick<AiChange, 'field' | 'kind'>): boolean {
-  return change.kind === 'suggested' && (change.field === KEEP_FIELD || change.field === 'waiting_for');
+  return change.kind === 'suggested' && (change.field === KEEP_FIELD || change.field === 'waiting_for' || change.field === MERGE_FIELD);
 }
 
 /** The person a waiting-for suggestion names, or null ("Someone else's?"). */
@@ -163,6 +181,7 @@ const FIELD_LABELS: Record<string, string> = {
   keep: 'Keep',
   waiting_for: 'Waiting for',
   notes: 'Notes',
+  merge: 'Same as',
 };
 
 export function fieldLabel(field: string): string {
@@ -307,10 +326,16 @@ export function aiFieldsOf(task: Task, changes: AiChange[]): Map<string, AiChang
  * Whether a suggestion still fits its task: the field still shows the value it was made
  * against (review F2). The server closes stale ones too; this covers edits not yet synced.
  */
-export function suggestionFresh(change: AiChange, task: Task | undefined): boolean {
+export function suggestionFresh(change: AiChange, task: Task | undefined, taskById?: (id: string) => Task | undefined): boolean {
   if (task === undefined || task.deletedAt) return false;
   // "Keep?" is about the task itself: open while it is live.
   if (change.field === KEEP_FIELD) return true;
+  // "Same as …?" while both tasks are live and open (the other one may not be on this device).
+  if (change.field === MERGE_FIELD) {
+    const target = mergeTarget(change);
+    const other = target ? taskById?.(target.into) : undefined;
+    return target !== null && !task.completedAt && (other === undefined ? taskById === undefined : !other.deletedAt && !other.completedAt);
+  }
   return sameValue(taskValue(task, change.field), change.before);
 }
 
@@ -318,7 +343,7 @@ export function suggestionFresh(change: AiChange, task: Task | undefined): boole
 export function pendingSuggestions(changes: AiChange[], tasks: Task[]): AiChange[] {
   const byId = new Map(tasks.map((t) => [t.id, t]));
   return changes
-    .filter((c) => c.kind === 'suggested' && c.status === 'active' && suggestionFresh(c, byId.get(c.rowId)))
+    .filter((c) => c.kind === 'suggested' && c.status === 'active' && suggestionFresh(c, byId.get(c.rowId), (id) => byId.get(id)))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || (a.id < b.id ? -1 : 1));
 }
 

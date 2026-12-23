@@ -35,7 +35,7 @@ import {
 } from '@/lib/habits';
 import { type SettingFields, type Settings, settingsOf } from '@/lib/settings';
 import type { Declined } from '@/lib/ai-preview';
-import { acceptedValue, type AiChange, canUndo, isCreated, KEEP_FIELD, suggestionFresh, withDeletedSubtasks } from '@/lib/ai-changes';
+import { acceptedValue, type AiChange, canUndo, isCreated, KEEP_FIELD, MERGE_FIELD, suggestionFresh, withDeletedSubtasks } from '@/lib/ai-changes';
 import { type Ignore, parseCapture } from '@/lib/capture-parser';
 import { photoCaptureTitle, photosToRead } from '@/lib/photo-capture';
 import { ATTACHMENT_NAME_MAX, type AttachmentFields, type TaskAttachment } from '@/lib/attachments';
@@ -1304,6 +1304,8 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       await ready;
       const change = visible.ai_change.find((c) => c.id === changeId);
       if (!change || change.kind !== 'suggested' || change.status !== 'active') return false;
+      // A duplicate is merged on the server only (merge-api.ts): accepting it here would write nothing.
+      if (change.field === MERGE_FIELD) return false;
       const target = visible.task.find((t) => t.id === change.rowId);
       // The field moved on since the AI suggested this: accepting would undo that edit. The
       // server closes it as superseded; the device already hides it.
@@ -1338,7 +1340,10 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     /** Dismisses every open suggestion on a task. */
     async dismissSuggestionsFor(taskId: string): Promise<void> {
       await ready;
-      const open = visible.ai_change.filter((c) => c.rowId === taskId && c.kind === 'suggested' && c.status === 'active');
+      // Not a duplicate's "Same as …?": dismissing it means "Not the same" for good, so only its own button does.
+      const open = visible.ai_change.filter(
+        (c) => c.rowId === taskId && c.kind === 'suggested' && c.status === 'active' && c.field !== MERGE_FIELD,
+      );
       for (const c of open) await aiChange(c.id, 'dismissed');
     },
 
