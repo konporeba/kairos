@@ -3,7 +3,7 @@ project: "Task Manager"
 version: 1
 status: active
 created: 2026-12-13
-updated: 2026-12-22
+updated: 2026-12-23
 prd_version: 1
 main_goal: quality
 top_blocker: none
@@ -59,7 +59,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-14 | photo-capture                | capture a photo or screenshot with a note and get a task from it       | S-04           | FR-005                           | proposed |
 | S-15 | notes-and-attachments        | add notes and attachments to a task                                   | S-02           | FR-013                           | proposed |
 | S-16 | duplicate-merge-suggestions  | confirm AI-suggested merges of the same item from different sources    | S-13           | FR-006                           | proposed |
-| S-17 | chat-with-tasks              | chat with tasks to ask and change things, also from inside a task      | S-04           | FR-010, FR-038                   | proposed |
+| S-17 | chat-with-tasks              | chat with tasks to ask and change things, also from inside a task      | S-04           | FR-010, FR-038                   | done        |
 | S-18 | ai-tool-access               | let the owner's AI tools read, create, update, complete and plan tasks | S-04           | FR-008                           | in-progress |
 | S-19 | learned-estimates            | time a task and see estimates improve from real durations              | S-05           | FR-016, FR-026                   | done        |
 | S-20 | ready-by-forecast            | get a ready-by date range with confidence and copy it for a client     | S-19           | FR-025                           | done |
@@ -350,7 +350,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Changes made through chat go through the same change log and undo as S-04; ambiguous references must trigger a question, not a guess.
-- **Status:** proposed
+- **Status:** done
 
 ### S-18: AI tool access
 
@@ -586,3 +586,4 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **S-28: user can get the top 3 researched options, near their home location, for a task that needs outside information, or request research on any task.** — Archived 2026-12-22 → `context/archive/2026-12-22-local-recommendations/`. Lesson: —.
 - **S-29: user can pick from proposed product options (price, shop, reviews, link) for a purchase task and complete the order themselves.** — Archived 2026-12-22 with `local-recommendations` (built together) → `context/archive/2026-12-22-local-recommendations/`. Lesson: —.
 - **S-23: user can search all tasks.** — Archived 2026-12-22 → `context/archive/2026-12-22-task-search/`. Lesson: —.
+- **S-17: user can chat with their tasks — ask questions and request changes to one task or a group — including from inside a task with its research results in context.** — Archived 2026-12-23 → `context/archive/2026-12-23-chat-with-tasks/`. Lesson: —.
