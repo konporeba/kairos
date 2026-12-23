@@ -67,7 +67,7 @@ export async function processReading(deps: HandleDeps, reading: ReadingRow): Pro
     const result = await deps.read({
       image,
       mediaType: ctx.photo.mimeType as ReadPhotoInput['mediaType'],
-      note: reading.mode === 'new' ? ctx.task.rawInput : ctx.task.title,
+      note: reading.mode === 'new' ? ownerNote(ctx.task.rawInput) : ctx.task.title,
       mode: reading.mode,
       today: ctx.today,
       existing: { title: ctx.task.title, subtasks: ctx.task.subtasks },
@@ -102,6 +102,14 @@ export async function processReading(deps: HandleDeps, reading: ReadingRow): Pro
     }
   }
   return outcome;
+}
+
+/** The app's stand-in title for a photo captured without a note (photoCaptureTitle in src/lib/photo-capture.ts). */
+const PLACEHOLDER = /^Photo from \d{1,2} \p{L}{3,5}\.?$/u;
+
+/** What the owner typed with a new photo: nothing when the capture holds only the stand-in title. */
+export function ownerNote(rawInput: string): string {
+  return PLACEHOLDER.test(rawInput.trim()) ? '' : rawInput;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

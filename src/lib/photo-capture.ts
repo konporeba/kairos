@@ -8,6 +8,16 @@ import type { ReadMode } from '@/lib/attachments';
 export const READABLE_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
 
 export const NOT_READABLE_MESSAGE = 'Only JPEG, PNG and WebP photos can be read.';
+/** The largest photo the server reads (MAX_IMAGE_BYTES in supabase/functions/_shared/image.ts). */
+export const MAX_READ_BYTES = 4 * 1024 * 1024;
+export const TOO_LARGE_TO_READ_MESSAGE = 'This photo is too large to read (over 4 MB). Try a smaller one or a screenshot.';
+
+/** Why a prepared photo can't be read, or null when it can. */
+export function readProblem(mimeType: string, sizeBytes: number): string | null {
+  if (!canReadPhoto(mimeType)) return NOT_READABLE_MESSAGE;
+  if (sizeBytes > MAX_READ_BYTES) return TOO_LARGE_TO_READ_MESSAGE;
+  return null;
+}
 
 export function canReadPhoto(mimeType: string): boolean {
   return READABLE_TYPES.includes(mimeType);

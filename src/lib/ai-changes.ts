@@ -169,6 +169,19 @@ export function fieldLabel(field: string): string {
   return FIELD_LABELS[field] ?? field;
 }
 
+/**
+ * The text a notes change added at the end, when it only appended (a photo reading, S-14), or null.
+ * Before and after then start with the same owner text, so "before → after" would look unchanged.
+ */
+export function appendedNotes(field: string, before: unknown, after: unknown): string | null {
+  if (field !== 'notes' || typeof after !== 'string') return null;
+  const old = typeof before === 'string' ? before : '';
+  if (!old.trim() || after.length <= old.length || !after.startsWith(old)) return null;
+  const added = after.slice(old.length).replace(/\s+/g, ' ').trim();
+  if (!added) return null;
+  return `added “${added.length > 80 ? `${added.slice(0, 80).trimEnd()}…` : added}”`;
+}
+
 /** A logged value as the owner reads it: list and tag names, not ids. */
 export function describeValue(
   field: string,

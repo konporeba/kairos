@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 import { ProviderError } from '../_shared/jev.ts';
-import { cronCaller, FAILURES, handleReading, type HandleDeps, type JobRun, processReading, type ReadingContext, type ReadingRow, sweep } from './handler.ts';
+import { cronCaller, FAILURES, handleReading, type HandleDeps, type JobRun, ownerNote, processReading, type ReadingContext, type ReadingRow, sweep } from './handler.ts';
 import { NOTHING_TO_READ, TOO_LARGE, UnreadableError } from './read.ts';
 
 const OWNER = '14300000-0000-4000-8000-000000000001';
@@ -66,6 +66,14 @@ Deno.test('the note is the capture text for a new photo, the title for an added 
   assert.equal((calls.read[0] as { note: string }).note, 'fix bike ~home');
   assert.equal((calls.read[1] as { note: string; mode: string }).note, 'Fix the bike');
   assert.equal((calls.read[1] as { mode: string }).mode, 'add');
+});
+
+Deno.test('a new photo captured without a note sends no note, not the stand-in title', async () => {
+  const { deps, calls } = fakeDeps({ load: async () => ({ ...CTX, task: { title: 'Photo from 23 Dec', rawInput: 'Photo from 23 Dec', subtasks: [] } }) });
+  await processReading(deps, ROW);
+  assert.equal((calls.read[0] as { note: string }).note, '');
+  assert.equal(ownerNote('Photo from 5 Sept'), '');
+  assert.equal(ownerNote('Photo from the dentist'), 'Photo from the dentist');
 });
 
 Deno.test('a provider failure with an attempt left gives the reading back for the sweep', async () => {

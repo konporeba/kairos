@@ -5,7 +5,7 @@
 -- a fresh photo capture's reading; F8 still refuses the AI's notes everywhere else.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(39);
 
 insert into auth.users (id, aud, role, email) values
   ('14200000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'apply-photo@example.com');
@@ -229,6 +229,26 @@ select results_eq(
   $$ select id from public.claim_ai_sort('14200000-0000-4000-8000-000000000001', array['e1420000-0000-4000-8000-000000000023']::uuid[], false, 20) $$,
   $$ values ('e1420000-0000-4000-8000-000000000023'::uuid) $$,
   'other captures are sorted as before');
+
+-- Review fix F1: a photo capture with no reading waits 30 minutes from reaching the server, not a day.
+select pg_temp.task('e1420000-0000-4000-8000-000000000025', 'photo never attached', '{"capture_kind": "photo"}');
+select pg_temp.task('e1420000-0000-4000-8000-000000000026', 'photo still uploading', '{"capture_kind": "photo"}');
+select pg_temp.task('e1420000-0000-4000-8000-000000000027', 'slow reading', '{"capture_kind": "photo"}');
+create temp table r3_ as select pg_temp.photo('e1420000-0000-4000-8000-000000000027', 's7.jpg', 'new') as s7;
+reset role;
+update public.tasks set created_at = now() - interval '31 minutes'
+  where id in ('e1420000-0000-4000-8000-000000000025', 'e1420000-0000-4000-8000-000000000027');
+
+select is_empty(
+  $$ select 1 from public.claim_ai_sort('14200000-0000-4000-8000-000000000001', array['e1420000-0000-4000-8000-000000000026']::uuid[], false, 20) $$,
+  'a fresh photo capture with no reading yet waits for its upload');
+select results_eq(
+  $$ select id from public.claim_ai_sort('14200000-0000-4000-8000-000000000001', array['e1420000-0000-4000-8000-000000000025']::uuid[], false, 20) $$,
+  $$ values ('e1420000-0000-4000-8000-000000000025'::uuid) $$,
+  'and is sorted 30 minutes after reaching the server if no reading came');
+select is_empty(
+  $$ select 1 from public.claim_ai_sort('14200000-0000-4000-8000-000000000001', array['e1420000-0000-4000-8000-000000000027']::uuid[], false, 20) $$,
+  'a queued reading still holds the sort past 30 minutes');
 
 select * from finish();
 rollback;

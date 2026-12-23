@@ -49,6 +49,12 @@ export class UnreadableError extends Error {}
 export const NOTHING_TO_READ = 'Nothing to read in the photo.';
 export const TOO_LARGE = 'The photo is too large to read.';
 export const NOT_AN_IMAGE = 'Only JPEG, PNG and WebP photos can be read.';
+export const REJECTED = "The AI couldn't open this photo.";
+
+/** Statuses that mean Claude refused this request itself (not an outage): reading again won't help. */
+function rejectsThePhoto(status: number | undefined): boolean {
+  return status !== undefined && status >= 400 && status < 500 && ![401, 403, 408, 409, 429].includes(status);
+}
 
 /** Why a stored photo can't be sent for reading, or null when it can. */
 export function photoProblem(mediaType: unknown, sizeBytes: number): string | null {
@@ -210,7 +216,9 @@ export async function readPhoto(client: Anthropic, input: ReadPhotoInput): Promi
       { timeout: READ_TIMEOUT_MS, maxRetries: 0 },
     );
   } catch (error) {
-    throw claudeError(error);
+    const failure = claudeError(error);
+    if (rejectsThePhoto(failure.status)) throw new UnreadableError(REJECTED);
+    throw failure;
   }
   if (response.stop_reason === 'refusal') throw new UnreadableError(NOTHING_TO_READ);
   if (response.parsed_output === null) throw new ProviderError('claude', 'Claude reply could not be read');

@@ -14,6 +14,7 @@ import {
   readPhoto,
   READ_TIMEOUT_MS,
   readTime,
+  REJECTED,
   systemFor,
   TOO_LARGE,
   UnreadableError,
@@ -131,6 +132,13 @@ Deno.test('readPhoto: a refusal is unreadable, an unparsed reply or an API error
   await assert.rejects(readPhoto(fake(() => ({ stop_reason: 'refusal', model: 'm', parsed_output: null })).client, input), UnreadableError);
   await assert.rejects(readPhoto(fake(() => ({ stop_reason: 'end_turn', model: 'm', parsed_output: null })).client, input), ProviderError);
   await assert.rejects(readPhoto(fake(() => { throw new Error('boom'); }).client, input), ProviderError);
+});
+
+Deno.test('readPhoto: a request Claude rejects (4xx) is unreadable; auth, rate limits and outages stay retryable', async () => {
+  const status = (code: number) => fake(() => { throw new ProviderError('claude', `HTTP ${code}`, code); }).client;
+  await assert.rejects(readPhoto(status(400), input), new UnreadableError(REJECTED));
+  await assert.rejects(readPhoto(status(413), input), UnreadableError);
+  for (const code of [401, 403, 429, 500, 529]) await assert.rejects(readPhoto(status(code), input), ProviderError, `HTTP ${code}`);
 });
 
 Deno.test('readPhoto refuses a bad image before calling Claude', async () => {

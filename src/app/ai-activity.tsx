@@ -14,6 +14,7 @@ import {
   agentBatch,
   agentSummary,
   type AiChange,
+  appendedNotes,
   canUndo,
   describeValue,
   fieldLabel,
@@ -83,7 +84,9 @@ export default function AiActivityScreen() {
   };
   /** One logged change as a line: a created task by its title, a field as before → after. */
   const lineOf = (c: AiChange) =>
-    isCreated(c) ? `Task: ${value(c, c.after)}` : `${fieldLabel(c.field)}: ${value(c, c.before)} → ${value(c, c.after)}`;
+    isCreated(c)
+      ? `Task: ${value(c, c.after)}`
+      : `${fieldLabel(c.field)}: ${appendedNotes(c.field, c.before, c.after) ?? `${value(c, c.before)} → ${value(c, c.after)}`}`;
   /** A line of an AI tool's call (S-18): it spans tasks, so each line names its task. */
   const agentLineOf = (c: AiChange) => (isCreated(c) ? `Created ${value(c, c.after)}` : `${titleOf(c)} · ${lineOf(c)}`);
   /** Undo or why not, for one logged change. */

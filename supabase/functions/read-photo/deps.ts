@@ -9,6 +9,8 @@ import { createClaude } from '../_shared/claude.ts';
 import { today } from '../_shared/http.ts';
 import { toBase64 } from '../_shared/image.ts';
 import type { HandleDeps, ReadingRow } from './handler.ts';
+
+const DOWNLOAD_TIMEOUT_MS = 20_000;
 import { readPhoto } from './read.ts';
 
 const READING_COLUMNS = 'id,owner_id,task_id,attachment_id,mode,attempt';
@@ -47,7 +49,13 @@ export function deps(db: SupabaseClient): HandleDeps {
       };
     },
     async download(filePath) {
-      const { data, error } = await db.storage.from('attachments').download(filePath);
+      // A hung download must not hold the reading until the wall clock: give up after 20 s (retried).
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('download photo: timed out')), DOWNLOAD_TIMEOUT_MS);
+      });
+      const { data, error } = await Promise.race([db.storage.from('attachments').download(filePath), timeout])
+        .finally(() => clearTimeout(timer));
       if (error || !data) throw new Error(`download photo: ${error?.message ?? 'no data'}`);
       return toBase64(new Uint8Array(await data.arrayBuffer()));
     },

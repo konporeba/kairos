@@ -12,7 +12,7 @@ import { type PickedAsset, PREPARE_MESSAGE, prepareAttachment } from '@/lib/atta
 import { deviceQueueStore } from '@/lib/attachment-queue';
 import { type AttachmentQueue, createAttachmentQueue, type QueuedAttachment } from '@/lib/attachment-queue-core';
 import { attachmentsOf, type ReadMode } from '@/lib/attachments';
-import { canReadPhoto, NOT_READABLE_MESSAGE } from '@/lib/photo-capture';
+import { readProblem } from '@/lib/photo-capture';
 import { onSignOut, useOwnerId } from '@/lib/session';
 import { randomUuid } from '@/lib/uuid';
 
@@ -81,8 +81,7 @@ type Prepared = Extract<Awaited<ReturnType<typeof prepareAttachment>>, { ok: tru
 async function preparePhoto(asset: PickedAsset): Promise<Prepared | string> {
   const prepared = await prepareAttachment(asset, { compressImage, readBlob });
   if (!prepared.ok) return PREPARE_MESSAGE[prepared.reason];
-  if (!canReadPhoto(prepared.mimeType)) return NOT_READABLE_MESSAGE;
-  return prepared;
+  return readProblem(prepared.mimeType, prepared.sizeBytes) ?? prepared;
 }
 
 export type PhotoCaptureResult =

@@ -1,5 +1,5 @@
 // S-18: connected AI tools on Account, and how AI tool calls read in AI activity.
-import { agentBatch, agentSummary, type AiChange, canUndo, describeValue, fieldLabel, isAgentGroup, recentApplied, undoNote, withDeletedSubtasks } from '@/lib/ai-changes';
+import { agentBatch, agentSummary, type AiChange, appendedNotes, canUndo, describeValue, fieldLabel, isAgentGroup, recentApplied, undoNote, withDeletedSubtasks } from '@/lib/ai-changes';
 import { mcpUrl, mergeTools } from '@/lib/agent-tools';
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/supabase-env', () => ({ supabaseEnv: () => ({ url: 'https://abc.supabase.co/', anonKey: 'k' }) }));
@@ -92,6 +92,10 @@ describe('AI tool calls in AI activity', () => {
   it('shows a notes change as the start of the text (S-15)', () => {
     expect(fieldLabel('notes')).toBe('Notes');
     expect(describeValue('notes', '', [], [])).toBe('No notes');
+    expect(appendedNotes('notes', 'Ask about the warranty', 'Ask about the warranty\n\nInvoice 42, due 5 Jan')).toBe('added “Invoice 42, due 5 Jan”');
+    expect(appendedNotes('notes', '', 'New text')).toBeNull();
+    expect(appendedNotes('notes', 'Old', 'Rewritten')).toBeNull();
+    expect(appendedNotes('title', 'a', 'ab')).toBeNull();
     expect(describeValue('notes', 'Bring\n the invoice', [], [])).toBe('“Bring the invoice”');
     const long = describeValue('notes', 'a'.repeat(200), [], []);
     expect(long).toBe(`“${'a'.repeat(80)}…”`);

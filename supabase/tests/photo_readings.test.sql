@@ -5,7 +5,7 @@
 -- sweep job reports missing set-up.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(39);
 
 insert into auth.users (id, aud, role, email) values
   ('14100000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'photo-owner@example.com'),
@@ -170,6 +170,37 @@ select results_eq(
   $$ select status, detail from public.job_runs where job_name = 'photo-reading' and owner_id = '14100000-0000-4000-8000-000000000001' $$,
   $$ values ('failed', 'Not set up: Vault secrets kairos_read_photo_url and kairos_cron_secret are missing') $$,
   'missing Vault secrets give a failed run');
+
+-- --- Review fix F2: a reading whose changes were written is closed as done -----------------------
+
+update public.photo_readings set status = 'running', attempt = 2, error = null, claimed_at = now() - interval '4 minutes'
+  where id = (select one from r_);
+insert into public.ai_changes (owner_id, row_id, field, before, after, kind, batch_id)
+select owner_id, task_id, 'title', '"a"', '"b"', 'applied', id from public.photo_readings where id = (select one from r_);
+select public.claim_photo_reading(null, true);
+select results_eq(
+  $$ select status, error from public.photo_readings where id = (select one from r_) $$,
+  $$ values ('done', null::text) $$,
+  'the sweep closes a stuck reading as done when its changes were written, not failed');
+update public.photo_readings set status = 'queued', attempt = 0 where id = (select one from r_);
+select is_empty($$ select 1 from public.claim_photo_reading((select one from r_), false) $$,
+  'a reading whose changes were written is not read again');
+select is((select status from public.photo_readings where id = (select one from r_)), 'done',
+  'it is closed as done instead');
+
+-- --- Review fix F7: guards at the table and at the queue ----------------------------------------
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"14100000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+select pg_temp.attach('a1410000-0000-4000-8000-000000000007', 'e1410000-0000-4000-8000-000000000002', 'p7.jpg', 'image/jpeg', 'new');
+select is((select mode from public.photo_readings where attachment_id = 'a1410000-0000-4000-8000-000000000007'), 'add',
+  'a new reading on a task not captured as a photo is queued as add, so it never touches the title');
+reset role;
+select throws_ok(
+  $$ insert into public.task_attachments (id, owner_id, task_id, file_path, name, mime_type, size_bytes, read_mode)
+     values ('a1410000-0000-4000-8000-000000000008', '14100000-0000-4000-8000-000000000001', 'e1410000-0000-4000-8000-000000000002',
+             '14100000-0000-4000-8000-000000000001/d.pdf', 'd.pdf', 'application/pdf', 10, 'add') $$,
+  '23514', null, 'the table refuses read_mode on a non-image, whoever writes it');
 
 select * from finish();
 rollback;

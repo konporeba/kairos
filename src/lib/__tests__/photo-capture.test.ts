@@ -9,6 +9,10 @@ import {
   photoReadingOf,
   photosToRead,
   readingView,
+  readProblem,
+  MAX_READ_BYTES,
+  NOT_READABLE_MESSAGE,
+  TOO_LARGE_TO_READ_MESSAGE,
 } from '@/lib/photo-capture';
 import { type Task, taskEntity } from '@/lib/tasks';
 
@@ -101,5 +105,13 @@ describe('photo labels and fields (S-14)', () => {
   it('an attachment keeps its read mode', () => {
     expect(attachmentEntity.create('a1', { task_id: 't1', file_path: 'o/a1', name: 'a.jpg', mime_type: 'image/jpeg', size_bytes: 10, read_mode: 'new' })).toMatchObject({ readMode: 'new' });
     expect(attachmentEntity.create('a1', { task_id: 't1', file_path: 'o/a1', name: 'a.jpg', mime_type: 'image/jpeg', size_bytes: 10 })).toMatchObject({ readMode: null });
+  });
+});
+
+describe('which photos can be read (S-14)', () => {
+  it('refuses a non-readable type, and one over the server\'s 4 MB limit, before saving', () => {
+    expect(readProblem('image/jpeg', MAX_READ_BYTES)).toBeNull();
+    expect(readProblem('image/gif', 1000)).toBe(NOT_READABLE_MESSAGE);
+    expect(readProblem('image/png', MAX_READ_BYTES + 1)).toBe(TOO_LARGE_TO_READ_MESSAGE);
   });
 });

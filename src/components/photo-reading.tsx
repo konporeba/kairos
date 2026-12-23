@@ -22,7 +22,8 @@ export function PhotoReadingState({ taskId }: { taskId: string }) {
   const [reading, setReading] = useState<{ taskId: string; value: PhotoReading | null } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [pollUntil, setPollUntil] = useState(() => Date.now() + READING_POLL_FOR_MS);
+  // Bumped by Try again to start a fresh polling window.
+  const [pollRound, setPollRound] = useState(0);
   const [stalled, setStalled] = useState(false);
   const mine = reading?.taskId === taskId ? reading.value : null;
   const wasActive = useRef(false);
@@ -47,21 +48,21 @@ export function PhotoReadingState({ taskId }: { taskId: string }) {
     };
   }, [taskId, queuedCount, attachmentCount]);
 
-  // While the reading is queued or running: ask again every few seconds, for up to 3 minutes.
+  // While the reading is queued or running: ask again every few seconds, for up to 3 minutes from
+  // when it became active (not from when the screen opened: the upload may finish much later).
   const active = isReadingActive(mine);
   useEffect(() => {
     if (!active) return;
-    const left = Math.max(pollUntil - Date.now(), 0);
     const timer = setInterval(() => void reload(), READING_POLL_MS);
     const stop = setTimeout(() => {
       clearInterval(timer);
       setStalled(true);
-    }, left);
+    }, READING_POLL_FOR_MS);
     return () => {
       clearInterval(timer);
       clearTimeout(stop);
     };
-  }, [active, pollUntil, reload]);
+  }, [active, pollRound, reload]);
 
   // A reading that just finished changed the task on the server: bring it down.
   useEffect(() => {
@@ -79,7 +80,7 @@ export function PhotoReadingState({ taskId }: { taskId: string }) {
     try {
       const refused = await retryPhotoReading(mine);
       if (refused) return setMessage(refused);
-      setPollUntil(Date.now() + READING_POLL_FOR_MS);
+      setPollRound((round) => round + 1);
       setStalled(false);
       await reload();
     } finally {
