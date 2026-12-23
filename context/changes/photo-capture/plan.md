@@ -440,17 +440,17 @@ All migrations are additive: two nullable columns, a new table, and redefined fu
 
 #### Automated
 
-- [x] 3.1 Jest passes for capture, queue, reading state and labels
-- [x] 3.2 Typecheck and lint pass
-- [x] 3.3 Web build passes
+- [x] 3.1 Jest passes for capture, queue, reading state and labels — b49e90c
+- [x] 3.2 Typecheck and lint pass — b49e90c
+- [x] 3.3 Web build passes — b49e90c
 
 #### Manual
 
-- [x] 3.4 Add photo with a note lands as one undoable batch
-- [x] 3.5 No-note capture gets a placeholder, then the reading's title
-- [x] 3.6 Read a photo on an open task only adds
-- [x] 3.7 Offline capture reads after reconnecting
-- [x] 3.8 Unreadable photo shows failure and Try again works
+- [x] 3.4 Add photo with a note lands as one undoable batch — b49e90c
+- [x] 3.5 No-note capture gets a placeholder, then the reading's title — b49e90c
+- [x] 3.6 Read a photo on an open task only adds — b49e90c
+- [x] 3.7 Offline capture reads after reconnecting — b49e90c
+- [x] 3.8 Unreadable photo shows failure and Try again works — b49e90c
 
 ### Phase 4: Production and Docs
 
