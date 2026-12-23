@@ -39,6 +39,7 @@ The owner can track habits with check-ins and streaks (FR-015). A habit can run 
 - No rolling 7-day windows. Weekly habits use Mon–Sun weeks.
 - Simultaneous offline counter taps on two devices are not added together. The later write wins (see Critical Implementation Details).
 - No hard delete. A deleted habit is soft-deleted and hidden.
+- No schedule history past the newest 100 entries per habit (review F7). Beyond that, the oldest entries are dropped: the habit's start moves forward, older days are judged by the oldest remaining entry, and check-ins before the new start are refused. It takes over 100 schedule, target or archive edits on one habit.
 
 ## Implementation Approach
 
@@ -329,6 +330,22 @@ Streaks are computed on the device over every check-in of a habit: about 365 a y
 ## Migration Notes
 
 Both migrations only add things, except that `public.apply_changes` and `jobs.reminders_due` are redefined. Each must copy the latest definition (`20270117100000_task_attachments.sql` and `20270101100000_wrap_up_push.sql`) and add only the habit cases. No existing data changes.
+
+## Addendum: implementation review fixes (2026-12-23)
+
+From `reviews/impl-review.md`, all applied after the release, in migration `20270120090000_habit_review_fixes.sql` and the device rules:
+
+- **F1 — check-in window slack.** The server accepts a check-in from its edit day −8 to +1, judged in the owner's time zone. The device still offers only today and the 7 days before, by its own clock. The day of slack covers a device whose clock is in another time zone from the owner's setting.
+- **F2 — the target is dated too.** Each schedule entry carries its own `target`. A target edit starts an entry from today, the same as a schedule edit, and each day is done against the target in force on it (`targetOn` on the device, `sync.habit_target_on` on the server). `habits.target` stays the latest target, the fallback for an entry without its own. The migration copied each habit's current target into its existing entries.
+- **F3 — days off.** `sync.habit_standing` now decides days off like the device's `daysOff`: a day plan's `day_off` when there is a day plan, otherwise a closed day's `'off'` outcome.
+- **F4 — schedules must be normalised.** A check constraint requires `schedules` to equal `sync.habit_schedules(schedules)`, so a malformed schedule written straight through the API can't make `jobs.reminders_due` fail.
+- **F6 — owner filter.** `sync.habit_standing` counts only the habit owner's check-ins.
+- **F8 — push test near midnight.** `habit_push.test.sql` gives its owner a time zone that isn't near midnight.
+
+Departures from the plan, kept as built (F5):
+
+- Delete acts at once and shows an Undo toast, rather than asking to confirm first. This matches how the app deletes tasks.
+- The Today strip sits after Due now and Follow-ups, before the wrap-up, promise, project and overload cards, rather than just above the task list.
 
 ## References
 

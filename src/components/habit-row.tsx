@@ -7,7 +7,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import type { HabitView } from '@/hooks/use-habits';
 import { useTheme } from '@/hooks/use-theme';
-import { checkinWindow, isoWeekday, MAX_COUNT, scheduleLabel, scheduleOn, streakLabel } from '@/lib/habits';
+import { checkinWindow, isoWeekday, MAX_COUNT, scheduleLabel, scheduleOn, streakLabel, targetOn } from '@/lib/habits';
 
 const WEEKDAY = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -29,9 +29,10 @@ export function HabitRow({
 }) {
   const theme = useTheme();
   const { habit, streak } = view;
-  const counted = habit.target > 1;
   const [picked, setPicked] = useState<string | null>(null);
   const days = checkinWindow(habit, today);
+  // Each day is done against the target in force on it; a target above 1 on any shown day counts.
+  const counted = targetOn(habit, today) > 1 || days.some((d) => targetOn(habit, d) > 1);
   const pickedCount = picked ? countOn(habit.id, picked) : 0;
 
   const tap = (day: string) => {
@@ -46,7 +47,7 @@ export function HabitRow({
         <ThemedText type="small" themeColor="textSecondary">
           {[
             scheduleLabel(scheduleOn(habit, today)),
-            counted ? `${habit.target} a day` : null,
+            targetOn(habit, today) > 1 ? `${targetOn(habit, today)} a day` : null,
             streakLabel(streak),
             `❄ ${streak.freezes}`,
             habit.reminderTime ? `⏰ ${habit.reminderTime}` : null,
@@ -58,14 +59,15 @@ export function HabitRow({
       <View style={styles.days} accessibilityLabel={`${habit.name}: the last ${days.length} days`}>
         {days.map((day) => {
           const count = countOn(habit.id, day);
-          const done = count >= habit.target;
+          const target = targetOn(habit, day);
+          const done = count >= target;
           const selected = picked === day;
           return (
             <Pressable
               key={day}
               role={counted ? 'button' : 'checkbox'}
               aria-checked={counted ? undefined : done}
-              accessibilityLabel={`${day}${day === today ? ' (today)' : ''}: ${counted ? `${count} of ${habit.target}` : done ? 'done' : 'not done'}`}
+              accessibilityLabel={`${day}${day === today ? ' (today)' : ''}: ${counted ? `${count} of ${target}` : done ? 'done' : 'not done'}`}
               onPress={() => tap(day)}
               style={[
                 styles.day,
@@ -92,7 +94,7 @@ export function HabitRow({
             </ThemedText>
           </Pressable>
           <ThemedText type="smallBold">
-            {pickedCount}/{habit.target}
+            {pickedCount}/{targetOn(habit, picked)}
           </ThemedText>
           <Pressable
             role="button"

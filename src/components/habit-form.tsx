@@ -25,7 +25,7 @@ function initialShape(habit: Habit | null, today: string): { kind: Kind; days: n
 
 /**
  * Creates or edits a habit (S-24): name, schedule (daily, chosen weekdays or N× a week), a daily
- * target and an optional reminder time. A schedule change applies from today. An edit sends only
+ * target and an optional reminder time. A schedule or target change applies from today. An edit sends only
  * what changed here, so a change synced in meanwhile is kept.
  */
 export function HabitForm({ habit, today, onDone }: { habit: Habit | null; today: string; onDone: (id: string | null) => void }) {
@@ -137,6 +137,11 @@ export function HabitForm({ habit, today, onDone }: { habit: Habit | null; today
         accessibilityHint="1 is a single tap; more counts up, e.g. 8 glasses of water"
         style={styles.short}
       />
+      {habit ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          A new number applies from today; past days keep theirs.
+        </ThemedText>
+      ) : null}
 
       <ThemedText type="smallBold">Reminder</ThemedText>
       <TimeInput

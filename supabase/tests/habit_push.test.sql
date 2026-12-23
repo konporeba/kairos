@@ -71,8 +71,16 @@ delete from public.habits where owner_id::text like '2b000000-%';
 delete from public.day_plans where owner_id::text like '2b000000-%';
 delete from public.plan_days where owner_id::text like '2b000000-%';
 
--- 5 minutes ago in Warsaw (owner 1 has no settings, so Warsaw is their zone).
-create temporary table l as select date_trunc('minute', (now() at time zone 'Europe/Warsaw') - interval '5 minutes') as at;
+-- 5 minutes ago in owner 1's zone: Warsaw, or Tokyo when it is near midnight in Warsaw, so the
+-- habits' times (−30 … +20 minutes) never cross into another day (review F8).
+create temporary table z as
+  select case when (now() at time zone 'Europe/Warsaw')::time between time '01:00' and time '23:00'
+              then 'Europe/Warsaw' else 'Asia/Tokyo' end as tz;
+insert into public.owner_settings (owner_id, time_zone, work_start, work_end, work_days, field_edited_at, field_source)
+select '2b000000-0000-4000-8000-000000000001', z.tz, time '00:00', ((now() at time zone z.tz) + interval '3 hours')::time,
+       '{1,2,3,4,5,6,7}', '{}', '{}'
+from z;
+create temporary table l as select date_trunc('minute', (now() at time zone z.tz) - interval '5 minutes') as at from z;
 select pg_temp.habit(v.id, '2b000000-0000-4000-8000-000000000001', jsonb_build_array(jsonb_build_object('from', (l.at::date - 10)::text, 'kind', 'daily') || v.extra),
                      (l.at + v.shift)::time, 1, v.deleted)
 from l, (values
@@ -91,20 +99,20 @@ select pg_temp.checkin('2ba00000-0000-4000-8000-000000000042', '2b000000-0000-40
 
 select jobs.reminders_due(false);
 select results_eq(
-  $$ select habit_id::text, kind, task_id from public.reminder_sends where owner_id::text like '2b000000-%' $$,
+  $$ select habit_id::text, kind, task_id from public.reminder_sends where owner_id::text like '2b000000-%' and kind = 'habit' $$,
   $$ values ('2ba00000-0000-4000-8000-000000000041', 'habit', null::uuid) $$,
   'only the habit due and undone at its reminder time is claimed (not done, deleted, long past, later, archived or without a time)');
 select is((select fire_at from public.reminder_sends where habit_id = '2ba00000-0000-4000-8000-000000000041'),
-          (select at at time zone 'Europe/Warsaw' from l), 'at the reminder time in the owner''s zone');
+          (select l.at at time zone z.tz from l, z), 'at the reminder time in the owner''s zone');
 
 -- Run again, and with the reminder time moved later (still in the window): no second nudge.
 select jobs.reminders_due(false);
 update public.habits set reminder_time = (select at + interval '3 minutes' from l)::time where id = '2ba00000-0000-4000-8000-000000000041';
 select jobs.reminders_due(false);
-select is((select count(*)::int from public.reminder_sends where owner_id::text like '2b000000-%'), 1, 'one nudge a habit a day');
+select is((select count(*)::int from public.reminder_sends where owner_id::text like '2b000000-%' and kind = 'habit'), 1, 'one nudge a habit a day');
 
 select results_eq(
-  $$ select kind, task_id, habit_id::text from public.take_reminder_claims() where owner_id = '2b000000-0000-4000-8000-000000000001' $$,
+  $$ select kind, task_id, habit_id::text from public.take_reminder_claims() where owner_id = '2b000000-0000-4000-8000-000000000001' and kind = 'habit' $$,
   $$ values ('habit', null::uuid, '2ba00000-0000-4000-8000-000000000041') $$,
   'the sender takes the claim with its habit and no task');
 

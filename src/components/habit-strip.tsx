@@ -6,7 +6,7 @@ import { Spacing } from '@/constants/theme';
 import { type HabitView, useHabits } from '@/hooks/use-habits';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
-import { MAX_COUNT, streakLabel } from '@/lib/habits';
+import { MAX_COUNT, streakLabel, targetOn } from '@/lib/habits';
 
 /** Today's count line for a chip: "3/8", or the week's "2/3 wk". */
 function progressOf({ today }: HabitView): string | null {
@@ -26,15 +26,16 @@ function progressOf({ today }: HabitView): string | null {
 export function HabitChip({ view, day, count, onSet }: { view: HabitView; day: string; count: number; onSet: (habitId: string, day: string, count: number) => void }) {
   const theme = useTheme();
   const { habit } = view;
-  const counted = habit.target > 1;
-  const done = count >= habit.target;
+  const target = targetOn(habit, day);
+  const counted = target > 1;
+  const done = count >= target;
   const progress = progressOf(view);
   const press = () => onSet(habit.id, day, counted ? Math.min(MAX_COUNT, count + 1) : done ? 0 : 1);
   return (
     <Pressable
       role={counted ? 'button' : 'checkbox'}
       aria-checked={counted ? undefined : done}
-      accessibilityLabel={`${habit.name}${counted ? `, ${count} of ${habit.target}` : ''}${done ? ', done' : ''}`}
+      accessibilityLabel={`${habit.name}${counted ? `, ${count} of ${target}` : ''}${done ? ', done' : ''}`}
       accessibilityHint={counted ? 'Adds one; a long press removes one' : done ? 'Undoes today’s check-in' : 'Checks in for today'}
       onPress={press}
       onLongPress={counted && count > 0 ? () => onSet(habit.id, day, count - 1) : undefined}

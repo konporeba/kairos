@@ -13,9 +13,11 @@ import {
   habitStreak,
   isArchived,
   normaliseSchedules,
+  retargetSchedule,
   scheduleLabel,
   scheduleOn,
   streakLabel,
+  targetOn,
   todayHabit,
   unarchiveSchedule,
   weekStartOf,
@@ -90,6 +92,31 @@ describe('habitStreak: day habits', () => {
   it('a count below the target is not done', () => {
     const s = habitStreak(habit([DAILY], 8), checkins([['2027-01-04', 8], ['2027-01-05', 5]]), '2027-01-06', none);
     expect(outcomes(s)).toEqual(['2027-01-04:hit', '2027-01-05:freeze']);
+  });
+
+  it('raising the target today leaves past one-tap days done (review F2)', () => {
+    // The habit's own target is now 3; its entries keep the target each had.
+    const schedules = retargetSchedule(habit([{ ...DAILY, target: 1 }], 1), 3, '2027-01-07');
+    expect(schedules).toEqual([{ ...DAILY, target: 1 }, { from: '2027-01-07', kind: 'daily', target: 3 }]);
+    const h = habit(schedules, 3);
+    expect([targetOn(h, '2027-01-06'), targetOn(h, '2027-01-07')]).toEqual([1, 3]);
+    const s = habitStreak(h, checkins(['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07']), '2027-01-08', none);
+    // Thursday's single tap is below its new target of 3: a freeze, the past stays hits.
+    expect(outcomes(s)).toEqual(['2027-01-04:hit', '2027-01-05:hit', '2027-01-06:hit', '2027-01-07:freeze']);
+    expect(todayHabit(h, checkins([['2027-01-08', 2]]), '2027-01-08', none)).toMatchObject({ target: 3, count: 2, done: false });
+    // An entry without its own target falls back to the habit's.
+    expect(targetOn(habit([DAILY], 5), '2027-01-06')).toBe(5);
+  });
+
+  it('a new target on an archived habit waits in its paused entry for Unarchive (review F2)', () => {
+    const paused = archiveSchedule(habit([{ ...MWF, target: 2 }], 2), '2027-01-08');
+    const retargeted = retargetSchedule(habit(paused, 2), 5, '2027-01-08');
+    expect(retargeted).toEqual([{ ...MWF, target: 2 }, { from: '2027-01-08', kind: 'paused', resume: { kind: 'weekdays', days: [1, 3, 5], target: 5 } }]);
+    expect(unarchiveSchedule(habit(retargeted, 5), '2027-01-09')).toEqual([
+      ...retargeted,
+      { from: '2027-01-09', kind: 'weekdays', days: [1, 3, 5], target: 5 },
+    ]);
+    expect(retargetSchedule(habit(retargeted, 5), 5, '2027-01-08')).toBe(retargeted);
   });
 
   it('switching daily → MWF today leaves yesterday\'s daily miss as it was', () => {
@@ -220,6 +247,20 @@ describe('schedules', () => {
       { from: '2027-01-25', kind: 'paused' },
       { from: '2027-01-26', kind: 'paused', resume: { kind: 'weekly', per_week: 2 } },
       { from: '2027-01-27', kind: 'paused' },
+    ]);
+    // Targets (review F2): kept when 1–20, dropped otherwise; never on a paused entry itself.
+    expect(
+      normaliseSchedules([
+        { from: '2027-01-04', kind: 'daily', target: 8 },
+        { from: '2027-01-05', kind: 'weekdays', days: [1], target: 21 },
+        { from: '2027-01-06', kind: 'weekly', per_week: 2, target: 2.5 },
+        { from: '2027-01-07', kind: 'paused', target: 3, resume: { kind: 'daily', target: 3 } },
+      ]),
+    ).toEqual([
+      { from: '2027-01-04', kind: 'daily', target: 8 },
+      { from: '2027-01-05', kind: 'weekdays', days: [1] },
+      { from: '2027-01-06', kind: 'weekly', per_week: 2 },
+      { from: '2027-01-07', kind: 'paused', resume: { kind: 'daily', target: 3 } },
     ]);
     expect(normaliseSchedules([{ from: '2027-01-01', kind: 'never' }])).toBeNull();
     expect(normaliseSchedules('bad')).toBeNull();
