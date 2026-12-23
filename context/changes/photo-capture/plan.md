@@ -456,10 +456,10 @@ All migrations are additive: two nullable columns, a new table, and redefined fu
 
 #### Automated
 
-- [ ] 4.1 CI passes and the web version deploys
+- [x] 4.1 CI passes and the web version deploys — 928f1e9
 
 #### Manual
 
-- [ ] 4.2 iPhone photo capture reads and Undo works
-- [ ] 4.3 iPhone offline capture reads after reconnecting
-- [ ] 4.4 Photo reading job shows ok on Account
+- [x] 4.2 iPhone photo capture reads and Undo works — 928f1e9
+- [x] 4.3 iPhone offline capture reads after reconnecting — 928f1e9
+- [x] 4.4 Photo reading job shows ok on Account — 928f1e9
