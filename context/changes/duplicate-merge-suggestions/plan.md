@@ -255,24 +255,24 @@ Both migrations add only (a column, a table, functions, an extension and an inde
 
 #### Automated
 
-- [x] 1.1 `npm run test:db` passes (merge suggestion tests)
-- [x] 1.2 `npm run test:functions` passes (sort tests)
-- [x] 1.3 `npx expo lint`, `npm run typecheck`, `npm test` pass
+- [x] 1.1 `npm run test:db` passes (merge suggestion tests) — fd9c64b
+- [x] 1.2 `npm run test:functions` passes (sort tests) — fd9c64b
+- [x] 1.3 `npx expo lint`, `npm run typecheck`, `npm test` pass — fd9c64b
 
 #### Manual
 
-- [x] 1.4 A duplicate quick add gets one suggestion; Q1 vs Q2 gets none
+- [x] 1.4 A duplicate quick add gets one suggestion; Q1 vs Q2 gets none — fd9c64b
 
 ### Phase 2: Merge and Undo on the server
 
 #### Automated
 
-- [ ] 2.1 `npm run test:db` passes (merge and undo tests)
-- [ ] 2.2 `npx expo lint`, `npm run typecheck`, `npm test` pass
+- [x] 2.1 `npm run test:db` passes (merge and undo tests)
+- [x] 2.2 `npx expo lint`, `npm run typecheck`, `npm test` pass
 
 #### Manual
 
-- [ ] 2.3 A merge and its undo locally leave both tasks exactly as before
+- [x] 2.3 A merge and its undo locally leave both tasks exactly as before
 
 ### Phase 3: Screens
 
