@@ -55,10 +55,10 @@ A long-time power user of a conventional task app spends too much effort capturi
 | S-10 | recurring-and-reminders      | set recurring tasks and get reminders on iPhone and web                | S-02, F-03     | FR-012                           | done        |
 | S-11 | waiting-for-follow-ups       | track what others owe, get nudged, pick the next follow-up interval    | S-10           | FR-027                           | done        |
 | S-12 | meeting-action-items         | get meeting action items as tasks automatically, others' as waiting-for | S-04, S-11    | FR-004                           | done |
-| S-13 | email-capture                | turn starred, labelled or forwarded emails into linked tasks           | S-04           | FR-003                           | blocked  |
+| S-13 | email-capture                | turn starred, labelled or forwarded emails into linked tasks           | S-04           | FR-003                           | dropped  |
 | S-14 | photo-capture                | capture a photo or screenshot with a note and get a task from it       | S-04           | FR-005                           | done        |
 | S-15 | notes-and-attachments        | add notes and attachments to a task                                   | S-02           | FR-013                           | done |
-| S-16 | duplicate-merge-suggestions  | confirm AI-suggested merges of the same item from different sources    | S-13           | FR-006                           | proposed |
+| S-16 | duplicate-merge-suggestions  | confirm AI-suggested merges of the same item from different sources    | S-12, S-14     | FR-006                           | proposed |
 | S-17 | chat-with-tasks              | chat with tasks to ask and change things, also from inside a task      | S-04           | FR-010, FR-038                   | done        |
 | S-18 | ai-tool-access               | let the owner's AI tools read, create, update, complete and plan tasks | S-04           | FR-008                           | done        |
 | S-19 | learned-estimates            | time a task and see estimates improve from real durations              | S-05           | FR-016, FR-026                   | done        |
@@ -82,7 +82,7 @@ Navigation aid — groups items that share a Prerequisites chain (`→` = depend
 | A      | Capture-to-plan core        | `F-01` → `S-01` → `S-02` → `S-04` → `S-05` → `S-06` → `S-07` + `S-21` + `S-22` | Reaches the north star first; the quality guardrails are proven here. |
 | B      | Data safety, jobs, follow-up | `F-02` → `F-03` → `S-03` → `S-10` → `S-11` → `S-12`                   | Joins Stream A at `S-01` (sign-in) and `S-04` (sorting for meeting items). |
 | C      | Views, forecasts, reviews   | `S-08` → `S-09` → `S-19` → `S-20` → `S-25` → `S-26` → `S-27`           | Joins Stream A at `S-04`/`S-05`; needs real usage data, so it follows the core. |
-| D      | More capture sources        | `S-13` → `S-16` + `S-14` + `S-15`                                      | Joins Stream A at `S-02`/`S-04`; `S-13` starts blocked on the email decision. |
+| D      | More capture sources        | `S-14` + `S-15` → `S-16`                                               | Joins Stream A at `S-02`/`S-04`; `S-13` (email forwarding) was dropped 2026-12-23: emails come in as screenshots (`S-14`). |
 | E      | AI assistant extras         | `S-17` + `S-18` + `S-23` + `S-24` + `S-28` → `S-29`                    | Mostly independent; good candidates for parallel agent runs. |
 
 ## Baseline
@@ -299,10 +299,10 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Prerequisites:** S-04
 - **Parallel with:** S-05, S-12, S-14
 - **Blockers:** —
-- **Unknowns:**
-  - Star, label or forward — which mechanism, and what mailbox access level does it need for a single private user? (PRD Open Question 4) — Owner: user. Block: yes.
-- **Risk:** Mailbox access approval can dictate the mechanism; decide before planning.
-- **Status:** blocked
+- **Unknowns:** —
+- **Risk:** —
+- **Status:** dropped
+- **Dropped 2026-12-23:** the owner chose screenshots of emails (S-14) over forwarding. Forwarding needed either the owner's portfolio domain moved to Cloudflare (not wanted for Kairos), a separate paid domain, or a Gmail alias read by a script; mailbox access was ruled out earlier. A built but unmerged branch (phases 1–5) was deleted; nothing reached production.
 
 ### S-14: Photo capture
 
@@ -333,8 +333,8 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Outcome:** user can confirm AI-suggested merges when the same item arrives from different sources; nothing merges silently.
 - **Change ID:** duplicate-merge-suggestions
 - **PRD refs:** FR-006
-- **Prerequisites:** S-13
-- **Parallel with:** S-14
+- **Prerequisites:** S-12, S-14 (meetings and screenshots are the automatic sources since S-13 was dropped)
+- **Parallel with:** —
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Only meaningful once at least two automatic sources exist; a wrong silent merge would break the "nothing lost" guardrail.
@@ -519,10 +519,10 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 | S-10       | recurring-and-reminders      | Recurring tasks and reminders on iPhone and web           | done                  | Archived 2026-12-20 |
 | S-11       | waiting-for-follow-ups       | Waiting-for tracking with follow-up nudges                | done                  | Archived 2026-12-20 |
 | S-12       | meeting-action-items         | Meeting action items become tasks automatically           | done                  | Archived 2026-12-20 |
-| S-13       | email-capture                | Turn emails into linked tasks                             | no                    | Blocked: email capture mechanism |
+| S-13       | email-capture                | Turn emails into linked tasks                             | no                    | Dropped 2026-12-23: emails via screenshots (S-14) |
 | S-14       | photo-capture                | Photo or screenshot to task                               | yes                   | Run `/10x-plan photo-capture` |
 | S-15       | notes-and-attachments        | Notes and attachments on tasks                            | done                  | Archived 2026-12-23 |
-| S-16       | duplicate-merge-suggestions  | Suggested merges for duplicate captures                   | no                    | After S-13 |
+| S-16       | duplicate-merge-suggestions  | Suggested merges for duplicate captures                   | yes                   | Sources: meetings (S-12) and screenshots (S-14) |
 | S-17       | chat-with-tasks              | Chat with tasks, also from inside a task                  | done                  | Archived 2026-12-23 |
 | S-18       | ai-tool-access               | Access for the owner's AI tools with change log           | done                  | Archived 2026-12-23 |
 | S-19       | learned-estimates            | Task timer and learned estimates                          | done                  | Archived 2026-12-21 |
@@ -542,13 +542,14 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 1. ~~**Which AI model is "JEV"?**~~ Resolved 2026-12-19: Jev from TypeSafe AI (sorting, S-04).
 2. **Do both web and iPhone need all five views?** iPhone app is primary, with a web version. — Owner: user. Block: S-08 (non-blocking).
 3. ~~**Meeting-notes access path:** how the app reads meeting notes and action items from the meeting-notes tool reliably.~~ Resolved 2026-12-20: Wispr Flow's MCP server, polled every 10 minutes by a Supabase Edge Function; pasted notes as the fallback (S-12).
-4. **Email capture mechanism:** star vs. label vs. forward, and what level of mailbox access that requires for a single private user. — Owner: user. Block: S-13 (and S-16 through it).
+4. ~~**Email capture mechanism:** star vs. label vs. forward, and what level of mailbox access that requires for a single private user.~~ Resolved 2026-12-23: none. The owner captures emails as screenshots (S-14); S-13 is dropped and S-16 no longer waits on it.
 5. ~~**What makes a recommendation "top"?**~~ Resolved 2026-12-22: rating weighted by review count, then distance, then availability, with a one-line reason per pick; products are distinct models, each with its best-priced shop (S-28, S-29).
 6. ~~**Do notifications reach a Home Screen web app on the owner's iPhone in the EU?**~~ Resolved 2026-12-20: yes. Test and real reminders arrived on the owner's iPhone Home Screen app (S-10).
 7. ~~**Backend plan for a daily driver:**~~ Resolved 2026-12-15: Supabase Free plus the nightly Pi backup (infrastructure.md).
 
 ## Parked
 
+- **Email forwarding to Kairos (S-13, FR-003)** — Why parked: dropped 2026-12-23 by the owner; screenshots of emails (S-14) cover it. Revisit only with a free way to receive mail that doesn't touch the owner's portfolio domain.
 - **Capture from the iPhone share menu, voice assistant or home-screen widget (FR-002)** — Why parked: nice-to-have; quick add is enough (PRD challenge round). Needs a native build.
 - **Templates for tasks and projects (FR-018)** — Why parked: nice-to-have, after switch day.
 - **Saved filters / smart lists (FR-034)** — Why parked: nice-to-have; AI planning makes them less needed.
