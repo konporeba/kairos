@@ -290,8 +290,8 @@ Both migrations add only (a column, a table, functions, an extension and an inde
 
 #### Automated
 
-- [ ] 4.1 CI green on the merge; the deployed build shows the new version
-- [ ] 4.2 `ai-sort` keeps writing ok runs
+- [x] 4.1 CI green on the merge; the deployed build shows the new version — d67eb14
+- [x] 4.2 `ai-sort` keeps writing ok runs — d67eb14
 
 #### Manual
 
