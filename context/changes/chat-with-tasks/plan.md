@@ -541,10 +541,10 @@ Pin the integrations with S-18 and the AI activity screen, and update the docs a
 
 #### Automated
 
-- [x] 4.1 All checks pass
+- [x] 4.1 All checks pass — 624a380
 
 #### Manual
 
-- [x] 4.2 Connected AI tools does not list "Kairos chat" after chatting
-- [x] 4.3 AI activity shows a chat change under "Kairos chat" and Undo all reverts it
-- [x] 4.4 AGENTS.md, PRD and infrastructure notes read correctly
+- [x] 4.2 Connected AI tools does not list "Kairos chat" after chatting — 624a380
+- [x] 4.3 AI activity shows a chat change under "Kairos chat" and Undo all reverts it — 624a380
+- [x] 4.4 AGENTS.md, PRD and infrastructure notes read correctly — 624a380
