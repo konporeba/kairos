@@ -366,7 +366,7 @@ Both migrations only add things, except that `public.apply_changes` and `jobs.re
 
 #### Automated
 
-- [x] 3.1 Lint, typecheck, unit tests and web build pass
+- [x] 3.1 Lint, typecheck, unit tests and web build pass — 1a7ef85
 
 #### Manual
 
@@ -380,8 +380,8 @@ Both migrations only add things, except that `public.apply_changes` and `jobs.re
 
 #### Automated
 
-- [ ] 4.1 `npm run test:db` and `npm run test:functions` pass
-- [ ] 4.2 `npx expo lint`, `npm run typecheck`, `npm test` pass
+- [x] 4.1 `npm run test:db` and `npm run test:functions` pass
+- [x] 4.2 `npx expo lint`, `npm run typecheck`, `npm test` pass
 
 #### Manual
 

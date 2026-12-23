@@ -8,6 +8,8 @@ import {
   type DeviceRow,
   dayIn,
   followUpNotification,
+  habitNotification,
+  type HabitState,
   reminderNotification,
   type ReminderTask,
   type PushReply,
@@ -124,6 +126,7 @@ async function sweepDeps(
   statuses: Record<string, number | PushReply>,
   wrapUp: Record<string, WrapUpState> = {},
   reviews: Record<string, WeeklyReviewState> = {},
+  habits: Record<string, HabitState> = {},
 ) {
   const { deps, sent } = await fakeDeps(devices, statuses);
   const finished: string[] = [];
@@ -135,6 +138,7 @@ async function sweepDeps(
     tasks: (ids) => (taskReads.push(ids), Promise.resolve(tasks.filter((t) => ids.includes(t.id)))),
     wrapUpState: (owner, date) => Promise.resolve(wrapUp[`${owner} ${date}`] ?? { wrapped: false, dayOff: false }),
     weeklyReview: (owner, weekStart) => Promise.resolve(reviews[`${owner} ${weekStart}`] ?? null),
+    habitState: (habitId, day) => Promise.resolve(habits[`${habitId} ${day}`] ?? null),
     timeZone: () => Promise.resolve('Europe/Warsaw'),
     finish: (id, status, detail) => Promise.resolve(void finished.push(`${id} ${status} ${detail}`)),
     logRun: (owner, status, detail) => Promise.resolve(void runs.push(`${owner} ${status} ${detail}`)),
@@ -316,10 +320,19 @@ Deno.test('sweepReminders: every kind of notification has a 32-character topic o
   const id = '11111111-2222-3333-4444-555555555555';
   const follow: Claim = { ...claim(2, id), kind: 'follow_up' };
   const waiting = TASK(id, { waiting_for: 'Anna', follow_up_on: dayIn(follow.fire_at) });
-  const { sweep, sent } = await sweepDeps([claim(1, id), follow, wrapClaim(3), { ...wrapClaim(4), fire_at: '2027-01-16T16:00:00Z' }], [waiting], [phone], {});
+  const habit: Claim = { id: 5, owner_id: 'o1', task_id: null, habit_id: id, kind: 'habit', fire_at: '2027-01-15T20:00:00Z' };
+  const { sweep, sent } = await sweepDeps(
+    [claim(1, id), follow, wrapClaim(3), { ...wrapClaim(4), fire_at: '2027-01-16T16:00:00Z' }, habit],
+    [waiting],
+    [phone],
+    {},
+    {},
+    {},
+    { [`${id} 2027-01-15`]: HABIT() },
+  );
   await sweepReminders(sweep);
   const topics = sent.map((r) => r.headers.Topic);
-  assert.equal(new Set(topics).size, 4);
+  assert.equal(new Set(topics).size, 5);
   for (const topic of topics) assert.match(topic, /^[A-Za-z0-9_-]{32}$/);
 });
 
@@ -378,6 +391,60 @@ Deno.test('sweepReminders: a weekly summary no device took is retried (S-27)', a
   const phone = await device('p', 'https://web.push.apple.com/p');
   const { sweep, finished } = await sweepDeps([weekClaim(1)], [], [phone], { 'https://web.push.apple.com/p': 503 }, {}, {
     'o1 2027-01-04': { finished: false, figures: FIGURES },
+  });
+  assert.deepEqual(await sweepReminders(sweep), { sent: 0, skipped: 0, retry: 1 });
+  assert.deepEqual(finished, ['1 claimed Not delivered (503); will retry']);
+});
+
+// --- S-24: habit reminders ---------------------------------------------------------------------
+
+const HABIT_ID = '24a00000-0000-4000-8000-000000000001';
+const HABIT = (over: Partial<HabitState> = {}): HabitState => ({ name: 'Read', due: true, weekly: false, count: 0, target: 1, week_done: 0, quota: 0, ...over });
+// Friday 15 Jan 2027, 21:00 in Warsaw.
+const habitClaim = (id: number, habit: string | null = HABIT_ID): Claim => ({ id, owner_id: 'o1', task_id: null, habit_id: habit, kind: 'habit', fire_at: '2027-01-15T20:00:00Z' });
+
+Deno.test('habitNotification: the habit\'s name and where it stands; opens Habits, one per habit and day', () => {
+  assert.deepEqual(habitNotification(HABIT_ID, '2027-01-15', HABIT(), 'https://app.example'), {
+    title: 'Read',
+    body: 'Not done yet today',
+    navigate: 'https://app.example/habits',
+    tag: `habit-${HABIT_ID}-2027-01-15`,
+  });
+  assert.equal(habitNotification(HABIT_ID, '2027-01-15', HABIT({ target: 8, count: 3 }), '').body, '3 of 8 today');
+  assert.equal(habitNotification(HABIT_ID, '2027-01-15', HABIT({ weekly: true, week_done: 2, quota: 3 }), '').body, '2 of 3 this week');
+});
+
+Deno.test('sweepReminders: sends a habit still due on its owner\'s day, without reading tasks (S-24)', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const { sweep, finished, sent, taskReads, runs } = await sweepDeps([habitClaim(1)], [], [phone], {}, {}, {}, {
+    [`${HABIT_ID} 2027-01-15`]: HABIT(),
+  });
+  assert.deepEqual(await sweepReminders(sweep), { sent: 1, skipped: 0, retry: 0 });
+  assert.deepEqual(finished, ['1 sent Delivered to 1 of 1 devices']);
+  assert.deepEqual(sent.map((r) => r.headers.Topic), [`h${HABIT_ID.replace(/-/g, '')}`.slice(0, 32)]);
+  assert.deepEqual(taskReads, []);
+  assert.deepEqual(runs, ['o1 ok Sent 1 reminder']);
+});
+
+Deno.test('sweepReminders: skips a habit done, no longer due or gone since the claim (S-24)', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const other = '24a00000-0000-4000-8000-000000000002';
+  const { sweep, finished, sent } = await sweepDeps([habitClaim(1), habitClaim(2, other), habitClaim(3, null)], [], [phone], {}, {}, {}, {
+    [`${HABIT_ID} 2027-01-15`]: HABIT({ due: false, count: 1 }),
+  });
+  assert.deepEqual(await sweepReminders(sweep), { sent: 0, skipped: 3, retry: 0 });
+  assert.deepEqual(finished, [
+    '1 sent Skipped: the habit is done, not due today, or gone',
+    '2 sent Skipped: the habit is done, not due today, or gone',
+    '3 sent Skipped: the habit is done, not due today, or gone',
+  ]);
+  assert.equal(sent.length, 0);
+});
+
+Deno.test('sweepReminders: a habit reminder no device took is retried (S-24)', async () => {
+  const phone = await device('p', 'https://web.push.apple.com/p');
+  const { sweep, finished } = await sweepDeps([habitClaim(1)], [], [phone], { 'https://web.push.apple.com/p': 503 }, {}, {}, {
+    [`${HABIT_ID} 2027-01-15`]: HABIT(),
   });
   assert.deepEqual(await sweepReminders(sweep), { sent: 0, skipped: 0, retry: 1 });
   assert.deepEqual(finished, ['1 claimed Not delivered (503); will retry']);

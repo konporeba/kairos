@@ -71,9 +71,19 @@ const failure = (r: DeviceResult) => (r.status ? [r.status, r.reason].filter(Boo
 
 /**
  * kind: a task reminder (S-10), a waiting task's follow-up (S-11), the end-of-day wrap-up (S-22,
- * no task) or the weekly summary (S-27, no task).
+ * no task), the weekly summary (S-27, no task) or a habit not yet done (S-24, habit_id, no task).
  */
-export type Claim = { id: number; owner_id: string; task_id: string | null; kind: 'reminder' | 'follow_up' | 'wrap_up' | 'weekly_summary'; fire_at: string };
+export type Claim = {
+  id: number;
+  owner_id: string;
+  task_id: string | null;
+  habit_id?: string | null;
+  kind: 'reminder' | 'follow_up' | 'wrap_up' | 'weekly_summary' | 'habit';
+  fire_at: string;
+};
+
+/** A habit on a day as sync.habit_standing has it (S-24): `due` = the reminder should go. */
+export type HabitState = { name: string; due: boolean; weekly: boolean; count: number; target: number; week_done: number; quota: number };
 
 /** The week's review row as the weekly-summary push needs it (S-27). */
 export type WeeklyReviewState = { finished: boolean; figures: unknown };
@@ -99,6 +109,8 @@ export type SweepDeps = SendDeps & {
   wrapUpState(owner: string, date: string): Promise<WrapUpState>;
   /** The owner's weekly review row for a week (Monday "YYYY-MM-DD"), or null when there is none (S-27). */
   weeklyReview(owner: string, weekStart: string): Promise<WeeklyReviewState | null>;
+  /** A habit's standing on a day, or null when the habit is gone (S-24). */
+  habitState(habitId: string, day: string): Promise<HabitState | null>;
   timeZone(owner: string): Promise<string | undefined>;
   /** 'claimed' leaves it for the job to retry (it gives up after 3 attempts). */
   finish(id: number, status: 'sent' | 'claimed', detail: string): Promise<void>;
@@ -148,6 +160,19 @@ export function wrapUpNotification(day: string, appUrl: string): Notification {
     navigate: `${appUrl}/?wrapup=1`,
     tag: `wrap-up-${day}`,
   };
+}
+
+/**
+ * "Read" — "Not done yet today" / "3 of 8 today" / "2 of 3 this week" (S-24): opens the Habits
+ * screen. One per habit and day (its tag).
+ */
+export function habitNotification(habitId: string, day: string, state: HabitState, appUrl: string): Notification {
+  const body = state.weekly
+    ? `${state.week_done} of ${state.quota} this week`
+    : state.target > 1
+      ? `${state.count} of ${state.target} today`
+      : 'Not done yet today';
+  return { title: state.name || 'Habit', body, navigate: `${appUrl}/habits`, tag: `habit-${habitId}-${day}` };
 }
 
 /** The Monday of the Mon–Sun week holding a day ("YYYY-MM-DD"). */
@@ -239,6 +264,33 @@ export async function sweepReminders(deps: SweepDeps): Promise<SweepReport> {
     const tally = owners.get(claim.owner_id) ?? { sent: 0, retry: 0, partial: 0 };
     owners.set(claim.owner_id, tally);
     try {
+      if (claim.kind === 'habit') {
+        // Re-checked now: a check-in, an archive or a day off since the claim skips it.
+        const day = dayIn(claim.fire_at, await deps.timeZone(claim.owner_id));
+        const state = claim.habit_id ? await deps.habitState(claim.habit_id, day) : null;
+        if (!claim.habit_id || !state || !state.due) {
+          await deps.finish(claim.id, 'sent', 'Skipped: the habit is done, not due today, or gone');
+          report.skipped++;
+          continue;
+        }
+        const n = habitNotification(claim.habit_id, day, state, deps.appUrl);
+        const results = await sendToOwner(deps, claim.owner_id, n, {
+          ttl: 3600,
+          urgency: 'normal',
+          topic: `h${claim.habit_id.replace(/-/g, '')}`.slice(0, 32),
+        });
+        const delivered = results.filter((r) => r.ok).length;
+        if (delivered > 0 || results.every((r) => r.gone)) {
+          await deps.finish(claim.id, 'sent', delivered > 0 ? `Delivered to ${delivered} of ${results.length} devices` : 'No devices: shown on Today only');
+          report.sent++;
+          tally.sent++;
+        } else {
+          await deps.finish(claim.id, 'claimed', `Not delivered (${results.map(failure).join(', ')}); will retry`);
+          report.retry++;
+          tally.retry++;
+        }
+        continue;
+      }
       if (claim.kind === 'wrap_up' || claim.kind === 'weekly_summary') {
         // The owner's day or week, not a task's: skipped when it was wrapped up or marked off
         // since (wrap-up), or when the week's review is already finished (weekly summary).

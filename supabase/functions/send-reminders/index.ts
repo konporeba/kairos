@@ -14,7 +14,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
 
 import { adminClient, CORS, json, ownerOf, sameSecret, today } from '../_shared/http.ts';
 import { b64url, importVapid, refusalReason, type VapidKey } from '../_shared/webpush.ts';
-import { appUrlFrom, type Claim, type DeviceRow, type ReminderTask, type SendDeps, sendToOwner, type SweepDeps, sweepReminders, testNotification } from './send.ts';
+import { appUrlFrom, type Claim, type DeviceRow, type HabitState, type ReminderTask, type SendDeps, sendToOwner, type SweepDeps, sweepReminders, testNotification } from './send.ts';
 
 const POST_TIMEOUT_MS = 10_000;
 
@@ -89,6 +89,11 @@ function sweepDeps(db: SupabaseClient): SweepDeps {
       if (error) throw new Error(`read weekly review: ${error.message}`);
       const row = data as { finished_at: string | null; figures: unknown } | null;
       return row ? { finished: !!row.finished_at, figures: row.figures } : null;
+    },
+    async habitState(habitId, day) {
+      const { data, error } = await db.rpc('habit_reminder_state', { p_habit: habitId, p_day: day });
+      if (error) throw new Error(`read habit: ${error.message}`);
+      return (data ?? null) as HabitState | null;
     },
     async timeZone(owner) {
       if (!zones.has(owner)) {
