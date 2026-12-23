@@ -35,10 +35,10 @@ function deps(db: SupabaseClient): HandleDeps {
     // The server key bypasses RLS: every query filters by the run's owner.
     async load(run) {
       const [task, settings] = await Promise.all([
-        db.from('tasks').select('title,raw_input,list_id').eq('owner_id', run.owner_id).eq('id', run.task_id).is('deleted_at', null).maybeSingle(),
+        db.from('tasks').select('title,raw_input,notes,list_id').eq('owner_id', run.owner_id).eq('id', run.task_id).is('deleted_at', null).maybeSingle(),
         db.from('owner_settings').select('home_area,research_radius_km,time_zone').eq('owner_id', run.owner_id).maybeSingle(),
       ]);
-      const t = check(task, 'read task') as { title: string; raw_input: string; list_id: string | null } | null;
+      const t = check(task, 'read task') as { title: string; raw_input: string; notes: string | null; list_id: string | null } | null;
       const s = check(settings, 'read settings') as { home_area: string | null; research_radius_km: number; time_zone: string } | null;
       let listName: string | null = null;
       if (t?.list_id) {
@@ -52,7 +52,7 @@ function deps(db: SupabaseClient): HandleDeps {
         timeZone = 'Europe/Warsaw';
       }
       const researchSettings: ResearchSettings = { homeArea: s?.home_area ?? null, radiusKm: s?.research_radius_km ?? 25, timeZone };
-      return { task: t ? { title: t.title, rawInput: t.raw_input, listName } : null, settings: researchSettings };
+      return { task: t ? { title: t.title, rawInput: t.raw_input, listName, notes: t.notes } : null, settings: researchSettings };
     },
     async save(run, outcome) {
       const fields = 'result' in outcome

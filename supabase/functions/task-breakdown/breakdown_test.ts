@@ -111,3 +111,10 @@ Deno.test('a provider failure is a 503 that names the provider', async () => {
   const reading = await handle({ ...failing.deps, load: () => Promise.reject(new Error('db down')) }, OWNER, { taskId: TASK });
   assert.equal(reading.status, 503);
 });
+
+Deno.test('the breakdown prompt carries the notes, cut to 2,000 characters', () => {
+  const prompt = promptFor({ ...boiler, notes: `Gas meter is in the basement ${'x'.repeat(3000)}` });
+  assert.match(prompt, /Notes:\nGas meter is in the basement/);
+  assert.ok(!prompt.includes('x'.repeat(2001)));
+  assert.doesNotMatch(promptFor(boiler), /Notes:/);
+});

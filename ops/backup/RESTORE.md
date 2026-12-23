@@ -48,11 +48,37 @@ docker run --rm -i -v "$PWD:/r:ro" public.ecr.aws/supabase/postgres:17.12.0.006 
   -f /r/roles.sql -f /r/schema.sql -c 'SET session_replication_role = replica' -f /r/data-restore.sql
 ```
 
-On a Mac with the local stack, use `host.docker.internal` instead of `127.0.0.1` in `$TARGET`. If a `storage` table ever has rows (attachments arrive with S-15) and the load fails on it, load that block as a role that owns `storage` (locally `supabase_admin`).
+On a Mac with the local stack, use `host.docker.internal` instead of `127.0.0.1` in `$TARGET`. `storage.objects` has rows since S-15: if the load fails on a `storage` block, load that block as a role that owns `storage` (locally `supabase_admin`).
 
-## 4. Check
+`schema.sql` doesn't hold the policies on `storage.objects` (the owner's attachment policies and "no tool tokens"); they are in `platform.sql`. On a new project, load them after the data:
+
+```sh
+grep '^CREATE POLICY ' platform.sql > platform-policies.sql
+docker run --rm -i -v "$PWD:/r:ro" public.ecr.aws/supabase/postgres:17.12.0.006 \
+  psql "$TARGET" --single-transaction -v ON_ERROR_STOP=1 -f /r/platform-policies.sql
+```
+
+(A policy that already exists, as in the local drill, fails with "already exists": skip this step there.)
+
+## 4. Restore attachment files (S-15)
+
+The files are not in the database dump. Copy them back into the `attachments` bucket after the database restore, from the Pi's mirror (`$KAIROS_BACKUP_DIR/attachments/files`) or from the encrypted Drive copy (`$KAIROS_ATTACHMENTS_REMOTE/files`, which needs the crypt passwords). The target's S3 keys go in the environment, never on the command line:
+
+```sh
+export RCLONE_CONFIG_TARGET_TYPE=s3 RCLONE_CONFIG_TARGET_PROVIDER=Other RCLONE_CONFIG_TARGET_FORCE_PATH_STYLE=true \
+  RCLONE_CONFIG_TARGET_ENDPOINT=https://<new-project-ref>.supabase.co/storage/v1/s3 RCLONE_CONFIG_TARGET_REGION=<region> \
+  RCLONE_CONFIG_TARGET_ACCESS_KEY_ID=<key id> RCLONE_CONFIG_TARGET_SECRET_ACCESS_KEY=<secret>
+rclone copy /var/backups/kairos/attachments/files target:attachments
+```
+
+The bucket's `storage.objects` rows came back with the data, and an upload through S3 writes them again, so the paths line up. A file deleted in the last 30 days can be fetched from `attachments/deleted/<date>` if it is needed again.
+
+Drill (local stack, `npm run db:start`): copy one file from the mirror to the local bucket (endpoint `http://127.0.0.1:55321/storage/v1/s3`, the local S3 keys from `npx supabase status`), then open it from its task in the app.
+
+## 5. Check
 
 - Row counts match expectations: `select count(*) from auth.users; select count(*) from public.owner_settings;` (and later tables).
+- Attachments open from their tasks; `select count(*) from storage.objects where bucket_id = 'attachments'` matches the mirror's file count.
 - Sign in to Kairos against the target with the owner's normal password (passwords are restored with `auth.users`).
 - For a real recovery: point the app's `.env` and the Pi's `KAIROS_DB_URL` at the new project, then redeploy.
 

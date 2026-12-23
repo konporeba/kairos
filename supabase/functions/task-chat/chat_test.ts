@@ -90,6 +90,7 @@ function fakeTools(tasks: TaskRow[]) {
     today: () => Promise.resolve('2027-01-11'),
     listTasks: (f) => Promise.resolve(tasks.filter((t) => !f.parentId || t.parent_id === f.parentId).slice(f.offset, f.offset + f.limit)),
     tasksByIds: (list) => Promise.resolve(tasks.filter((t) => list.includes(t.id))),
+    attachmentsFor: () => Promise.resolve([]),
     searchTaskIds: () => Promise.resolve(tasks.map((t) => t.id)),
     containers: () => Promise.resolve({ lists: [], folders: [], tags: [], projects: [] }),
     dayPlan: () => Promise.resolve({ plan: null, meetings: [], settings: null, tasks: [] }),

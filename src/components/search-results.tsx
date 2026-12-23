@@ -15,8 +15,10 @@ import type { PendingTask } from '@/lib/tasks';
 
 const FIELD_LABEL: Record<Exclude<SearchField, 'title'>, string> = {
   capture: 'capture text',
+  notes: 'notes',
   keywords: 'keywords',
   checklist: 'checklist',
+  attachment: 'attachment name',
   tag: 'tags',
   list: 'list name',
 };
@@ -48,9 +50,12 @@ function Heading({ children }: { children: string }) {
  * device already shows (near the 7-day boundary) is listed once, from the device.
  */
 export function SearchResults({ query }: { query: string }) {
-  const { tasks, tags, lists, loaded } = useTasks();
+  const { tasks, tags, lists, attachments, loaded } = useTasks();
   const now = useNow();
-  const { open, completed } = useMemo(() => searchTasks(tasks, query, { tags, lists, now }), [tasks, tags, lists, query, now]);
+  const { open, completed } = useMemo(
+    () => searchTasks(tasks, query, { tags, lists, attachments, now }),
+    [tasks, tags, lists, attachments, query, now],
+  );
   const older = useOlderSearch(query);
   const shown = useMemo(() => new Set([...open, ...completed].map((h) => h.task.id)), [open, completed]);
   const olderHits = (older.hits ?? []).filter((h) => !shown.has(h.id));

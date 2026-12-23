@@ -40,6 +40,10 @@ describe('JOBS', () => {
     expect(JOBS).toContainEqual({ name: 'reminders', label: 'Reminders', intervalMs: 10 * 60_000, graceMs: 20 * 60_000 });
   });
 
+  it('lists the attachment clean-up (S-15): nightly with 2 h grace', () => {
+    expect(JOBS).toContainEqual({ name: 'attachments-purge', label: 'Attachment clean-up', intervalMs: 24 * HOUR_MS, graceMs: 2 * HOUR_MS });
+  });
+
   it('has unique job names', () => {
     expect(new Set(JOBS.map((j) => j.name)).size).toBe(JOBS.length);
   });

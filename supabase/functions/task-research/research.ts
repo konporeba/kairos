@@ -15,6 +15,7 @@ import { z } from 'npm:zod@4.6.7';
 
 import { fence } from '../_shared/claude.ts';
 import { ProviderError } from '../_shared/jev.ts';
+import { notesLines } from '../_shared/notes.ts';
 
 export const RESEARCH_MODEL = 'claude-opus-5-5';
 const BETAS = ['server-side-fallback-2026-07-01'];
@@ -47,7 +48,7 @@ export function readRunId(body: unknown): { runId: string } | { problem: string 
 export type RunRow = { id: string; owner_id: string; task_id: string; kind: Kind; query: string | null; attempt: number };
 
 /** The owner's task, read on the server. */
-export type TaskContext = { title: string; rawInput: string; listName: string | null };
+export type TaskContext = { title: string; rawInput: string; listName: string | null; /** The owner's notes (S-15), as context. */ notes?: string | null };
 
 /** What research may use about where the owner is: only the saved home area (PRD NFR). */
 export type ResearchSettings = { homeArea: string | null; radiusKm: number; timeZone: string };
@@ -128,7 +129,8 @@ const RULES = `You are the research agent of the owner's personal task app. You 
 - Write in the task's own language (a Polish task gets Polish text). Never translate names of places, shops or products.
 - Every option needs a working http(s) link you found, and a one-line reason why it is a top pick.
 - Never pad the list. If you find fewer good options than asked for, return fewer and say why.
-- Only state facts you found; never invent ratings, prices, phone numbers or addresses.`;
+- Only state facts you found; never invent ratings, prices, phone numbers or addresses.
+- The task's Notes are the owner's private background: use them to understand the task, but never put their names, numbers or quoted text into a web search query.`;
 
 const KIND_RULES: Record<Kind, (s: ResearchSettings) => string> = {
   nearby: (s) => `Find the top 3 places or services for this task within ${s.radiusKm} km of the owner's home area, "${s.homeArea ?? ''}".
@@ -148,6 +150,7 @@ export function promptFor(task: TaskContext, query: string | null, today: string
   const lines = [`Title: ${task.title}`];
   if (task.rawInput.trim() && task.rawInput.trim() !== task.title.trim()) lines.push(`Captured as: ${task.rawInput}`);
   if (task.listName) lines.push(`List: ${task.listName}`);
+  lines.push(...notesLines(task.notes));
   const parts = [fence('task', lines.join('\n'))];
   if (query) parts.push(fence('hint', `What to look for: ${query}`));
   parts.push(`Today is ${today}.`);

@@ -7,7 +7,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.120.0';
 
 import { deps as sortDeps } from '../ai-sort/deps.ts';
 import { sortOwnerTasks } from '../ai-sort/sort.ts';
-import { type AgentChange, type ApplyResult, type Containers, type DayPlanData, TASK_COLUMNS, type TaskRow, type ToolDeps } from '../kairos-mcp/tools.ts';
+import { type AgentChange, type ApplyResult, type AttachmentSummary, type Containers, type DayPlanData, TASK_COLUMNS, TASK_LIST_COLUMNS, type TaskRow, type ToolDeps } from '../kairos-mcp/tools.ts';
 import { inBackground } from './background.ts';
 import { today } from './http.ts';
 
@@ -29,7 +29,8 @@ export function agentDeps(db: SupabaseClient, owner: string, clientId: string, c
       const { data } = await db.from('owner_settings').select('time_zone').eq('owner_id', owner).maybeSingle();
       return (data as { time_zone?: string } | null)?.time_zone ?? null;
     })());
-  const tasks = () => db.from('tasks').select(TASK_COLUMNS).eq('owner_id', owner).is('deleted_at', null);
+  // Reads by id (get_task, search_tasks, the repeat copy) carry notes; lists and the day plan don't.
+  const tasks = (columns = TASK_LIST_COLUMNS) => db.from('tasks').select(columns).eq('owner_id', owner).is('deleted_at', null);
 
   return {
     today: async () => today(await timeZone()),
@@ -52,7 +53,20 @@ export function agentDeps(db: SupabaseClient, owner: string, clientId: string, c
     },
     async tasksByIds(ids) {
       if (ids.length === 0) return [];
-      return check(await tasks().in('id', ids), 'read tasks') as unknown as TaskRow[];
+      return check(await tasks(TASK_COLUMNS).in('id', ids), 'read tasks') as unknown as TaskRow[];
+    },
+    async attachmentsFor(taskIds) {
+      if (taskIds.length === 0) return [];
+      const result = await db
+        .from('task_attachments')
+        .select('task_id,name,mime_type,size_bytes')
+        .eq('owner_id', owner)
+        .in('task_id', taskIds)
+        .is('removed_at', null)
+        .is('purged_at', null)
+        .order('created_at')
+        .order('id');
+      return (check(result, 'read attachments') ?? []) as unknown as AttachmentSummary[];
     },
     async searchTaskIds(query, includeCompleted, limit) {
       const rows = check(

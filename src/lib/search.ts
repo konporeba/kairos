@@ -5,6 +5,7 @@
 // Known difference: the server's unaccent also folds letters NFD leaves alone (ß → ss, ø → o,
 // æ → ae), so those match more loosely among older results. Polish letters fold the same on both.
 // Pure: no storage or network.
+import type { TaskAttachment } from '@/lib/attachments';
 import { type List, liveListId, liveListIds } from '@/lib/lists';
 import type { Tag } from '@/lib/tags';
 import { isCurrentTask, type Task } from '@/lib/tasks';
@@ -25,7 +26,7 @@ export function queryWords(query: string): string[] {
 }
 
 /** Where a task matched, in the order a non-title hit is reported. */
-export type SearchField = 'title' | 'capture' | 'keywords' | 'checklist' | 'tag' | 'list';
+export type SearchField = 'title' | 'capture' | 'notes' | 'keywords' | 'checklist' | 'attachment' | 'tag' | 'list';
 
 export type TaskMatch = {
   /** Every query word matches in the title alone. */
@@ -36,9 +37,10 @@ export type TaskMatch = {
 
 export type SearchHit<T extends Task = Task> = TaskMatch & { task: T };
 
-export type SearchContext = { tags: Tag[]; lists: List[] };
+/** Attachments are optional: without them, attachment names are not searched. */
+export type SearchContext = { tags: Tag[]; lists: List[]; attachments?: readonly TaskAttachment[] };
 
-type OwnWords = { title: string[]; capture: string[]; keywords: string[]; checklist: string[] };
+type OwnWords = { title: string[]; capture: string[]; notes: string[]; keywords: string[]; checklist: string[] };
 
 // A task's own words, worked out once per task object (the engine replaces objects on change).
 const ownWordsCache = new WeakMap<Task, OwnWords>();
@@ -49,6 +51,7 @@ function ownWords(task: Task): OwnWords {
     words = {
       title: wordsOf(task.title),
       capture: wordsOf(task.rawInput ?? ''),
+      notes: wordsOf(task.notes ?? ''),
       keywords: (task.keywords ?? []).flatMap(wordsOf),
       checklist: (task.checklist ?? []).flatMap((i) => wordsOf(i.text)),
     };
@@ -59,13 +62,19 @@ function ownWords(task: Task): OwnWords {
 
 const hasPrefix = (words: string[], query: string) => words.some((w) => w.startsWith(query));
 
-/** Names, as words, of live tags and lists, for one search. */
-type NameWords = { tag: Map<string, string[]>; list: Map<string, string[]>; liveListIds: Set<string> };
+/** Names, as words, of live tags, lists and attachments (by task), for one search. */
+type NameWords = { tag: Map<string, string[]>; list: Map<string, string[]>; attachment: Map<string, string[]>; liveListIds: Set<string> };
 
-function nameWords({ tags, lists }: SearchContext): NameWords {
+function nameWords({ tags, lists, attachments = [] }: SearchContext): NameWords {
+  const attachment = new Map<string, string[]>();
+  for (const a of attachments) {
+    if (a.removedAt !== null || a.purgedAt !== null) continue;
+    attachment.set(a.taskId, [...(attachment.get(a.taskId) ?? []), ...wordsOf(a.name)]);
+  }
   return {
     tag: new Map(tags.filter((t) => t.deletedAt === null).map((t) => [t.id, wordsOf(t.name)])),
     list: new Map(lists.filter((l) => l.deletedAt === null).map((l) => [l.id, wordsOf(l.name)])),
+    attachment,
     liveListIds: liveListIds(lists),
   };
 }
@@ -77,8 +86,10 @@ function matchWith(task: Task, words: string[], names: NameWords): TaskMatch | n
   const fields: [SearchField, string[]][] = [
     ['title', own.title],
     ['capture', own.capture],
+    ['notes', own.notes],
     ['keywords', own.keywords],
     ['checklist', own.checklist],
+    ['attachment', names.attachment.get(task.id) ?? []], // live attachments only
     ['tag', (task.tagIds ?? []).flatMap((id) => names.tag.get(id) ?? [])], // live tags only
     ['list', listId ? (names.list.get(listId) ?? []) : []],
   ];
@@ -115,11 +126,11 @@ function byRank(a: SearchHit, b: SearchHit): number {
 export function searchTasks<T extends Task>(
   tasks: readonly T[],
   query: string,
-  { tags, lists, now }: SearchContext & { now: Date },
+  { tags, lists, attachments, now }: SearchContext & { now: Date },
 ): { open: SearchHit<T>[]; completed: SearchHit<T>[] } {
   const words = queryWords(query);
   if (words.length === 0) return { open: [], completed: [] };
-  const names = nameWords({ tags, lists });
+  const names = nameWords({ tags, lists, attachments });
   const open: SearchHit<T>[] = [];
   const completed: SearchHit<T>[] = [];
   for (const task of tasks) {

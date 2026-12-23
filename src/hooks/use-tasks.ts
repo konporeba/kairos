@@ -27,7 +27,7 @@ function installTriggers() {
   globalThis.window?.addEventListener?.('online', syncAll);
 }
 
-function engineFor(ownerId: string): SyncEngine {
+export function engineFor(ownerId: string): SyncEngine {
   let engine = engines.get(ownerId);
   if (!engine) {
     installTriggers();
@@ -138,6 +138,8 @@ export function useTasks() {
     logTime: engine.logTime,
     shareReadyBy: engine.shareReadyBy,
     withdrawShare: engine.withdrawShare,
+    addAttachment: engine.addAttachment,
+    setAttachmentRemoved: engine.setAttachmentRemoved,
     saveWeekPlan: engine.saveWeekPlan,
     saveWeeklyReview: engine.saveWeeklyReview,
     /** Sync now (e.g. to pull rows the server just wrote). */

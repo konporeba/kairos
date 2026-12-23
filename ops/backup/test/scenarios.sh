@@ -6,6 +6,10 @@ export KAIROS_DB_URL=postgresql://postgres:postgres@host.docker.internal:55322/p
 export KAIROS_SUPABASE_CLI=supabase
 export KAIROS_BACKUP_DIR=/tmp/backups
 export KAIROS_RCLONE_REMOTE=/tmp/mirror
+# S-15: a local folder stands in for the attachments bucket (fake S3), and another for the
+# encrypted offsite remote.
+export KAIROS_ATTACHMENTS_SOURCE=/tmp/fake-s3/attachments
+export KAIROS_ATTACHMENTS_REMOTE=/tmp/attachments-offsite
 age-keygen -o /tmp/key.txt 2>/dev/null
 export KAIROS_AGE_RECIPIENT
 KAIROS_AGE_RECIPIENT=$(age-keygen -y /tmp/key.txt)
@@ -17,6 +21,24 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 sql() { psql "$KAIROS_DB_URL" -tA -c "$1"; }
 runs() { sql "select count(*) from public.job_runs where job_name = 'nightly-backup'"; }
 latest() { sql "select status || '|' || coalesce(detail, '') from public.job_runs where job_name = 'nightly-backup' order by finished_at desc, id desc limit 1"; }
+
+# The fake bucket holds a file for every attachment object the database knows, plus one test file
+# with its object row (removed again at the end).
+TEST_FILE="$KAIROS_OWNER_ID/backup-test-file"
+sql "insert into storage.objects (bucket_id, name, owner_id) values ('attachments', '$TEST_FILE', '$KAIROS_OWNER_ID') on conflict do nothing" >/dev/null
+mkdir -p "$KAIROS_ATTACHMENTS_SOURCE"
+sql "select name from storage.objects where bucket_id = 'attachments'" | while read -r name; do
+  [ -n "$name" ] || continue
+  mkdir -p "$(dirname "$KAIROS_ATTACHMENTS_SOURCE/$name")"
+  echo "file $name" > "$KAIROS_ATTACHMENTS_SOURCE/$name"
+done
+cleanup_storage() {
+  psql "$KAIROS_DB_URL" -tA >/dev/null <<SQL
+set storage.allow_delete_query = 'true';
+delete from storage.objects where bucket_id = 'attachments' and name like '$KAIROS_OWNER_ID/backup-test-%';
+SQL
+}
+trap cleanup_storage EXIT
 
 echo "== shellcheck"
 check "shellcheck passes" "shellcheck $SCRIPT /backup/test/scenarios.sh"
@@ -84,7 +106,44 @@ check "exits non-zero" "[ $code -ne 0 ]"
 check "records exactly one run" "[ $(runs) -eq $((before + 1)) ]"
 check "records failed: restore check" "[ '$(latest)' = 'failed|restore check' ]"
 
+echo "== failure: attachment files cannot be read (bucket unreachable)"
+before=$(runs)
+KAIROS_ATTACHMENTS_SOURCE=/tmp/no-such-bucket bash "$SCRIPT"; code=$?
+check "exits non-zero" "[ $code -ne 0 ]"
+check "records exactly one run" "[ $(runs) -eq $((before + 1)) ]"
+check "records failed: attachments mirror" "[ '$(latest)' = 'failed|attachments mirror' ]"
+
+echo "== failure: the mirror lacks a file the bucket still has"
+mkdir -p /tmp/fakebin-rclone
+cat > /tmp/fakebin-rclone/rclone <<'FAKE'
+#!/bin/sh
+# Real rclone, but the attachment mirror loses one file after its sync.
+/usr/bin/rclone "$@" || exit $?
+case "$*" in *"attachments/files"*) find /tmp/backups/attachments/files -name backup-test-file -delete ;; esac
+FAKE
+chmod +x /tmp/fakebin-rclone/rclone
+before=$(runs)
+PATH=/tmp/fakebin-rclone:$PATH bash "$SCRIPT"; code=$?
+check "exits non-zero" "[ $code -ne 0 ]"
+check "records failed: attachments check" "[ '$(latest)' = 'failed|attachments check' ]"
+check "does not copy attachments offsite" "[ ! -e $KAIROS_ATTACHMENTS_REMOTE/files/$TEST_FILE ]"
+
+echo "== a file deleted from the bucket after the dump is not a mirror fault"
+sql "insert into storage.objects (bucket_id, name, owner_id) values ('attachments', '$KAIROS_OWNER_ID/backup-test-purged', '$KAIROS_OWNER_ID')" >/dev/null
+before=$(runs)
+bash "$SCRIPT" 2>/tmp/purged.log; code=$?
+check "exits 0" "[ $code -eq 0 ] && [ '$(latest)' = 'ok|' ]"
+check "logs it as deleted since the dump" "grep -q '1 files deleted from the bucket since the dump' /tmp/purged.log"
+psql "$KAIROS_DB_URL" -tA >/dev/null <<SQL
+set storage.allow_delete_query = 'true';
+delete from storage.objects where name = '$KAIROS_OWNER_ID/backup-test-purged';
+SQL
+
 echo "== success"
+# A file deleted upstream since the last mirror, and an old night of deleted files.
+mkdir -p "/tmp/backups/attachments/files/$KAIROS_OWNER_ID" /tmp/backups/attachments/deleted/2026-01-01
+echo gone > "/tmp/backups/attachments/files/$KAIROS_OWNER_ID/backup-test-gone"
+echo old > /tmp/backups/attachments/deleted/2026-01-01/old-file
 before=$(runs)
 bash "$SCRIPT" & pid=$!
 leaks=0
@@ -105,6 +164,11 @@ check "keeps no plain-text dump" "[ -z \"\$(find $KAIROS_BACKUP_DIR -name '*.sql
 check "mirrors the folder offsite" "cmp -s $KAIROS_BACKUP_DIR/$day/data.sql.age $KAIROS_RCLONE_REMOTE/$day/data.sql.age"
 check "decrypts to SQL with owner data" "age -d -i /tmp/key.txt $KAIROS_BACKUP_DIR/$day/data.sql.age | grep -q 'owner@kairos.local'"
 check "backup holds the task rows" "age -d -i /tmp/key.txt $KAIROS_BACKUP_DIR/$day/data.sql.age | grep -q 'backup check'"
+check "mirrors the attachment files" "cmp -s $KAIROS_ATTACHMENTS_SOURCE/$TEST_FILE $KAIROS_BACKUP_DIR/attachments/files/$TEST_FILE"
+check "copies the attachment files offsite" "cmp -s $KAIROS_ATTACHMENTS_SOURCE/$TEST_FILE $KAIROS_ATTACHMENTS_REMOTE/files/$TEST_FILE"
+check "keeps a file deleted upstream under deleted/<today>" "[ -f $KAIROS_BACKUP_DIR/attachments/deleted/$day/$KAIROS_OWNER_ID/backup-test-gone ] && [ ! -e $KAIROS_BACKUP_DIR/attachments/files/$KAIROS_OWNER_ID/backup-test-gone ]"
+check "drops deleted files after 30 days" "[ ! -d $KAIROS_BACKUP_DIR/attachments/deleted/2026-01-01 ]"
+check "the database mirror leaves attachments out" "[ ! -e $KAIROS_RCLONE_REMOTE/attachments ]"
 echo "-- first lines of the decrypted schema dump:"
 age -d -i /tmp/key.txt "$KAIROS_BACKUP_DIR/$day/schema.sql.age" | grep -m3 -E 'CREATE (TABLE|POLICY)'
 
