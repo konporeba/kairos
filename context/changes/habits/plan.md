@@ -370,11 +370,11 @@ Both migrations only add things, except that `public.apply_changes` and `jobs.re
 
 #### Manual
 
-- [x] 3.2 Today's strip fits one row with 4 habits at phone width
-- [x] 3.3 Four example habits show on the right days with the right progress
-- [x] 3.4 Back-fill updates the streak; 8 days back not tappable
-- [x] 3.5 Schedule edit leaves past outcomes; archive hides from Today
-- [x] 3.6 Offline check-in shows at once and syncs on reconnect
+- [x] 3.2 Today's strip fits one row with 4 habits at phone width — 1a7ef85
+- [x] 3.3 Four example habits show on the right days with the right progress — 1a7ef85
+- [x] 3.4 Back-fill updates the streak; 8 days back not tappable — 1a7ef85
+- [x] 3.5 Schedule edit leaves past outcomes; archive hides from Today — 1a7ef85
+- [x] 3.6 Offline check-in shows at once and syncs on reconnect — 1a7ef85
 
 ### Phase 4: Push — habit reminders
 
@@ -385,18 +385,18 @@ Both migrations only add things, except that `public.apply_changes` and `jobs.re
 
 #### Manual
 
-- [x] 4.3 iPhone: one push when undone, opens Habits; none when done before the time
+- [x] 4.3 iPhone: one push when undone, opens Habits; none when done before the time — 8aa05df
 
 ### Phase 5: Production
 
 #### Automated
 
-- [ ] 5.1 CI green on the merge; deployed build shows the new version
+- [x] 5.1 CI green on the merge; deployed build shows the new version — ad72ec7
 
 #### Manual
 
-- [x] 5.2 Weekend: MWF and daily habits keep the right streaks
-- [x] 5.3 A day off keeps every habit's streak
-- [x] 5.4 Offline iPhone check-in appears on web after reconnect
-- [x] 5.5 Habit reminder arrives only when not yet done
-- [x] 5.6 Database size unchanged in any meaningful way
+- [x] 5.2 Weekend: MWF and daily habits keep the right streaks — ad72ec7
+- [x] 5.3 A day off keeps every habit's streak — ad72ec7
+- [x] 5.4 Offline iPhone check-in appears on web after reconnect — ad72ec7
+- [x] 5.5 Habit reminder arrives only when not yet done — ad72ec7
+- [x] 5.6 Database size unchanged in any meaningful way — ad72ec7
