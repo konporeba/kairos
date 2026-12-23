@@ -278,13 +278,13 @@ Both migrations add only (a column, a table, functions, an extension and an inde
 
 #### Automated
 
-- [x] 3.1 `npx expo lint`, `npm run typecheck`, `npm test`, `npm run build:web` pass
+- [x] 3.1 `npx expo lint`, `npm run typecheck`, `npm test`, `npm run build:web` pass — cbbef0b
 
 #### Manual
 
-- [x] 3.2 Chip, Not the same, Merge with toast and "Also from" work at phone width
-- [x] 3.3 Undo from toast and AI activity works; refused after an edit
-- [x] 3.4 Offline, the chip says Merge needs a connection
+- [x] 3.2 Chip, Not the same, Merge with toast and "Also from" work at phone width — cbbef0b
+- [x] 3.3 Undo from toast and AI activity works; refused after an edit — cbbef0b
+- [x] 3.4 Offline, the chip says Merge needs a connection — cbbef0b
 
 ### Phase 4: Production
 
