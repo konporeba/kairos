@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { type ComponentRef, useMemo, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { type ComponentRef, useCallback, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 
 import { IconButton } from '@/components/button';
@@ -15,6 +15,7 @@ import { useShadows, useTheme } from '@/hooks/use-theme';
 import { declinedFields, previewChips, previewRequest } from '@/lib/ai-preview';
 import type { PickedAsset } from '@/lib/attachment-prepare';
 import { type Ignore, parseCapture, type TokenKind } from '@/lib/capture-parser';
+import { subscribeCapture } from '@/lib/command-bus';
 import { CameraDeniedError, pickPhoto, takePhoto } from '@/lib/pick-photo';
 import { webOnly } from '@/lib/web-style';
 
@@ -65,6 +66,18 @@ export function CaptureBar({
   );
   const ai = useAiPreview(request, syncState !== 'offline');
   const aiChips = previewChips(ai.preview, removed, request);
+
+  // The "n" shortcut and the command palette's "Add as a task" reach the capture bar in front.
+  useFocusEffect(
+    useCallback(
+      () =>
+        subscribeCapture((next) => {
+          if (next !== null) setText(next);
+          setTimeout(() => input.current?.focus(), 30);
+        }),
+      [],
+    ),
+  );
 
   async function submit() {
     if (!text.trim() || saving) {

@@ -11,6 +11,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useShadows, useTheme } from '@/hooks/use-theme';
 import { toggleScheme } from '@/lib/appearance-store';
+import { openPalette } from '@/lib/command-bus';
+import { shortcutLabel } from '@/lib/command-palette';
 import { isWaiting } from '@/lib/waiting';
 import { webOnly } from '@/lib/web-style';
 
@@ -71,6 +73,7 @@ export function AppTabBar({ state, descriptors, emitter, navigateToTab, insets }
             Kairos
           </ThemedText>
         </View>
+        <SearchButton />
         <View role="tablist" style={styles.sideGroup}>
           {tabs.map((t) => (
             <SideItem key={t.key} label={t.label} icon={t.icon} active={t.focused} onPress={t.onPress} role="tab" />
@@ -130,6 +133,35 @@ export function AppTabBar({ state, descriptors, emitter, navigateToTab, insets }
         </Pressable>
       </View>
     </View>
+  );
+}
+
+/** Opens the command palette; shows its shortcut. */
+function SearchButton() {
+  const theme = useTheme();
+  const platform = typeof navigator === 'undefined' ? '' : navigator.platform || navigator.userAgent;
+  return (
+    <Pressable
+      role="button"
+      accessibilityLabel="Search or jump to"
+      accessibilityHint="Opens the command palette"
+      onPress={openPalette}
+      style={(state) => [
+        styles.search,
+        { backgroundColor: theme.background, borderColor: theme.border },
+        (state as { hovered?: boolean }).hovered ? { borderColor: theme.textTertiary } : null,
+        webOnly<ViewStyle>({ cursor: 'pointer', transition: 'border-color 120ms ease' }),
+      ]}>
+      <Icon name="search" size={16} color="textSecondary" />
+      <ThemedText type="small" themeColor="textSecondary" style={styles.flex} numberOfLines={1}>
+        Search or jump to…
+      </ThemedText>
+      <View style={[styles.kbd, { borderColor: theme.border }]}>
+        <ThemedText type="mono" themeColor="textSecondary" style={styles.kbdText}>
+          {shortcutLabel('K', platform)}
+        </ThemedText>
+      </View>
+    </Pressable>
   );
 }
 
@@ -255,6 +287,26 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.four,
     borderRightWidth: 1,
     gap: Spacing.two,
+  },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    height: 40,
+    paddingHorizontal: Spacing.three,
+    marginBottom: Spacing.three,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+  },
+  kbd: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  kbdText: {
+    fontSize: 11,
+    lineHeight: 16,
   },
   brand: {
     flexDirection: 'row',

@@ -3,6 +3,7 @@ import { type ReactNode, useEffect } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { CommandPalette } from '@/components/command-palette';
 import { LockGate } from '@/components/lock-gate';
 import { OwnerSignIn } from '@/components/owner-sign-in';
 import { ThemedView } from '@/components/themed-view';
@@ -62,6 +63,8 @@ export default function RootLayout() {
             <OwnerIdContext.Provider value={session.user.id}>
               <SignedIn>
                 <Stack screenOptions={{ headerShown: false }} />
+                {/* ⌘K / Ctrl K and the single-key shortcuts (web). */}
+                <CommandPalette />
               </SignedIn>
             </OwnerIdContext.Provider>
           </LockGate>

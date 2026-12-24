@@ -57,7 +57,7 @@ export default function ChatScreen() {
   const [focused, setFocused] = useState(false);
   // The message box grows with its text, up to 140 px (a multiline field does not on the web).
   const [inputHeight, setInputHeight] = useState(38);
-  const { taskId: param } = useLocalSearchParams<{ taskId?: string }>();
+  const { taskId: param, q } = useLocalSearchParams<{ taskId?: string; q?: string }>();
   const taskId = typeof param === 'string' && param ? param : null;
   const { taskById, syncState, sync, undoAi, restore, currentAiChanges, aiChanges } = useTasks();
   const task = taskId ? taskById.get(taskId) : null;
@@ -65,7 +65,8 @@ export default function ChatScreen() {
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [text, setText] = useState('');
+  // ?q= (from the command palette) fills the message box; the owner still presses Send.
+  const [text, setText] = useState(typeof q === 'string' ? q : '');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
