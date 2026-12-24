@@ -3,7 +3,7 @@ project: "Task Manager"
 version: 1
 status: active
 created: 2026-12-13
-updated: 2026-12-23
+updated: 2026-12-24
 prd_version: 1
 main_goal: quality
 top_blocker: none
@@ -237,7 +237,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Parallel with:** S-05, S-13, S-14
 - **Blockers:** —
 - **Unknowns:**
-  - Do both web and iPhone need all five views? (PRD Open Question 2) — Owner: user. Block: no.
+  - ~~Do both web and iPhone need all five views? (PRD Open Question 2)~~ Resolved: yes, all five in the one web app (see Open Roadmap Questions 2).
 - **Risk:** Views read existing data only; kept out of the north-star path so the plan isn't gated on layout work.
 - **Status:** done
 
@@ -520,9 +520,9 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 | S-11       | waiting-for-follow-ups       | Waiting-for tracking with follow-up nudges                | done                  | Archived 2026-12-20 |
 | S-12       | meeting-action-items         | Meeting action items become tasks automatically           | done                  | Archived 2026-12-20 |
 | S-13       | email-capture                | Turn emails into linked tasks                             | no                    | Dropped 2026-12-23: emails via screenshots (S-14) |
-| S-14       | photo-capture                | Photo or screenshot to task                               | yes                   | Run `/10x-plan photo-capture` |
+| S-14       | photo-capture                | Photo or screenshot to task                               | done                  | Archived 2026-12-23 |
 | S-15       | notes-and-attachments        | Notes and attachments on tasks                            | done                  | Archived 2026-12-23 |
-| S-16       | duplicate-merge-suggestions  | Suggested merges for duplicate captures                   | yes                   | Sources: meetings (S-12) and screenshots (S-14) |
+| S-16       | duplicate-merge-suggestions  | Suggested merges for duplicate captures                   | done                  | Archived 2026-12-23 |
 | S-17       | chat-with-tasks              | Chat with tasks, also from inside a task                  | done                  | Archived 2026-12-23 |
 | S-18       | ai-tool-access               | Access for the owner's AI tools with change log           | done                  | Archived 2026-12-23 |
 | S-19       | learned-estimates            | Task timer and learned estimates                          | done                  | Archived 2026-12-21 |
@@ -540,7 +540,7 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 ## Open Roadmap Questions
 
 1. ~~**Which AI model is "JEV"?**~~ Resolved 2026-12-19: Jev from TypeSafe AI (sorting, S-04).
-2. **Do both web and iPhone need all five views?** iPhone app is primary, with a web version. — Owner: user. Block: S-08 (non-blocking).
+2. ~~**Do both web and iPhone need all five views?**~~ Resolved 2026-12-20: yes (PRD FR-020). S-08 built Today, List, Calendar, Kanban and Eisenhower in the one Home Screen web app, so all five work on both.
 3. ~~**Meeting-notes access path:** how the app reads meeting notes and action items from the meeting-notes tool reliably.~~ Resolved 2026-12-20: Wispr Flow's MCP server, polled every 10 minutes by a Supabase Edge Function; pasted notes as the fallback (S-12).
 4. ~~**Email capture mechanism:** star vs. label vs. forward, and what level of mailbox access that requires for a single private user.~~ Resolved 2026-12-23: none. The owner captures emails as screenshots (S-14); S-13 is dropped and S-16 no longer waits on it.
 5. ~~**What makes a recommendation "top"?**~~ Resolved 2026-12-22: rating weighted by review count, then distance, then availability, with a one-line reason per pick; products are distinct models, each with its best-priced shop (S-28, S-29).
