@@ -1,24 +1,28 @@
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
-import { Choice, choiceStyles } from '@/components/choice';
+import { Button, IconButton } from '@/components/button';
+import { Card } from '@/components/card';
 import { WIDE } from '@/components/matrix-view';
 import { MeetingEditor } from '@/components/meeting-editor';
+import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { quadrantColours, Radius, Spacing } from '@/constants/theme';
 import { useEstimates } from '@/hooks/use-estimates';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { addDays, type Block, calendarDay, layoutColumns } from '@/lib/calendar-view';
 import { buildDayPlan, usableHours } from '@/lib/day-plan';
+import { quadrantOf } from '@/lib/priority';
 import { planFor } from '@/lib/day-plans';
 import { isWorkDay, minutesOf } from '@/lib/settings';
 import { formatDay, localDay, type PendingTask, todayTasks } from '@/lib/tasks';
+import { webOnly } from '@/lib/web-style';
 
-const HOUR = 48; // px per hour
-const GUTTER = 40;
-const MIN_BLOCK = 20;
+const HOUR = 56; // px per hour
+const GUTTER = 48;
+const MIN_BLOCK = 22;
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -44,15 +48,17 @@ function openTask(id: string) {
   router.push({ pathname: '/task/[id]', params: { id } });
 }
 
-function BlockView({ block, column, columns, onMeeting }: { block: Block<PendingTask>; column: number; columns: number; onMeeting: (id: string) => void }) {
+function BlockView({ block, column, columns, now, onMeeting }: { block: Block<PendingTask>; column: number; columns: number; now: Date; onMeeting: (id: string) => void }) {
   const theme = useTheme();
   const height = Math.max(top(block.end) - top(block.start), MIN_BLOCK);
   const position = {
-    top: top(block.start),
-    height,
+    top: top(block.start) + 1,
+    height: height - 2,
     left: `${(column / columns) * 100}%` as const,
     width: `${100 / columns}%` as const,
   };
+  const lines = height > 34 ? 2 : 1;
+  const hover = webOnly<ViewStyle>({ cursor: 'pointer', transition: 'filter 120ms ease' });
   if (block.kind === 'meeting') {
     const m = block.meeting;
     return (
@@ -60,9 +66,20 @@ function BlockView({ block, column, columns, onMeeting }: { block: Block<Pending
         role="button"
         accessibilityLabel={`Meeting${m.title ? ` ${m.title}` : ''}, ${block.start} to ${block.end}. Edit`}
         onPress={() => onMeeting(m.id)}
-        style={[styles.block, position, { backgroundColor: theme.backgroundSelected, borderColor: theme.textSecondary }]}>
-        <ThemedText type="small" numberOfLines={height > 30 ? 2 : 1}>
-          {block.start} {m.title || 'Meeting'}
+        style={[
+          styles.block,
+          position,
+          { backgroundColor: theme.q2Soft, borderLeftColor: theme.q2 },
+          webOnly<ViewStyle>({
+            backgroundImage: `repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, ${theme.q2} 9%, transparent) 6px 12px)`,
+          }),
+          hover,
+        ]}>
+        <ThemedText type="caption" numberOfLines={lines} style={{ color: theme.q2 }}>
+          <ThemedText type="mono" style={[styles.blockTime, { color: theme.q2 }]}>
+            {block.start}{' '}
+          </ThemedText>
+          {m.title || 'Meeting'}
         </ThemedText>
       </Pressable>
     );
@@ -74,13 +91,14 @@ function BlockView({ block, column, columns, onMeeting }: { block: Block<Pending
         role="link"
         accessibilityLabel={`${t.title} repeats, ${block.start} to ${block.end}. Opens the task`}
         onPress={() => openTask(t.id)}
-        style={[styles.block, position, styles.occurrence, { borderColor: theme.textSecondary }]}>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={height > 30 ? 2 : 1}>
-          🔁 {block.start} {t.title}
+        style={[styles.block, position, styles.occurrence, { borderColor: theme.textTertiary, borderLeftColor: theme.textTertiary }, hover]}>
+        <ThemedText type="caption" themeColor="textSecondary" numberOfLines={lines}>
+          ↻ {block.start} {t.title}
         </ThemedText>
       </Pressable>
     );
   }
+  const q = quadrantColours(theme, quadrantOf(t, now).quadrant);
   return (
     <Pressable
       role="link"
@@ -89,13 +107,18 @@ function BlockView({ block, column, columns, onMeeting }: { block: Block<Pending
       style={[
         styles.block,
         position,
-        { backgroundColor: theme.backgroundElement, borderColor: theme.accent, borderLeftWidth: 3, opacity: block.fill ? 0.75 : 1 },
-        block.planned ? styles.planned : null,
+        { backgroundColor: q.soft, borderLeftColor: q.fg, opacity: block.fill ? 0.8 : 1 },
+        block.planned ? [styles.planned, { borderColor: q.fg }] : null,
+        block.conflict ? { borderColor: theme.danger, borderWidth: 1.5 } : null,
+        hover,
       ]}>
-      <ThemedText type="small" numberOfLines={height > 30 ? 2 : 1}>
-        {block.conflict ? '⚠ ' : ''}
-        {block.planned ? '~' : ''}
-        {block.start} {t.title}
+      <ThemedText type="caption" numberOfLines={lines} style={{ color: theme.text }}>
+        <ThemedText type="mono" style={[styles.blockTime, { color: q.fg }]}>
+          {block.conflict ? '! ' : ''}
+          {block.planned ? '~' : ''}
+          {block.start}{' '}
+        </ThemedText>
+        {t.title}
       </ThemedText>
     </Pressable>
   );
@@ -153,43 +176,53 @@ export function CalendarView({ now }: { now: Date }) {
   return (
     <View style={styles.wrap}>
       <View style={styles.controls}>
-        <View style={styles.nav}>
-          <Pressable role="button" accessibilityLabel="Earlier" hitSlop={8} onPress={() => setAnchor(addDays(first, -count))}>
-            <ThemedText style={{ color: theme.accent }}>‹</ThemedText>
-          </Pressable>
-          <Pressable role="button" accessibilityLabel="Go to today" onPress={() => setAnchor(null)}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              Today
-            </ThemedText>
-          </Pressable>
-          <Pressable role="button" accessibilityLabel="Later" hitSlop={8} onPress={() => setAnchor(addDays(first, count))}>
-            <ThemedText style={{ color: theme.accent }}>›</ThemedText>
-          </Pressable>
-          <ThemedText type="smallBold">{label}</ThemedText>
-        </View>
-        <View role="radiogroup" aria-label="Days shown" style={choiceStyles.choices}>
-          <Choice label="Day" selected={mode === 'day'} onPress={() => choose('day')} />
-          <Choice label={wide ? 'Week' : '3 days'} selected={mode === 'multi'} onPress={() => choose('multi')} />
-        </View>
-        <Pressable role="link" onPress={() => router.push('/week-plan')}>
-          <ThemedText type="small" style={{ color: theme.accent }}>
-            Plan next 7 days
+        <View style={[styles.nav, styles.navMain]}>
+          <IconButton icon="chevronLeft" size="sm" variant="outline" accessibilityLabel="Earlier" onPress={() => setAnchor(addDays(first, -count))} />
+          <IconButton icon="chevronRight" size="sm" variant="outline" accessibilityLabel="Later" onPress={() => setAnchor(addDays(first, count))} />
+          <ThemedText type="headline" numberOfLines={1} style={styles.label}>
+            {label}
           </ThemedText>
-        </Pressable>
+          {picked !== null && picked !== today ? (
+            <Button label="Today" size="sm" variant="soft" accessibilityLabel="Go to today" onPress={() => setAnchor(null)} />
+          ) : null}
+        </View>
+        <View style={styles.nav}>
+          <Segmented
+            size="sm"
+            fit
+            accessibilityLabel="Days shown"
+            segments={[
+              { value: 'day', label: 'Day' },
+              { value: 'multi', label: wide ? 'Week' : '3 days' },
+            ]}
+            value={mode}
+            onChange={choose}
+          />
+          <Button label="Plan 7 days" icon="calendar" size="sm" variant="secondary" role="link" onPress={() => router.push('/week-plan')} />
+        </View>
       </View>
 
       {editing && editedMeeting ? (
         <MeetingEditor key={editing.id} planDate={editing.date} meeting={editedMeeting} onDone={() => setEditing(null)} />
       ) : null}
 
-      <View style={styles.row}>
+      <Card padded={false} style={styles.frame}>
+      {count > 1 || days.some((d) => d.allDay.length > 0 || d.upcoming.length > 0) ? (
+      <View style={[styles.row, styles.headRow, { borderBottomColor: theme.border }]}>
         <View style={{ width: GUTTER }} />
         {days.map((day) => (
           <View key={day.date} style={styles.dayHead}>
             {count > 1 ? (
-              <ThemedText type="smallBold" style={day.date === today ? { color: theme.accent } : undefined}>
-                {shortLabel(day.date)}
-              </ThemedText>
+              <View style={styles.dayLabel}>
+                <ThemedText type="kicker" style={{ color: day.date === today ? theme.accent : theme.textTertiary }}>
+                  {weekdayOf(day.date)}
+                </ThemedText>
+                <View style={[styles.dayNumber, day.date === today ? { backgroundColor: theme.accent } : null]}>
+                  <ThemedText type="headline" style={{ color: day.date === today ? theme.onAccent : theme.text }}>
+                    {Number(day.date.slice(8))}
+                  </ThemedText>
+                </View>
+              </View>
             ) : null}
             {day.upcoming.map((t) => (
               <Pressable
@@ -197,9 +230,9 @@ export function CalendarView({ now }: { now: Date }) {
                 role="link"
                 accessibilityLabel={`${t.title} repeats. Opens the task`}
                 onPress={() => openTask(t.id)}
-                style={[styles.allDay, styles.occurrence, { borderColor: theme.textSecondary }]}>
-                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                  🔁 {t.title}
+                style={[styles.allDay, styles.occurrence, { borderColor: theme.textTertiary }]}>
+                <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
+                  ↻ {t.title}
                 </ThemedText>
               </Pressable>
             ))}
@@ -209,8 +242,8 @@ export function CalendarView({ now }: { now: Date }) {
                 role="link"
                 accessibilityLabel={`${t.title}${t.dueTime ? `, due ${t.dueTime}` : ''}. Opens the task`}
                 onPress={() => openTask(t.id)}
-                style={[styles.allDay, { backgroundColor: theme.backgroundElement }]}>
-                <ThemedText type="small" numberOfLines={1}>
+                style={[styles.allDay, { backgroundColor: quadrantColours(theme, quadrantOf(t, now).quadrant).soft }]}>
+                <ThemedText type="caption" numberOfLines={1}>
                   {t.dueTime ? `${t.dueTime} ` : ''}
                   {t.title}
                 </ThemedText>
@@ -219,6 +252,7 @@ export function CalendarView({ now }: { now: Date }) {
           </View>
         ))}
       </View>
+      ) : null}
 
       <ScrollView
         ref={scroller}
@@ -232,13 +266,13 @@ export function CalendarView({ now }: { now: Date }) {
         <View style={[styles.row, { height: 24 * HOUR }]}>
           <View style={{ width: GUTTER }}>
             {HOURS.map((h) => (
-              <ThemedText key={h} type="small" themeColor="textSecondary" style={[styles.hourLabel, { top: h * HOUR - 8 }]}>
+              <ThemedText key={h} type="mono" themeColor="textTertiary" style={[styles.hourLabel, { top: h * HOUR - 7 }]}>
                 {h === 0 ? '' : `${String(h).padStart(2, '0')}:00`}
               </ThemedText>
             ))}
           </View>
           {days.map((day) => (
-            <View key={day.date} style={[styles.dayCol, { borderLeftColor: theme.backgroundSelected }]}>
+            <View key={day.date} style={[styles.dayCol, { borderLeftColor: theme.border }]}>
               {isWorkDay(day.date, settings) ? (
                 <View
                   style={[
@@ -246,13 +280,13 @@ export function CalendarView({ now }: { now: Date }) {
                     {
                       top: top(hours.workStart),
                       height: top(hours.workEnd) - top(hours.workStart),
-                      backgroundColor: theme.backgroundSelected,
+                      backgroundColor: theme.accentSoft,
                     },
                   ]}
                 />
               ) : null}
               {HOURS.map((h) => (
-                <View key={h} style={[styles.hourLine, { top: h * HOUR, borderTopColor: theme.backgroundSelected }]} />
+                <View key={h} style={[styles.hourLine, { top: h * HOUR, borderTopColor: theme.border }]} />
               ))}
               {layoutColumns(day.blocks).map(({ block, column, columns }) => (
                 <BlockView
@@ -260,26 +294,34 @@ export function CalendarView({ now }: { now: Date }) {
                   block={block}
                   column={column}
                   columns={columns}
+                  now={now}
                   onMeeting={(id) => setEditing({ id, date: day.date })}
                 />
               ))}
               {day.date === today ? (
-                <View
-                  accessibilityLabel="Now"
-                  style={[styles.nowLine, { top: nowTop, backgroundColor: theme.accent }]}
-                />
+                <View accessibilityLabel="Now" style={[styles.nowLine, { top: nowTop, backgroundColor: theme.danger }]}>
+                  <View style={[styles.nowDot, { backgroundColor: theme.danger }]} />
+                </View>
               ) : null}
             </View>
           ))}
         </View>
       </ScrollView>
+      </Card>
     </View>
   );
 }
 
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function weekdayOf(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return WEEKDAY[new Date(y, m - 1, d).getDay()];
+}
+
 const styles = StyleSheet.create({
   wrap: {
-    gap: Spacing.two,
+    gap: Spacing.three - 4,
   },
   controls: {
     flexDirection: 'row',
@@ -291,26 +333,53 @@ const styles = StyleSheet.create({
   nav: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
+    gap: Spacing.two,
+  },
+  navMain: {
+    flexShrink: 1,
+  },
+  label: {
+    flexShrink: 1,
+    marginLeft: Spacing.one,
+  },
+  frame: {
+    overflow: 'hidden',
   },
   row: {
     flexDirection: 'row',
   },
+  headRow: {
+    paddingVertical: Spacing.two,
+    paddingRight: Spacing.one,
+    borderBottomWidth: 1,
+  },
   dayHead: {
     flex: 1,
     minWidth: 0,
-    gap: Spacing.half,
-    paddingHorizontal: Spacing.half,
+    gap: 3,
+    paddingHorizontal: 3,
+  },
+  dayLabel: {
+    alignItems: 'center',
+    gap: 2,
+    paddingBottom: 2,
+  },
+  dayNumber: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   allDay: {
-    paddingHorizontal: Spacing.one,
-    paddingVertical: Spacing.half,
-    borderRadius: Spacing.one,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: Radius.sm,
   },
   hourLabel: {
     position: 'absolute',
-    right: Spacing.one,
-    fontSize: 11,
+    right: Spacing.two,
+    fontSize: 10,
   },
   dayCol: {
     flex: 1,
@@ -322,7 +391,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    opacity: 0.35,
+    opacity: 0.45,
   },
   hourLine: {
     position: 'absolute',
@@ -332,25 +401,40 @@ const styles = StyleSheet.create({
   },
   block: {
     position: 'absolute',
-    paddingHorizontal: Spacing.one,
-    paddingVertical: Spacing.half,
-    borderWidth: 1,
-    borderRadius: Spacing.one,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    marginHorizontal: 2,
+    borderLeftWidth: 3,
+    borderRadius: Radius.sm,
     overflow: 'hidden',
   },
+  blockTime: {
+    fontSize: 10,
+    fontWeight: 600,
+  },
   planned: {
+    borderWidth: 1,
+    borderLeftWidth: 3,
     borderStyle: 'dashed',
     opacity: 0.85,
   },
   occurrence: {
     borderWidth: 1,
     borderStyle: 'dashed',
-    opacity: 0.55,
+    opacity: 0.6,
   },
   nowLine: {
     position: 'absolute',
     left: 0,
     right: 0,
     height: 2,
+  },
+  nowDot: {
+    position: 'absolute',
+    left: -5,
+    top: -4,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
   },
 });

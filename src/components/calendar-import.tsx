@@ -1,12 +1,12 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
+import { Button, IconButton } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
-import { useTheme } from '@/hooks/use-theme';
 import { readCalendar } from '@/lib/ai-api';
 import { readingMessage, replaceScreenshotMeetings } from '@/lib/calendar-import';
 
@@ -41,7 +41,76 @@ async function pickImage(source: 'library' | 'camera'): Promise<string | null> {
  * to the read-calendar function and is not stored. A failure never touches the plan.
  */
 export function CalendarImport({ date }: { date: string }) {
-  const theme = useTheme();
+  const { busy, message, run } = useCalendarImport(date);
+
+  return (
+    <View style={styles.box}>
+      <View style={styles.row}>
+        <Button
+          label="Calendar screenshot"
+          icon="image"
+          size="sm"
+          variant="secondary"
+          busy={busy}
+          accessibilityLabel="Read calendar screenshot"
+          accessibilityHint="Reads the meetings, and their days, from a picture of your work calendar"
+          onPress={() => void run('library')}
+        />
+        {Platform.OS !== 'web' ? (
+          <Button
+            label="Take photo"
+            icon="camera"
+            size="sm"
+            variant="secondary"
+            disabled={busy}
+            accessibilityHint="Photographs your calendar and reads the meetings"
+            onPress={() => void run('camera')}
+          />
+        ) : null}
+      </View>
+      {message ? (
+        <ThemedText type="small" themeColor="textSecondary" role="status">
+          {message}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * The same as icon buttons (a picture, and on the iPhone a camera), for a section header; the reading's
+ * message is the caller's to show, from `useCalendarImport`.
+ */
+export function CalendarImportButtons({ state }: { state: ReturnType<typeof useCalendarImport> }) {
+  const { busy, run } = state;
+  return (
+    <>
+      {Platform.OS !== 'web' ? (
+        <IconButton
+          icon="camera"
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          accessibilityLabel="Photograph calendar"
+          accessibilityHint="Photographs your calendar and reads the meetings"
+          onPress={() => void run('camera')}
+        />
+      ) : null}
+      <IconButton
+        icon={busy ? 'clock' : 'image'}
+        size="sm"
+        variant="outline"
+        disabled={busy}
+        accessibilityLabel={busy ? 'Reading calendar screenshot' : 'Read calendar screenshot'}
+        accessibilityHint="Reads the meetings, and their days, from a picture of your work calendar"
+        onPress={() => void run('library')}
+      />
+    </>
+  );
+}
+
+/** Picks or takes a calendar picture, reads it and replaces that day's screenshot meetings. */
+export function useCalendarImport(date: string) {
   const { currentMeetings, addMeeting, removeMeeting } = useTasks();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -74,46 +143,17 @@ export function CalendarImport({ date }: { date: string }) {
     }
   }
 
-  const link = (label: string, onPress: () => void, hint: string) => (
-    <Pressable role="button" accessibilityHint={hint} disabled={busy} onPress={onPress}>
-      <ThemedText type="small" style={{ color: busy ? theme.textSecondary : theme.accent }}>
-        {label}
-      </ThemedText>
-    </Pressable>
-  );
-
-  return (
-    <View style={styles.box}>
-      <View style={styles.row}>
-        {link(
-          'Read calendar screenshot',
-          () => void run('library'),
-          "Reads the meetings, and their days, from a picture of your work calendar",
-        )}
-        {Platform.OS !== 'web'
-          ? link('Take photo', () => void run('camera'), 'Photographs your calendar and reads the meetings')
-          : null}
-        {busy ? (
-          <ActivityIndicator size="small" color={theme.textSecondary} accessibilityLabel="Reading the screenshot" />
-        ) : null}
-      </View>
-      {message ? (
-        <ThemedText type="small" themeColor="textSecondary" role="status">
-          {message}
-        </ThemedText>
-      ) : null}
-    </View>
-  );
+  return { busy, message, run };
 }
 
 const styles = StyleSheet.create({
   box: {
-    gap: Spacing.half,
+    gap: Spacing.one,
   },
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: Spacing.three,
+    gap: Spacing.two,
   },
 });

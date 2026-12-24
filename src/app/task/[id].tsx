@@ -1,10 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { type ReactNode, useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ActionButton } from '@/components/action-button';
 import { AiMark, AiSuggestions } from '@/components/ai-suggestions';
+import { Backdrop } from '@/components/backdrop';
+import { Button, IconButton } from '@/components/button';
+import { Icon } from '@/components/icon';
+import { Kicker } from '@/components/kicker';
+import { Pill, QuadrantBadge } from '@/components/pill';
+import { BackButton } from '@/components/screen-header';
+import { FieldGroup } from '@/components/field-group';
+import { EmptyState } from '@/components/section-header';
+import { Segmented } from '@/components/segmented';
 import { PostponeHistory } from '@/components/postpone-history';
 import { ReadyBy } from '@/components/ready-by';
 import { ReminderField } from '@/components/reminder-field';
@@ -29,7 +37,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { ThemedView } from '@/components/themed-view';
 import { showUndo, UndoToast } from '@/components/undo-toast';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { quadrantColours, Radius, Spacing, WideBreakpoint } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { useResearch } from '@/hooks/use-research';
@@ -64,7 +72,6 @@ function goBack() {
 }
 
 export default function TaskDetailScreen() {
-  const theme = useTheme();
   // focus=time: opened from the completion toast's "Other", to type how long it took (S-19).
   // breakdown=1: opened from a stuck prompt's "Break down" (S-21), with the breakdown open.
   const { id, focus, breakdown } = useLocalSearchParams<{ id: string; focus?: string; breakdown?: string }>();
@@ -81,12 +88,8 @@ export default function TaskDetailScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <Pressable role="link" onPress={goBack}>
-          <ThemedText type="small" style={{ color: theme.accent }}>
-            ‹ Back
-          </ThemedText>
-        </Pressable>
+      <Backdrop />
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {!loaded ? null : task ? (
           <TaskEditor
             key={`${task.id}:${version}`}
@@ -99,16 +102,30 @@ export default function TaskDetailScreen() {
             }}
           />
         ) : (
-          <ThemedView style={styles.section}>
-            <ThemedText type="subtitle">Task not found</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              It may have been deleted on another device.
-            </ThemedText>
-          </ThemedView>
+          <View style={styles.missing}>
+            <View style={styles.bar}>
+              <BackButton onPress={goBack} />
+            </View>
+            <EmptyState icon="search" title="Task not found" hint="It may have been deleted on another device." />
+          </View>
         )}
-        <UndoToast />
+        <View style={styles.toast}>
+          <UndoToast />
+        </View>
       </SafeAreaView>
     </ThemedView>
+  );
+}
+
+/** A field's label, with the AI's mark when the AI set it. */
+function Label({ children, right }: { children: string; right?: ReactNode }) {
+  return (
+    <View style={styles.labelRow}>
+      <ThemedText type="smallBold" themeColor="textSecondary">
+        {children}
+      </ThemedText>
+      {right}
+    </View>
   );
 }
 
@@ -138,6 +155,7 @@ function TaskEditor({
   onSorted: () => void;
 }) {
   const theme = useTheme();
+  const twoColumns = useWindowDimensions().width >= WideBreakpoint;
   const { update, remove, restore, folders, lists, tasks, tags, createTag, taskById, aiChanges, sortWithAi, settings, projects, postponements, syncState } =
     useTasks();
   // S-21: the AI breakdown, open on request (or from a stuck prompt elsewhere).
@@ -155,6 +173,8 @@ function TaskEditor({
   const [initial, setInitial] = useState(() => ({ task, listId: currentList, projectId: currentProject?.id ?? null }));
 
   const [title, setTitle] = useState(task.title);
+  // The title box grows with its text (a multiline field does not on the web).
+  const [titleHeight, setTitleHeight] = useState(34);
   const [notes, setNotes] = useState(task.notes ?? '');
   const [due, setDue] = useState<DateDraft>({ date: task.dueDate, phrase: '', time: task.dueTime ?? '' });
   const [start, setStart] = useState<DateDraft>({ date: task.startDate ?? null, phrase: '', time: task.startTime ?? '' });
@@ -383,102 +403,128 @@ function TaskEditor({
     }
   }
 
-  return (
-    <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-      {parent ? (
-        <Pressable role="link" onPress={() => router.replace({ pathname: '/task/[id]', params: { id: parent.id } })}>
-          <ThemedText type="small" themeColor="textSecondary">
-            ↳ Subtask of <ThemedText type="small" style={{ color: theme.accent }}>{parent.title}</ThemedText>
-          </ThemedText>
-        </Pressable>
-      ) : null}
+  const offline = syncState === 'offline';
+  const done = !!task.completedAt;
 
-      <ResearchChoice research={research} />
-
-      <AiSuggestions
-        task={task}
-        onValue={takeAiValue}
-        onDeleted={goBack}
-        onMerged={(keptId) => router.replace({ pathname: '/task/[id]', params: { id: keptId } })}
-      />
-
-      {/* S-21: a decision changes saved fields, so the form starts again from the saved task. */}
-      {isStuck(task, postponements) ? (
-        <StuckDecisions
-          task={task}
-          variant="card"
-          onBreakdown={() => setBreakingDown(true)}
-          // A decision reloads the form from the saved task (below): not over unsaved edits.
-          guard={() => {
-            const collected = collect();
-            return 'error' in collected || Object.keys(collected.fields).length > 0 ? 'Save or undo your changes first, then decide.' : null;
-          }}
-          onDone={(outcome) => (outcome === 'deleted' ? goBack() : onSorted())}
-        />
-      ) : null}
-
-      <TaskSource task={task} />
-      <PhotoReadingState taskId={task.id} />
-
-      <View style={styles.section}>
-        <View style={styles.labelRow}>
-          <ThemedText type="smallBold">Title</ThemedText>
-          <AiMark change={aiFields.get('title')} onValue={takeAiValue} />
-        </View>
-        <ThemedTextInput value={title} onChangeText={setTitle} accessibilityLabel="Title" autoCapitalize="sentences" />
-        {task.rawInput !== task.title ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            Captured as “{task.rawInput}”
-          </ThemedText>
-        ) : null}
-      </View>
-
+  const main = (
+    <>
       <TaskNotes
         value={notes}
         onChange={setNotes}
-        footer={<NoteHistory taskId={task.id} offline={syncState === 'offline'} onRestore={restoreNotes} />}
+        footer={<NoteHistory taskId={task.id} offline={offline} onRestore={restoreNotes} />}
       />
-
       <TaskAttachments taskId={task.id} />
-
       <TaskChecklist task={task} />
 
-      {breakingDown ? (
-        <TaskBreakdown task={task} onClose={() => setBreakingDown(false)} />
-      ) : task.completedAt ? null : (
-        <Pressable
-          role="button"
-          accessibilityState={{ disabled: syncState === 'offline' }}
-          disabled={syncState === 'offline'}
-          onPress={() => setBreakingDown(true)}>
-          <ThemedText type="small" themeColor={syncState === 'offline' ? 'textSecondary' : undefined} style={syncState === 'offline' ? undefined : { color: theme.accent }}>
-            {syncState === 'offline' ? 'Break down needs a connection' : 'Break down with AI'}
-          </ThemedText>
-        </Pressable>
+      {done ? null : (
+        <View style={styles.aiRow}>
+          {breakingDown ? null : (
+            <Button
+              label={offline ? 'Break down · offline' : 'Break down with AI'}
+              icon="subtask"
+              size="sm"
+              variant="soft"
+              disabled={offline}
+              accessibilityHint="The AI proposes subtasks you edit before saving"
+              onPress={() => setBreakingDown(true)}
+            />
+          )}
+          <Button
+            label="Ask about this task"
+            icon="chat"
+            size="sm"
+            variant="soft"
+            disabled={offline}
+            accessibilityHint={offline ? OFFLINE_TEXT : 'Opens a chat with this task in context'}
+            onPress={() => router.push({ pathname: '/chat', params: { taskId: task.id } })}
+          />
+        </View>
       )}
-
-      {task.completedAt ? null : (
-        <Pressable
-          role="button"
-          accessibilityState={{ disabled: syncState === 'offline' }}
-          disabled={syncState === 'offline'}
-          onPress={() => router.push({ pathname: '/chat', params: { taskId: task.id } })}>
-          <ThemedText type="small" themeColor={syncState === 'offline' ? 'textSecondary' : undefined} style={syncState === 'offline' ? undefined : { color: theme.accent }}>
-            {syncState === 'offline' ? OFFLINE_TEXT : 'Ask about this task'}
-          </ThemedText>
-        </Pressable>
-      )}
+      {breakingDown ? <TaskBreakdown task={task} onClose={() => setBreakingDown(false)} /> : null}
 
       <TaskResearch task={task} research={research} />
 
       {/* One level only: a subtask has no subtasks of its own. */}
       {task.parentId ? null : <TaskSubtasks task={task} listId={currentList} />}
+    </>
+  );
 
-      <View style={styles.section}>
-        <View style={styles.labelRow}>
-          <ThemedText type="smallBold">List</ThemedText>
-          <AiMark change={aiFields.get('list_id')} onValue={takeAiValue} />
+  const side = (
+    <>
+      <FieldGroup title="Priority" icon="target" right={<QuadrantBadge quadrant={priority.quadrant} long />}>
+        <Label right={<AiMark change={aiFields.get('important')} onValue={takeAiValue} />}>Important</Label>
+        <Segmented
+          size="sm"
+          accessibilityLabel="Important"
+          segments={[
+            { value: 'yes', label: 'Yes' },
+            { value: 'no', label: 'No' },
+            { value: 'unset', label: 'Not set' },
+          ]}
+          value={important === true ? 'yes' : important === false ? 'no' : 'unset'}
+          onChange={(v) => setImportant(v === 'yes' ? true : v === 'no' ? false : null)}
+        />
+        <Label right={<AiMark change={aiFields.get('urgent')} onValue={takeAiValue} />}>Urgent</Label>
+        <Segmented
+          size="sm"
+          accessibilityLabel="Urgent"
+          segments={[
+            { value: 'auto', label: 'Auto' },
+            { value: 'yes', label: 'Yes' },
+            { value: 'no', label: 'No' },
+          ]}
+          value={urgent === true ? 'yes' : urgent === false ? 'no' : 'auto'}
+          onChange={(v) => setUrgent(v === 'yes' ? true : v === 'no' ? false : null)}
+        />
+        <View style={[styles.quadrant, { backgroundColor: quadrantColours(theme, priority.quadrant).soft }]}>
+          <ThemedText
+            type="small"
+            style={{ color: quadrantColours(theme, priority.quadrant).fg }}
+            accessibilityLabel={`Quadrant ${priority.quadrant}: ${QUADRANT_LABEL[priority.quadrant]}`}>
+            <ThemedText type="smallBold" style={{ color: quadrantColours(theme, priority.quadrant).fg }}>
+              Q{priority.quadrant} · {QUADRANT_LABEL[priority.quadrant]}
+            </ThemedText>
+            {reason ? ` — ${reason}` : ''}
+          </ThemedText>
         </View>
+      </FieldGroup>
+
+      <FieldGroup title="When" icon="calendar">
+        <DateFields label="Due" draft={due} onChange={setDue} now={now} />
+        <PostponeHistory task={task} onMoved={(date) => takeAiValue('due_date', date)} />
+        <ReminderField
+          reminders={reminders}
+          dueDate={nextDue}
+          dueTime={nextDue ? dueResolved.time : null}
+          timeZone={settings.timeZone}
+          onChange={setReminders}
+        />
+        <RepeatField draft={repeat} from={repeatFrom} day={nextDue ?? localDay(now)} now={now} onChange={changeRepeat} />
+        <DateFields label="Start" draft={start} onChange={setStart} now={now} />
+        {dueMoves && startResolved.date ? (
+          <ThemedText type="small" style={{ color: theme.warning }}>
+            Starts after it is due: the due date moves to {formatDay(startResolved.date, null, now)} on save.
+          </ThemedText>
+        ) : null}
+      </FieldGroup>
+
+      <FieldGroup title="Waiting for" icon="hourglass">
+        <WaitingField
+          draft={waiting}
+          onChange={setWaiting}
+          people={knownPeople(tasks, waiting.name)}
+          defaultFollowUp={defaultFollowUp(today, nextDue)}
+          phraseDate={followPhrase}
+          phraseInvalid={followPhraseInvalid}
+          count={task.followUpCount ?? 0}
+          lastOn={task.followedUpOn ?? null}
+          today={today}
+          now={now}
+        />
+      </FieldGroup>
+
+      <FieldGroup title="Organise" icon="folder">
+        <Label right={<AiMark change={aiFields.get('list_id')} onValue={takeAiValue} />}>List</Label>
         <View style={styles.choices} role="radiogroup" accessibilityLabel="List">
           <Choice label="Inbox" selected={listId === null} onPress={() => setListId(null)} />
           {tree.loose.map(({ list }) => (
@@ -489,7 +535,7 @@ function TaskEditor({
           .filter(({ lists: inFolder }) => inFolder.length > 0)
           .map(({ folder, lists: inFolder }) => (
             <View key={folder.id} style={styles.section}>
-              <ThemedText type="small" themeColor="textSecondary">
+              <ThemedText type="kicker" themeColor="textTertiary">
                 {folder.name}
               </ThemedText>
               <View style={styles.choices} role="radiogroup" accessibilityLabel={`Lists in ${folder.name}`}>
@@ -499,46 +545,35 @@ function TaskEditor({
               </View>
             </View>
           ))}
-      </View>
 
-      {parent ? (
-        currentProject ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            Project: {currentProject.name}, from its parent
-          </ThemedText>
-        ) : null
-      ) : choices.length > 0 ? (
-        <View style={styles.section}>
-          <ThemedText type="smallBold">Project</ThemedText>
-          <View style={styles.choices} role="radiogroup" accessibilityLabel="Project">
-            <Choice label="None" selected={!choices.some((p) => p.id === projectId)} onPress={() => setProjectId(null)} />
-            {choices.map((p) => (
-              <Choice
-                key={p.id}
-                label={p.completedAt ? `${p.name} (completed)` : p.name}
-                selected={projectId === p.id}
-                onPress={() => setProjectId(p.id)}
-              />
-            ))}
-          </View>
-        </View>
-      ) : null}
+        {parent ? (
+          currentProject ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              Project: {currentProject.name}, from its parent
+            </ThemedText>
+          ) : null
+        ) : choices.length > 0 ? (
+          <>
+            <Label>Project</Label>
+            <View style={styles.choices} role="radiogroup" accessibilityLabel="Project">
+              <Choice label="None" selected={!choices.some((p) => p.id === projectId)} onPress={() => setProjectId(null)} />
+              {choices.map((p) => (
+                <Choice
+                  key={p.id}
+                  label={p.completedAt ? `${p.name} (completed)` : p.name}
+                  selected={projectId === p.id}
+                  onPress={() => setProjectId(p.id)}
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
 
-      <View style={styles.section}>
-        <View style={styles.labelRow}>
-          <ThemedText type="smallBold">Tags</ThemedText>
-          <AiMark change={aiFields.get('tag_ids')} onValue={takeAiValue} />
-        </View>
+        <Label right={<AiMark change={aiFields.get('tag_ids')} onValue={takeAiValue} />}>Tags</Label>
         {liveTags(tags).length > 0 ? (
           <View style={styles.choices}>
             {liveTags(tags).map((t) => (
-              <TagChip
-                key={t.id}
-                name={t.name}
-                colour={t.colour}
-                selected={tagIds.includes(t.id)}
-                onPress={() => toggleTag(t.id)}
-              />
+              <TagChip key={t.id} name={t.name} colour={t.colour} selected={tagIds.includes(t.id)} onPress={() => toggleTag(t.id)} />
             ))}
           </View>
         ) : null}
@@ -549,13 +584,8 @@ function TaskEditor({
           placeholder="Add a tag — type a name, then Enter"
           accessibilityLabel="Add a tag"
         />
-      </View>
 
-      <View style={styles.section}>
-        <View style={styles.labelRow}>
-          <ThemedText type="smallBold">Keywords</ThemedText>
-          <AiMark change={aiFields.get('keywords')} onValue={takeAiValue} />
-        </View>
+        <Label right={<AiMark change={aiFields.get('keywords')} onValue={takeAiValue} />}>Keywords</Label>
         <ThemedTextInput
           value={keywordsText}
           onChangeText={setKeywordsText}
@@ -563,77 +593,13 @@ function TaskEditor({
           accessibilityLabel="Keywords"
           autoCapitalize="none"
         />
-      </View>
+      </FieldGroup>
 
-      <View style={styles.section}>
-        <ThemedText type="smallBold">Priority</ThemedText>
-        <View style={styles.labelRow}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Important
-          </ThemedText>
-          <AiMark change={aiFields.get('important')} onValue={takeAiValue} />
-        </View>
-        <View style={styles.choices} role="radiogroup" accessibilityLabel="Important">
-          <Choice label="Yes" selected={important === true} onPress={() => setImportant(true)} />
-          <Choice label="No" selected={important === false} onPress={() => setImportant(false)} />
-          <Choice label="Not set" selected={important === null} onPress={() => setImportant(null)} />
-        </View>
-        <View style={styles.labelRow}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Urgent
-          </ThemedText>
-          <AiMark change={aiFields.get('urgent')} onValue={takeAiValue} />
-        </View>
-        <View style={styles.choices} role="radiogroup" accessibilityLabel="Urgent">
-          <Choice label="Auto" selected={urgent === null} onPress={() => setUrgent(null)} />
-          <Choice label="Yes" selected={urgent === true} onPress={() => setUrgent(true)} />
-          <Choice label="No" selected={urgent === false} onPress={() => setUrgent(false)} />
-        </View>
-        <ThemedText type="small" accessibilityLabel={`Quadrant ${priority.quadrant}: ${QUADRANT_LABEL[priority.quadrant]}`}>
-          Q{priority.quadrant} · {QUADRANT_LABEL[priority.quadrant]}
-          {reason ? ` — ${reason}` : ''}
-        </ThemedText>
-      </View>
-
-      <DateFields label="Due" draft={due} onChange={setDue} now={now} />
-      <PostponeHistory task={task} onMoved={(date) => takeAiValue('due_date', date)} />
-      <ReminderField
-        reminders={reminders}
-        dueDate={nextDue}
-        dueTime={nextDue ? dueResolved.time : null}
-        timeZone={settings.timeZone}
-        onChange={setReminders}
-      />
-      <RepeatField draft={repeat} from={repeatFrom} day={nextDue ?? localDay(now)} now={now} onChange={changeRepeat} />
-      <WaitingField
-        draft={waiting}
-        onChange={setWaiting}
-        people={knownPeople(tasks, waiting.name)}
-        defaultFollowUp={defaultFollowUp(today, nextDue)}
-        phraseDate={followPhrase}
-        phraseInvalid={followPhraseInvalid}
-        count={task.followUpCount ?? 0}
-        lastOn={task.followedUpOn ?? null}
-        today={today}
-        now={now}
-      />
-      <DateFields label="Start" draft={start} onChange={setStart} now={now} />
-      {dueMoves && startResolved.date ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          Starts after it is due: the due date moves to {formatDay(startResolved.date, null, now)} on save.
-        </ThemedText>
-      ) : null}
-
-      <View style={styles.section}>
-        <ThemedText type="smallBold">Duration</ThemedText>
+      <FieldGroup title="Time" icon="timer">
+        <Label>Duration</Label>
         <View style={styles.choices} role="radiogroup" accessibilityLabel="Duration">
           {DURATIONS.map((minutes) => (
-            <Choice
-              key={minutes}
-              label={formatDuration(minutes)}
-              selected={duration === minutes}
-              onPress={() => setDurationText(String(minutes))}
-            />
+            <Choice key={minutes} label={formatDuration(minutes)} selected={duration === minutes} onPress={() => setDurationText(String(minutes))} />
           ))}
           <Choice label="None" selected={duration === null} onPress={() => setDurationText('')} />
         </View>
@@ -645,32 +611,114 @@ function TaskEditor({
           keyboardType="number-pad"
         />
         {durationInvalid ? (
-          <ThemedText type="small" style={{ color: theme.accent }}>
+          <ThemedText type="small" style={{ color: theme.danger }}>
             A whole number of minutes, more than 0
           </ThemedText>
         ) : null}
         <TaskEstimate task={task} onUse={takeEstimate} />
+        <ReadyBy task={task} onDueSet={(date) => takeAiValue('due_date', date)} />
+        <TaskTimer task={task} focusTimeSpent={focusTimeSpent} />
+      </FieldGroup>
+
+      <Button label="Delete task" icon="trash" variant="danger" fullWidth onPress={() => void handleDelete()} />
+    </>
+  );
+
+  return (
+    <View style={styles.flex}>
+      <View style={[styles.bar, styles.barPadded]}>
+        <BackButton onPress={goBack} />
+        <View style={styles.barRight}>
+          <IconButton
+            icon={sorting ? 'clock' : 'sparkles'}
+            variant="outline"
+            accessibilityLabel={sorting ? 'Sorting with AI' : 'Sort with AI'}
+            accessibilityHint="Sorts it again; fields you set stay"
+            onPress={() => void (sorting ? null : sortNow())}
+          />
+          <IconButton icon="trash" variant="outline" accessibilityLabel="Delete task" onPress={() => void handleDelete()} />
+          <Button label="Save" icon="check" variant="primary" onPress={() => void save()} />
+        </View>
       </View>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={styles.hero}>
+          {parent ? (
+            <Pressable role="link" onPress={() => router.replace({ pathname: '/task/[id]', params: { id: parent.id } })} style={styles.parent}>
+              <Icon name="subtask" size={14} color="textSecondary" />
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.flex}>
+                Subtask of <ThemedText type="smallBold" style={{ color: theme.accent }}>{parent.title}</ThemedText>
+              </ThemedText>
+            </Pressable>
+          ) : null}
+          <View style={styles.kickerRow}>
+            <Kicker>{done ? 'Done' : currentProject ? currentProject.name : 'Task'}</Kicker>
+            <AiMark change={aiFields.get('title')} onValue={takeAiValue} />
+          </View>
+          <ThemedTextInput
+            bare
+            multiline
+            value={title}
+            onChangeText={setTitle}
+            accessibilityLabel="Title"
+            autoCapitalize="sentences"
+            placeholder="What needs doing?"
+            onContentSizeChange={(e) => setTitleHeight(e.nativeEvent.contentSize.height)}
+            style={[styles.title, { height: Math.max(34, titleHeight) }]}
+          />
+          {task.rawInput !== task.title ? (
+            <ThemedText type="caption" themeColor="textTertiary">
+              Captured as “{task.rawInput}”
+            </ThemedText>
+          ) : null}
+          {sortNote ? (
+            <Pill label={sortNote} icon="sparkles" tone="accent" mono={false} style={styles.sortNote} />
+          ) : null}
+          {error ? (
+            <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
+              {error}
+            </ThemedText>
+          ) : null}
+        </View>
 
-      <ReadyBy task={task} onDueSet={(date) => takeAiValue('due_date', date)} />
+        <View style={styles.top}>
+          <ResearchChoice research={research} />
+          <AiSuggestions
+            task={task}
+            onValue={takeAiValue}
+            onDeleted={goBack}
+            onMerged={(keptId) => router.replace({ pathname: '/task/[id]', params: { id: keptId } })}
+          />
+          {/* S-21: a decision changes saved fields, so the form starts again from the saved task. */}
+          {isStuck(task, postponements) ? (
+            <StuckDecisions
+              task={task}
+              variant="card"
+              onBreakdown={() => setBreakingDown(true)}
+              // A decision reloads the form from the saved task (below): not over unsaved edits.
+              guard={() => {
+                const collected = collect();
+                return 'error' in collected || Object.keys(collected.fields).length > 0 ? 'Save or undo your changes first, then decide.' : null;
+              }}
+              onDone={(outcome) => (outcome === 'deleted' ? goBack() : onSorted())}
+            />
+          ) : null}
+          <TaskSource task={task} />
+          <PhotoReadingState taskId={task.id} />
+        </View>
 
-      <TaskTimer task={task} focusTimeSpent={focusTimeSpent} />
-
-      {error ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
-          {error}
-        </ThemedText>
-      ) : null}
-
-      <ActionButton label="Save" onPress={() => void save()} />
-      <ActionButton label={sorting ? 'Sorting…' : 'Sort with AI'} variant="secondary" onPress={() => void (sorting ? null : sortNow())} />
-      {sortNote ? (
-        <ThemedText type="small" role="status" themeColor="textSecondary">
-          {sortNote}
-        </ThemedText>
-      ) : null}
-      <ActionButton label="Delete task" variant="secondary" onPress={() => void handleDelete()} />
-    </ScrollView>
+        {twoColumns ? (
+          <View style={styles.columns}>
+            <View style={[styles.column, styles.mainColumn]}>{main}</View>
+            <View style={[styles.column, styles.sideColumn]}>{side}</View>
+          </View>
+        ) : (
+          <View style={styles.column}>
+            {main}
+            {side}
+          </View>
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -682,14 +730,91 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    maxWidth: MaxContentWidth,
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.four,
+    maxWidth: 1120,
+  },
+  flex: {
+    flex: 1,
+  },
+  missing: {
+    flex: 1,
+    paddingHorizontal: Spacing.three + Spacing.one,
+  },
+  toast: {
+    paddingHorizontal: Spacing.three + Spacing.one,
+    paddingBottom: Spacing.two,
+  },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.two,
+  },
+  barPadded: {
+    paddingHorizontal: Spacing.three + Spacing.one,
+  },
+  barRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  scroll: {
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.three + Spacing.one,
+    paddingBottom: Spacing.six,
+  },
+  hero: {
+    gap: Spacing.two,
+    paddingTop: Spacing.two,
+  },
+  parent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one + 2,
+  },
+  kickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  title: {
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: 700,
+    letterSpacing: -0.8,
+    paddingVertical: 0,
+  },
+  sortNote: {
+    alignSelf: 'flex-start',
+  },
+  top: {
+    gap: Spacing.three - 4,
+  },
+  columns: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.four,
+  },
+  column: {
+    gap: Spacing.four,
+  },
+  mainColumn: {
+    flex: 1.35,
+  },
+  sideColumn: {
+    flex: 1,
     gap: Spacing.three,
   },
-  form: {
-    gap: Spacing.four,
-    paddingBottom: Spacing.five,
+  aiRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  quadrant: {
+    padding: Spacing.three - 4,
+    borderRadius: Radius.md,
   },
   section: {
     gap: Spacing.two,
@@ -699,15 +824,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.two,
+    marginTop: Spacing.one,
   },
   choices: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.two,
-  },
-  choice: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: 999,
   },
 });

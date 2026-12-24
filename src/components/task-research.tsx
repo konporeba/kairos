@@ -1,12 +1,14 @@
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '@/components/action-button';
 import { Choice, choiceStyles } from '@/components/choice';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
+import { Button } from '@/components/button';
+import { FieldGroup } from '@/components/field-group';
 import { Spacing } from '@/constants/theme';
 import type { TaskResearchState } from '@/hooks/use-research';
 import { useNow } from '@/hooks/use-now';
@@ -54,13 +56,16 @@ export async function openLink(url: string): Promise<boolean> {
 }
 
 function TextLink({ label, onPress, a11y, disabled = false }: { label: string; onPress: () => void; a11y?: string; disabled?: boolean }) {
-  const theme = useTheme();
   return (
-    <Pressable role="button" hitSlop={6} accessibilityLabel={a11y ?? label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}>
-      <ThemedText type="small" themeColor={disabled ? 'textSecondary' : undefined} style={disabled ? undefined : { color: theme.accent }}>
-        {label}
-      </ThemedText>
-    </Pressable>
+    <Button
+      label={label}
+      size="sm"
+      variant={label === 'Research this task' ? 'soft' : 'ghost'}
+      icon={label === 'Research this task' ? 'globe' : undefined}
+      accessibilityLabel={a11y ?? label}
+      disabled={disabled}
+      onPress={onPress}
+    />
   );
 }
 
@@ -316,8 +321,7 @@ export function TaskResearch({ task, research }: { task: PendingTask; research: 
   ) : null;
 
   return (
-    <View style={[styles.box, { backgroundColor: theme.backgroundElement }]} role="region" accessibilityLabel="Research">
-      <ThemedText type="smallBold">Research</ThemedText>
+    <FieldGroup title="Research" icon="globe">
 
       {runs === null && unreadable ? (
         <ThemedText type="small" themeColor="textSecondary">
@@ -389,11 +393,11 @@ export function TaskResearch({ task, research }: { task: PendingTask; research: 
       ) : null}
 
       {problem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {problem}
         </ThemedText>
       ) : null}
-    </View>
+    </FieldGroup>
   );
 }
 
@@ -414,7 +418,7 @@ export function ResearchChoice({ research }: { research: TaskResearchState }) {
       </ThemedText>
       <TextLink label="Open ↗" a11y={`Open ${option.name} in the browser`} onPress={() => void openLink(option.url).then((ok) => setFailed(!ok))} />
       {failed ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           Couldn&apos;t open that link.
         </ThemedText>
       ) : null}

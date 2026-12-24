@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Choice, choiceStyles } from '@/components/choice';
+import { choiceStyles } from '@/components/choice';
 import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/button';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -43,24 +44,23 @@ export function CompleteControl({
       {asking && question ? (
         <View style={choiceStyles.choices}>
           <ThemedText type="small">{question}</ThemedText>
-          <Choice label="Complete" selected onPress={() => void run(onComplete)} />
-          <Choice label="Cancel" selected={false} onPress={() => setAsking(false)} />
+          <Button label="Complete" icon="check" size="sm" variant="primary" onPress={() => void run(onComplete)} />
+          <Button label="Cancel" size="sm" variant="ghost" onPress={() => setAsking(false)} />
         </View>
       ) : (
         <View style={choiceStyles.choices}>
           {children}
-          <Pressable
-            role="button"
-            hitSlop={8}
-            onPress={() => (completed ? void run(onReopen) : question ? setAsking(true) : void run(onComplete))}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              {completed ? 'Reopen' : `Complete ${kind}`}
-            </ThemedText>
-          </Pressable>
+          <Button
+            label={completed ? 'Reopen' : `Complete ${kind}`}
+            icon={completed ? 'undo' : 'checkCircle'}
+            size="sm"
+            variant={completed ? 'secondary' : 'soft'}
+            onPress={() => (completed ? void run(onReopen) : question ? setAsking(true) : void run(onComplete))}
+          />
         </View>
       )}
       {failed ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {"Couldn't save on this device. Try again."}
         </ThemedText>
       ) : null}

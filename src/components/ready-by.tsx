@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { CopyReadyBy } from '@/components/copy-ready-by';
 import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useForecast } from '@/hooks/use-forecast';
 import { useNow } from '@/hooks/use-now';
@@ -49,11 +50,7 @@ export function ReadyBy({ task, onDueSet }: { task: PendingTask; onDueSet: (date
   }
 
   const link = (label: string, spoken: string, onPress: () => void) => (
-    <Pressable role="button" hitSlop={8} accessibilityLabel={spoken} onPress={onPress}>
-      <ThemedText type="smallBold" style={{ color: theme.accent }}>
-        {label}
-      </ThemedText>
-    </Pressable>
+    <Button label={label} size="sm" variant="ghost" accessibilityLabel={spoken} onPress={onPress} />
   );
 
   return (
@@ -74,7 +71,7 @@ export function ReadyBy({ task, onDueSet }: { task: PendingTask; onDueSet: (date
       )}
       {promise && status ? (
         <View style={styles.row}>
-          <ThemedText type="small" style={status === 'at-risk' || status === 'missed' ? { color: theme.accent } : undefined}>
+          <ThemedText type="small" style={status === 'at-risk' || status === 'missed' ? { color: theme.danger } : undefined}>
             Promised {promisedDay(promise.lateOn)} · {STATUS[status]}
           </ThemedText>
           {canSetDue(task, promise.lateOn, today)
@@ -89,7 +86,7 @@ export function ReadyBy({ task, onDueSet }: { task: PendingTask; onDueSet: (date
         </View>
       ) : null}
       {error ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       ) : null}

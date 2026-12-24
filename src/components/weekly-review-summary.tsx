@@ -1,9 +1,11 @@
 import { type ReactNode, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { weekdayName } from '@/components/review-time';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Button } from '@/components/button';
+import { Icon, type IconName } from '@/components/icon';
+import { Spacing, type ThemeColor } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { asOfLabel, headline } from '@/lib/weekly-review';
@@ -17,15 +19,18 @@ const stuck = (review: WeeklyReview, now: Date) =>
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** The figures under the headline: only the lines that have data. */
-function figureLines(f: WeekFigures): string[] {
-  const lines = [`${plural(f.completed, 'task')} done`];
+type Tile = { icon: IconName; value: string; label: string; tone: ThemeColor; soft: ThemeColor };
+
+/** The figures under the headline as tiles: only the ones that have data. */
+function figureTiles(f: WeekFigures): Tile[] {
+  const tiles: Tile[] = [{ icon: 'checkCircle', value: String(f.completed), label: f.completed === 1 ? 'task done' : 'tasks done', tone: 'accent', soft: 'accentSoft' }];
   const judged = f.planned.hit + f.planned.missed;
-  if (judged > 0) lines.push(`Plan hit on ${f.planned.hit} of ${plural(judged, 'planned day')}`);
-  if (f.postpones.count > 0) lines.push(`${plural(f.postpones.count, 'postpone')} · ${plural(f.postpones.days, 'day')} slipped`);
-  if (f.promises.due > 0) lines.push(`${f.promises.kept} of ${plural(f.promises.due, 'promised date')} kept`);
-  if (f.lateFollowUps > 0) lines.push(`${plural(f.lateFollowUps, 'follow-up')} late`);
-  return lines;
+  if (judged > 0) tiles.push({ icon: 'target', value: `${f.planned.hit}/${judged}`, label: `planned ${judged === 1 ? 'day' : 'days'} hit`, tone: 'q2', soft: 'q2Soft' });
+  if (f.postpones.count > 0)
+    tiles.push({ icon: 'redo', value: String(f.postpones.count), label: `${f.postpones.count === 1 ? 'postpone' : 'postpones'} · ${plural(f.postpones.days, 'day')} slipped`, tone: 'warning', soft: 'warningSoft' });
+  if (f.promises.due > 0) tiles.push({ icon: 'flag', value: `${f.promises.kept}/${f.promises.due}`, label: `promised ${f.promises.due === 1 ? 'date' : 'dates'} kept`, tone: 'q3', soft: 'q3Soft' });
+  if (f.lateFollowUps > 0) tiles.push({ icon: 'hourglass', value: String(f.lateFollowUps), label: `late ${f.lateFollowUps === 1 ? 'follow-up' : 'follow-ups'}`, tone: 'danger', soft: 'dangerSoft' });
+  return tiles;
 }
 
 /**
@@ -84,11 +89,7 @@ export function WeeklyReviewSummary({
         <ThemedText type="small" themeColor="textSecondary">
           Summary text unavailable ·
         </ThemedText>
-        <Pressable role="button" hitSlop={6} disabled={retrying} onPress={() => void retry()}>
-          <ThemedText type="small" style={{ color: retrying ? theme.textSecondary : theme.accent }}>
-            {retrying ? 'Writing…' : 'Retry'}
-          </ThemedText>
-        </Pressable>
+        <Button label={retrying ? 'Writing…' : 'Retry'} icon="redo" size="sm" variant="ghost" disabled={retrying} onPress={() => void retry()} />
       </View>
     );
   } else if (review?.summarisedAt) {
@@ -109,15 +110,23 @@ export function WeeklyReviewSummary({
     <View style={styles.wrap}>
       {figures ? (
         <>
-          <ThemedText type="smallBold">
+          <ThemedText type="headline">
             {headline(figures)}
             {soFar ? ' (so far)' : ''}
           </ThemedText>
-          <View style={styles.lines}>
-            {figureLines(figures).map((line) => (
-              <ThemedText key={line} type="small" themeColor="textSecondary">
-                {line}
-              </ThemedText>
+          <View style={styles.tiles}>
+            {figureTiles(figures).map((t) => (
+              <View key={t.label} style={[styles.tile, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+                <View style={[styles.tileIcon, { backgroundColor: theme[t.soft] }]}>
+                  <Icon name={t.icon} size={18} color={t.tone} />
+                </View>
+                <View style={styles.tileText}>
+                  <ThemedText type="headline">{t.value}</ThemedText>
+                  <ThemedText type="caption" themeColor="textSecondary">
+                    {t.label}
+                  </ThemedText>
+                </View>
+              </View>
             ))}
           </View>
           {!live && asOf ? (
@@ -131,9 +140,17 @@ export function WeeklyReviewSummary({
           {loading ? 'Loading the week…' : "This week's figures need a connection."}
         </ThemedText>
       )}
-      <View style={[styles.text, { backgroundColor: theme.backgroundElement }]}>{text}</View>
+      <View style={[styles.text, { backgroundColor: theme.accentSoft }]}>
+        <View style={styles.aiHead}>
+          <Icon name="sparkles" size={14} color="accent" />
+          <ThemedText type="kicker" themeColor="accent">
+            The week in a line
+          </ThemedText>
+        </View>
+        {text}
+      </View>
       {retryProblem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {retryProblem}
         </ThemedText>
       ) : null}
@@ -145,13 +162,40 @@ const styles = StyleSheet.create({
   wrap: {
     gap: Spacing.two,
   },
-  lines: {
-    gap: Spacing.half,
+  tiles: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  tile: {
+    flexGrow: 1,
+    flexBasis: 150,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    padding: Spacing.three,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  tileIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileText: {
+    flex: 1,
+  },
+  aiHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
   },
   text: {
-    gap: Spacing.one,
+    gap: Spacing.two,
     padding: Spacing.three,
-    borderRadius: Spacing.three,
+    borderRadius: 18,
   },
   row: {
     flexDirection: 'row',

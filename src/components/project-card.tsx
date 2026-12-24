@@ -2,9 +2,10 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
+import { NoticeCard } from '@/components/notice-card';
 import { ProjectHealthLine } from '@/components/project-row';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useProjectHealth } from '@/hooks/use-project-health';
 import { useTasks } from '@/hooks/use-tasks';
@@ -25,39 +26,47 @@ export function ProjectCard({ now, plan }: { now: Date; plan: DayPlanResult<Pend
   if (troubled.length === 0) return null;
 
   return (
-    <ThemedView type="backgroundElement" style={[styles.card, { borderColor: theme.accent }]}>
-      {/* Only the headline is announced; the reasons below may change every minute. */}
-      <View accessibilityRole="alert">
-        <ThemedText type="smallBold">{troubleHeadline(troubled)}</ThemedText>
-      </View>
+    <NoticeCard
+      icon="briefcase"
+      tone="warning"
+      // Only the headline is announced; the reasons below may change every minute.
+      title={
+        <View accessibilityRole="alert">
+          <ThemedText type="smallBold">{troubleHeadline(troubled)}</ThemedText>
+        </View>
+      }>
       {troubled.slice(0, SHOWN).map(({ project, health: own }) => (
         <Pressable
           key={project.id}
           role="link"
           accessibilityHint="Opens the project"
-          onPress={() => router.push(`/projects/${project.id}` as never)}>
-          <ThemedText type="small" numberOfLines={2}>
+          onPress={() => router.push(`/projects/${project.id}` as never)}
+          style={[styles.item, { borderTopColor: theme.border }]}>
+          <ThemedText type="smallBold" numberOfLines={2}>
             {project.name}
           </ThemedText>
           <ProjectHealthLine health={own} />
         </Pressable>
       ))}
       {troubled.length > SHOWN ? (
-        <Pressable role="link" accessibilityHint="Opens all projects" hitSlop={8} onPress={() => router.push('/projects' as never)}>
-          <ThemedText type="small" style={{ color: theme.accent }}>
-            {troubled.length - SHOWN} more
-          </ThemedText>
-        </Pressable>
+        <Button
+          label={`${troubled.length - SHOWN} more`}
+          size="sm"
+          variant="ghost"
+          iconRight="chevronRight"
+          role="link"
+          accessibilityHint="Opens all projects"
+          onPress={() => router.push('/projects' as never)}
+        />
       ) : null}
-    </ThemedView>
+    </NoticeCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-    borderWidth: 1,
+  item: {
+    gap: 2,
+    paddingTop: Spacing.three - 4,
+    borderTopWidth: 1,
   },
 });

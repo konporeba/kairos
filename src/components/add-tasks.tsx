@@ -5,6 +5,7 @@ import { Choice, choiceStyles } from '@/components/choice';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { showUndo } from '@/components/undo-toast';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
@@ -55,13 +56,13 @@ export function AddTasks({ project, onDone }: { project: Project; onDone: () => 
       <ThemedText type="smallBold">Add tasks</ThemedText>
       <ThemedTextInput value={filter} onChangeText={setFilter} placeholder="Find a task" accessibilityLabel="Find a task" autoCapitalize="none" />
       {error ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       ) : null}
       <View style={choiceStyles.choices}>
         {chosen.length > 0 ? <Choice label={`Add ${tasksText(chosen.length)}`} selected onPress={() => void add()} /> : null}
-        <Choice label="Cancel" selected={false} onPress={onDone} />
+        <Button label="Cancel" size="sm" variant="ghost" onPress={onDone} />
       </View>
       {found.length === 0 ? (
         <ThemedText type="small" themeColor="textSecondary">

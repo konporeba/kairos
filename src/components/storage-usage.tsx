@@ -27,17 +27,17 @@ export function StorageUsage() {
 
   const summary = typeof used === 'number' ? storageSummary(used) : null;
   return (
-    <View style={styles.section} role="region" accessibilityLabel="Storage">
+    <View style={[styles.section, { backgroundColor: theme.backgroundElement }]} role="region" accessibilityLabel="Storage">
       <ThemedText type="smallBold">Storage</ThemedText>
       <ThemedText type="small" themeColor={summary ? undefined : 'textSecondary'}>
         {used === 'loading' ? 'Attachments: …' : summary ? summary.text : 'Attachments: couldn’t read the storage used right now.'}
       </ThemedText>
       {summary?.full ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           Storage is full: new attachments are refused until some are removed and their space comes back.
         </ThemedText>
       ) : summary?.warn ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           Nearly full. Remove attachments you no longer need to make room.
         </ThemedText>
       ) : null}
@@ -51,5 +51,6 @@ export function StorageUsage() {
 const styles = StyleSheet.create({
   section: {
     gap: Spacing.one,
+    padding: Spacing.three,
   },
 });

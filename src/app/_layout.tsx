@@ -3,6 +3,7 @@ import { type ReactNode, useEffect } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { CommandPalette } from '@/components/command-palette';
 import { LockGate } from '@/components/lock-gate';
 import { OwnerSignIn } from '@/components/owner-sign-in';
 import { ThemedView } from '@/components/themed-view';
@@ -32,7 +33,7 @@ function SignedIn({ children }: { children: ReactNode }) {
 }
 
 export default function RootLayout() {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const scheme = useColorScheme();
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const palette = Colors[scheme];
   useSignalMounted();
@@ -48,8 +49,9 @@ export default function RootLayout() {
             ...base.colors,
             primary: palette.accent,
             background: palette.background,
-            card: palette.background,
+            card: palette.backgroundElement,
             text: palette.text,
+            border: palette.border,
           },
         }}>
         {/* Root gate: blank while the stored session is read, sign-in without one,
@@ -61,6 +63,8 @@ export default function RootLayout() {
             <OwnerIdContext.Provider value={session.user.id}>
               <SignedIn>
                 <Stack screenOptions={{ headerShown: false }} />
+                {/* ⌘K / Ctrl K and the single-key shortcuts (web). */}
+                <CommandPalette />
               </SignedIn>
             </OwnerIdContext.Provider>
           </LockGate>

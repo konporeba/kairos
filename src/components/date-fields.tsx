@@ -83,7 +83,7 @@ export function DateFields({
         />
       ) : null}
       {resolved.timeInvalid ? (
-        <ThemedText type="small" style={{ color: theme.accent }}>
+        <ThemedText type="small" style={{ color: theme.danger }}>
           Not a time Kairos understands
         </ThemedText>
       ) : resolved.timeWithoutDate ? (

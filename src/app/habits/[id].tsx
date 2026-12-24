@@ -1,13 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Choice, choiceStyles } from '@/components/choice';
 import { HabitForm } from '@/components/habit-form';
 import { HabitRow } from '@/components/habit-row';
 import { TaskScreen } from '@/components/task-screen';
 import { ThemedText } from '@/components/themed-text';
 import { showUndo } from '@/components/undo-toast';
+import { Button } from '@/components/button';
+import { BackButton, ScreenTitle } from '@/components/screen-header';
+import { Card } from '@/components/card';
+import { type IconName } from '@/components/icon';
+import { Pill, type PillTone } from '@/components/pill';
+import { SectionHeader } from '@/components/section-header';
 import { Spacing } from '@/constants/theme';
 import { useHabits } from '@/hooks/use-habits';
 import { useNow } from '@/hooks/use-now';
@@ -21,7 +26,12 @@ function goBack() {
   else router.replace('/habits' as never);
 }
 
-const OUTCOME: Record<HabitOutcome, string> = { hit: '✓ Done', freeze: '❄ Freeze used', miss: '✗ Missed', skip: '– Not due' };
+const OUTCOME: Record<HabitOutcome, { label: string; icon: IconName; tone: PillTone }> = {
+  hit: { label: 'Done', icon: 'check', tone: 'accent' },
+  freeze: { label: 'Freeze used', icon: 'snowflake', tone: 'neutral' },
+  miss: { label: 'Missed', icon: 'x', tone: 'danger' },
+  skip: { label: 'Not due', icon: 'minus', tone: 'outline' },
+};
 const HISTORY = 21;
 
 function periodLabel(p: HabitPeriod, now: Date): string {
@@ -51,20 +61,12 @@ export default function HabitScreen() {
   const header = (
     <View style={styles.header}>
       <View style={styles.topRow}>
-        <Pressable role="link" onPress={goBack}>
-          <ThemedText type="small" style={{ color: theme.accent }}>
-            ‹ Habits
-          </ThemedText>
-        </Pressable>
+        <BackButton label="Back to Habits" onPress={goBack} />
         {habit && !editing ? (
-          <Pressable role="button" onPress={() => setEditing(true)}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              Edit
-            </ThemedText>
-          </Pressable>
+          <Button label="Edit" size="sm" variant="ghost" icon="pencil" onPress={() => setEditing(true)} />
         ) : null}
       </View>
-      <ThemedText type="subtitle">{creating ? 'New habit' : (habit?.name ?? 'Habit')}</ThemedText>
+      <ScreenTitle kicker="Habit" title={creating ? 'New habit' : (habit?.name ?? 'Habit')} />
     </View>
   );
 
@@ -99,30 +101,43 @@ export default function HabitScreen() {
 
       {view && !editing ? (
         <View style={styles.section}>
-          <HabitRow view={view} today={habits.today} countOn={habits.countOn} onSet={set} />
+          <HabitRow view={view} today={habits.today} countOn={habits.countOn} onSet={set} linked={false} />
           {archived ? (
             <ThemedText type="small" themeColor="textSecondary">
               Archived: hidden from Today. Past days stay as they were.
             </ThemedText>
           ) : null}
-          <View style={choiceStyles.choices}>
-            <Choice label={archived ? 'Bring back' : 'Archive'} selected={false} onPress={() => void setHabitArchived(view.habit.id, !archived)} />
-            <Choice label="Delete habit" selected={false} onPress={() => void remove()} />
+          <View style={styles.buttons}>
+            <Button
+              label={archived ? 'Bring back' : 'Archive'}
+              icon={archived ? 'redo' : 'download'}
+              size="sm"
+              variant="secondary"
+              onPress={() => void setHabitArchived(view.habit.id, !archived)}
+            />
+            <Button label="Delete habit" icon="trash" size="sm" variant="danger" onPress={() => void remove()} />
           </View>
         </View>
       ) : null}
 
       {view && !editing && history.length > 0 ? (
         <View style={styles.section}>
-          <ThemedText type="smallBold">Recent</ThemedText>
-          {history.map((p) => (
-            <View key={`${p.unit}-${p.start}`} style={styles.historyRow}>
-              <ThemedText type="small">{periodLabel(p, now)}</ThemedText>
-              <ThemedText type="small" themeColor={p.outcome === 'hit' ? undefined : 'textSecondary'} style={p.outcome === 'miss' ? { color: theme.accent } : undefined}>
-                {OUTCOME[p.outcome]}
-              </ThemedText>
-            </View>
-          ))}
+          <SectionHeader title="Recent" icon="clock" count={history.length} />
+          <Card padded={false} style={styles.group}>
+            {history.map((p, i) => {
+              const o = OUTCOME[p.outcome];
+              return (
+                <View
+                  key={`${p.unit}-${p.start}`}
+                  style={[styles.historyRow, { borderBottomColor: i === history.length - 1 ? 'transparent' : theme.border }]}>
+                  <ThemedText type="small" style={styles.grow}>
+                    {periodLabel(p, now)}
+                  </ThemedText>
+                  <Pill label={o.label} icon={o.icon} tone={o.tone} mono={false} />
+                </View>
+              );
+            })}
+          </Card>
         </View>
       ) : null}
     </TaskScreen>
@@ -144,7 +159,22 @@ const styles = StyleSheet.create({
   },
   historyRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + 2,
+    borderBottomWidth: 1,
+  },
+  group: {
+    overflow: 'hidden',
+    gap: 0,
+  },
+  grow: {
+    flex: 1,
+  },
+  buttons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: Spacing.two,
   },
 });

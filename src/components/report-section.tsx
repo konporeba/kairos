@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
+import { Card } from '@/components/card';
+import { Icon, type IconName } from '@/components/icon';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -12,12 +14,14 @@ import { useTheme } from '@/hooks/use-theme';
  */
 export function ReportSection({
   title,
+  icon,
   summary,
   children,
   note,
   takeaway,
 }: {
   title: string;
+  icon?: IconName;
   /** About the chosen period; omitted while the numbers are not there. */
   summary?: string | null;
   children?: ReactNode;
@@ -26,12 +30,26 @@ export function ReportSection({
   /** The AI takeaway slot (S-26 phase 4). */
   takeaway?: ReactNode;
 }) {
+  const theme = useTheme();
   return (
-    <ThemedView type="backgroundElement" style={styles.box} role="region" accessibilityLabel={title}>
-      <ThemedText type="smallBold" role="heading">
-        {title}
-      </ThemedText>
-      {summary ? <ThemedText type="small">{summary}</ThemedText> : null}
+    <Card style={styles.box} role="region" accessibilityLabel={title}>
+      <View style={styles.head}>
+        {icon ? (
+          <View style={[styles.icon, { backgroundColor: theme.accentSoft }]}>
+            <Icon name={icon} size={16} color="accent" />
+          </View>
+        ) : null}
+        <View style={styles.titles}>
+          <ThemedText type="headline" role="heading">
+            {title}
+          </ThemedText>
+          {summary ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              {summary}
+            </ThemedText>
+          ) : null}
+        </View>
+      </View>
       {children}
       {note ? (
         <ThemedText type="small" themeColor="textSecondary">
@@ -39,13 +57,12 @@ export function ReportSection({
         </ThemedText>
       ) : null}
       {takeaway}
-    </ThemedView>
+    </Card>
   );
 }
 
 /** "Needs a connection · Retry", for a section whose numbers come from the server. */
 export function NeedsConnection({ loading, onRetry }: { loading: boolean; onRetry: () => void }) {
-  const theme = useTheme();
   if (loading) {
     return (
       <ThemedText type="small" themeColor="textSecondary">
@@ -58,20 +75,30 @@ export function NeedsConnection({ loading, onRetry }: { loading: boolean; onRetr
       <ThemedText type="small" themeColor="textSecondary">
         Needs a connection ·
       </ThemedText>
-      <Pressable role="button" onPress={onRetry} hitSlop={6}>
-        <ThemedText type="small" style={{ color: theme.accent }}>
-          Retry
-        </ThemedText>
-      </Pressable>
+      <Button label="Retry" size="sm" variant="ghost" icon="redo" onPress={onRetry} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   box: {
+    gap: Spacing.three,
+  },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
+  },
+  icon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  titles: {
+    flex: 1,
+    gap: 2,
   },
   row: {
     flexDirection: 'row',

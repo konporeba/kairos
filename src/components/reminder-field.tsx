@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Choice, choiceStyles } from '@/components/choice';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -93,15 +94,11 @@ export function ReminderField({
             accessibilityLabel="Reminder at your own time"
             style={styles.input}
           />
-          <Pressable role="button" onPress={addCustom} disabled={!custom.trim()}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              Add
-            </ThemedText>
-          </Pressable>
+          <Button label="Add" size="sm" variant="soft" icon="plus" disabled={!custom.trim()} onPress={addCustom} />
         </View>
       ) : null}
       {problem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {problem}
         </ThemedText>
       ) : null}

@@ -5,6 +5,11 @@ import { Choice, choiceStyles } from '@/components/choice';
 import { TaskRow } from '@/components/task-row';
 import { ThemedText } from '@/components/themed-text';
 import { showActions, showUndo } from '@/components/undo-toast';
+import { Button } from '@/components/button';
+import { TaskGroup } from '@/components/task-group';
+import { Card } from '@/components/card';
+import { Icon } from '@/components/icon';
+import { Pill } from '@/components/pill';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -135,27 +140,20 @@ export function WeekPlanView({ now, onApproved }: { now: Date; onApproved?: () =
   }
 
   const link = (label: string, onPress: () => void, a11y?: string) => (
-    <Pressable key={label} role="button" accessibilityLabel={a11y ?? label} hitSlop={6} onPress={onPress}>
-      <ThemedText type="small" style={{ color: theme.accent }}>
-        {label}
-      </ThemedText>
-    </Pressable>
+    <Button label={label} size="sm" variant="ghost" key={label} accessibilityLabel={a11y ?? label} onPress={onPress} />
   );
 
   return (
     <View style={styles.wrap}>
       <View style={styles.approveRow}>
-        <Pressable
-          role="button"
+        <Button
+          label={stored?.approvedAt ? 'Approve again' : 'Approve plan'}
+          icon="check"
+          variant="primary"
           disabled={!canApprove}
-          aria-disabled={!canApprove}
           accessibilityHint="Sets each planned task's start day; times re-flow each morning"
           onPress={() => void approve()}
-          style={[styles.approve, { backgroundColor: canApprove ? theme.accent : theme.backgroundSelected }]}>
-          <ThemedText type="smallBold" style={{ color: canApprove ? theme.onAccent : theme.textSecondary }}>
-            {stored?.approvedAt ? 'Approve again' : 'Approve plan'}
-          </ThemedText>
-        </Pressable>
+        />
         <ThemedText type="small" themeColor="textSecondary" style={styles.grow}>
           {saving
             ? 'Saving…'
@@ -165,7 +163,7 @@ export function WeekPlanView({ now, onApproved }: { now: Date; onApproved?: () =
         </ThemedText>
       </View>
       {problem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {problem}
         </ThemedText>
       ) : null}
@@ -188,9 +186,13 @@ export function WeekPlanView({ now, onApproved }: { now: Date; onApproved?: () =
           <ThemedText type="small" themeColor="textSecondary">
             Due in the next 7 days, but no free gap is long enough before the deadline. Open one to shorten, split or move it.
           </ThemedText>
-          {plan.doesntFit.map((task) => (
-            <TaskRow key={task.id} task={task} now={now} />
-          ))}
+          {plan.doesntFit.length > 0 ? (
+            <TaskGroup>
+              {plan.doesntFit.map((task) => (
+                <TaskRow key={task.id} task={task} now={now} />
+              ))}
+            </TaskGroup>
+          ) : null}
         </View>
       ) : null}
 
@@ -248,43 +250,21 @@ function DaySection({
         : 'Not a work day';
   const empty = day.slots.length === 0 && day.unslotted.length === 0;
 
-  return (
-    <View style={styles.section}>
-      <View style={[styles.dayHead, { borderBottomColor: theme.backgroundSelected }]}>
-        <ThemedText type="smallBold">{dayLabel(day.date)}</ThemedText>
-        <ThemedText type="small" style={day.overMinutes > 0 ? { color: theme.accent } : undefined} themeColor="textSecondary">
-          {status}
-        </ThemedText>
-      </View>
-      {empty ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          Nothing planned
-        </ThemedText>
-      ) : null}
-      {day.slots.map((slot) =>
-        slot.kind === 'meeting' ? (
-          <View key={slot.meeting.id} style={styles.slot}>
-            <ThemedText type="small" themeColor="textSecondary" style={styles.time}>
-              {slot.start}–{slot.end}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" style={styles.grow}>
-              {slot.meeting.title || 'Meeting'} · busy
-            </ThemedText>
+  const rows = [
+    ...day.slots.map((slot) =>
+      slot.kind === 'meeting' ? (
+        <View key={slot.meeting.id} style={[styles.slot, { borderTopColor: theme.border }]}>
+          <View style={[styles.meetingMark, { backgroundColor: theme.q2Soft }]}>
+            <Icon name="users" size={14} color="q2" />
           </View>
-        ) : (
-          <TaskSlotView
-            key={slot.task.id}
-            slot={slot}
-            date={day.date}
-            now={now}
-            dayChoices={dayChoices}
-            drafted={slot.task.id in draft}
-            onChoose={onChoose}
-            onMoveKept={onMoveKept}
-          />
-        ),
-      )}
-      {day.unslotted.map((slot) => (
+          <ThemedText type="small" themeColor="textSecondary" style={styles.grow} numberOfLines={1}>
+            {slot.meeting.title || 'Meeting'} · busy
+          </ThemedText>
+          <ThemedText type="mono" themeColor="textSecondary">
+            {slot.start}–{slot.end}
+          </ThemedText>
+        </View>
+      ) : (
         <TaskSlotView
           key={slot.task.id}
           slot={slot}
@@ -295,8 +275,40 @@ function DaySection({
           onChoose={onChoose}
           onMoveKept={onMoveKept}
         />
-      ))}
-    </View>
+      ),
+    ),
+    ...day.unslotted.map((slot) => (
+      <TaskSlotView
+        key={slot.task.id}
+        slot={slot}
+        date={day.date}
+        now={now}
+        dayChoices={dayChoices}
+        drafted={slot.task.id in draft}
+        onChoose={onChoose}
+        onMoveKept={onMoveKept}
+      />
+    )),
+  ];
+
+  return (
+    <Card padded={false} style={styles.section}>
+      <View style={styles.dayHead}>
+        <View style={[styles.dayIcon, { backgroundColor: day.workDay ? theme.accentSoft : theme.backgroundSelected }]}>
+          <Icon name={day.workDay ? 'calendar' : 'coffee'} size={16} color={day.workDay ? 'accent' : 'textSecondary'} />
+        </View>
+        <ThemedText type="headline" style={styles.grow}>
+          {dayLabel(day.date)}
+        </ThemedText>
+        <Pill label={status} tone={day.overMinutes > 0 ? 'warning' : 'neutral'} icon={day.overMinutes > 0 ? 'alert' : day.workDay ? 'clock' : undefined} />
+      </View>
+      {empty ? (
+        <ThemedText type="small" themeColor="textSecondary" style={styles.nothing}>
+          Nothing planned
+        </ThemedText>
+      ) : null}
+      {rows}
+    </Card>
   );
 }
 
@@ -332,30 +344,27 @@ function TaskSlotView({
   };
 
   return (
-    <View style={styles.taskBlock}>
-      <TaskRow task={task} now={now} />
+    <View style={[styles.taskBlock, { borderTopColor: theme.border }]}>
+      <TaskRow task={task} now={now} bare />
       <View style={styles.meta}>
-        <ThemedText
-          type="small"
-          themeColor="textSecondary"
-          style={!slot.start ? { color: theme.accent } : undefined}
-          accessibilityLabel={slot.start ? `planned ${slot.start} to ${slot.end}, time not fixed` : 'no free gap that day'}>
-          {time}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.grow}>
+        <Pill
+          label={time}
+          icon={slot.start ? 'clock' : 'alert'}
+          tone={slot.start ? 'accent' : 'warning'}
+          accessibilityLabel={slot.start ? `planned ${slot.start} to ${slot.end}, time not fixed` : 'no free gap that day'}
+        />
+        <ThemedText type="small" themeColor="textSecondary" style={styles.grow} numberOfLines={2}>
           {notes}
         </ThemedText>
         {movable ? (
-          <Pressable
-            role="button"
+          <Button
+            label={draftable ? 'Change' : 'Move to…'}
+            icon="calendar"
+            size="sm"
+            variant="ghost"
             accessibilityLabel={`${draftable ? 'Change' : 'Move'} day: ${task.title}`}
-            accessibilityState={{ expanded: open }}
-            hitSlop={8}
-            onPress={() => setOpen((v) => !v)}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              {draftable ? 'Change' : 'Move to…'}
-            </ThemedText>
-          </Pressable>
+            onPress={() => setOpen((v) => !v)}
+          />
         ) : null}
       </View>
       {open ? (
@@ -372,23 +381,9 @@ function TaskSlotView({
           </View>
           {draftable ? (
             <View style={styles.actions}>
-              <Pressable
-                role="button"
-                accessibilityLabel={`Leave out: ${task.title}`}
-                onPress={() => (setOpen(false), onChoose(task, 'out'))}>
-                <ThemedText type="small" style={{ color: theme.accent }}>
-                  Leave out
-                </ThemedText>
-              </Pressable>
+              <Button label="Leave out" size="sm" variant="ghost" icon="x" accessibilityLabel={`Leave out: ${task.title}`} onPress={() => (setOpen(false), onChoose(task, 'out'))} />
               {drafted ? (
-                <Pressable
-                  role="button"
-                  accessibilityLabel={`Let the plan choose: ${task.title}`}
-                  onPress={() => (setOpen(false), onChoose(task, null))}>
-                  <ThemedText type="small" style={{ color: theme.accent }}>
-                    Let the plan choose
-                  </ThemedText>
-                </Pressable>
+                <Button label="Let the plan choose" size="sm" variant="ghost" accessibilityLabel={`Let the plan choose: ${task.title}`} onPress={() => (setOpen(false), onChoose(task, null))} />
               ) : null}
             </View>
           ) : null}
@@ -414,34 +409,54 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.two,
   },
   section: {
-    gap: Spacing.one,
-    paddingTop: Spacing.three,
+    overflow: 'hidden',
+    gap: 0,
+    marginTop: Spacing.three,
   },
   dayHead: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
+    alignItems: 'center',
     gap: Spacing.two,
-    paddingBottom: Spacing.one,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.three,
+  },
+  dayIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nothing: {
+    paddingHorizontal: Spacing.three,
+    paddingBottom: Spacing.three,
   },
   slot: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.two,
-    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + 2,
+    borderTopWidth: 1,
   },
-  time: {
-    minWidth: 96,
+  meetingMark: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   taskBlock: {
-    paddingBottom: Spacing.one,
+    paddingHorizontal: Spacing.three - 2,
+    paddingBottom: Spacing.two + 2,
+    borderTopWidth: 1,
   },
   meta: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: Spacing.two,
-    paddingLeft: Spacing.five,
+    paddingLeft: Spacing.five + 2,
   },
   picker: {
     gap: Spacing.two,

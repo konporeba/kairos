@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useStopControl } from '@/components/long-run-prompt';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { showActions } from '@/components/undo-toast';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -60,29 +61,15 @@ export function TaskTimer({ task, focusTimeSpent = false }: { task: PendingTask;
 
   return (
     <View style={styles.section}>
-      <ThemedText type="smallBold">Time</ThemedText>
+      <ThemedText type="smallBold" themeColor="textSecondary">Timer</ThemedText>
       <View style={styles.row}>
         <ThemedText type="small" style={styles.status} themeColor={runningHere ? undefined : 'textSecondary'}>
-          {runningHere && open ? `⏱ Running · ${formatClock(elapsedSeconds(open, now))}` : 'Timer off'}
+          {runningHere && open ? `Running · ${formatClock(elapsedSeconds(open, now))}` : 'Off'}
         </ThemedText>
         {runningHere && open ? (
-          <Pressable
-            role="button"
-            accessibilityLabel={`Stop timer, ${elapsedMinutes(open, now)} minutes`}
-            onPress={stop}
-            style={[styles.button, { backgroundColor: theme.accent }]}>
-            <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
-              Stop
-            </ThemedText>
-          </Pressable>
+          <Button label="Stop" icon="stop" size="sm" variant="primary" accessibilityLabel={`Stop timer, ${elapsedMinutes(open, now)} minutes`} onPress={stop} />
         ) : (
-          <Pressable
-            role="button"
-            accessibilityLabel="Start timer"
-            onPress={() => void start()}
-            style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
-            <ThemedText type="smallBold">Start</ThemedText>
-          </Pressable>
+          <Button label="Start timer" icon="play" size="sm" variant="secondary" onPress={() => void start()} />
         )}
       </View>
       {prompt}
@@ -110,16 +97,12 @@ export function TaskTimer({ task, focusTimeSpent = false }: { task: PendingTask;
               autoCapitalize="none"
               style={styles.status}
             />
-            <Pressable role="button" hitSlop={8} onPress={() => void saveSpent()}>
-              <ThemedText type="smallBold" style={{ color: theme.accent }}>
-                Save
-              </ThemedText>
-            </Pressable>
+            <Button label="Save" size="sm" variant="soft" icon="check" onPress={() => void saveSpent()} />
           </View>
         </View>
       ) : null}
       {error ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       ) : null}

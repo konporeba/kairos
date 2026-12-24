@@ -11,6 +11,10 @@ import { TaskScreen } from '@/components/task-screen';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { showUndo } from '@/components/undo-toast';
+import { Button } from '@/components/button';
+import { BackButton, ScreenTitle } from '@/components/screen-header';
+import { EmptyState, SectionHeader } from '@/components/section-header';
+import { TaskGroup } from '@/components/task-group';
 import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useProjectHealth } from '@/hooks/use-project-health';
@@ -64,11 +68,7 @@ function ProjectHeader({ project, openCount, onAdd }: { project: Project; openCo
         }}
         onReopen={() => reopenProject(project.id)}>
         {project.completedAt ? null : (
-          <Pressable role="button" hitSlop={8} onPress={onAdd} style={styles.link}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              Add tasks
-            </ThemedText>
-          </Pressable>
+          <Button label="Add tasks" size="sm" variant="soft" icon="plus" onPress={onAdd} />
         )}
       </CompleteControl>
     </>
@@ -77,7 +77,6 @@ function ProjectHeader({ project, openCount, onAdd }: { project: Project; openCo
 
 /** One project (S-25): its health and tasks; a capture here joins it. */
 export default function ProjectScreen() {
-  const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { tasks, projects, loaded, removeProject, restoreProject } = useTasks();
   const [mode, setMode] = useState<'view' | 'edit' | 'add'>('view');
@@ -98,20 +97,12 @@ export default function ProjectScreen() {
       header={
         <View style={styles.header}>
           <View style={styles.topRow}>
-            <Pressable role="link" onPress={goBack}>
-              <ThemedText type="small" style={{ color: theme.accent }}>
-                ‹ Projects
-              </ThemedText>
-            </Pressable>
+            <BackButton label="Back to Projects" onPress={goBack} />
             {project && mode === 'view' ? (
-              <Pressable role="button" onPress={() => setMode('edit')}>
-                <ThemedText type="small" style={{ color: theme.accent }}>
-                  Edit
-                </ThemedText>
-              </Pressable>
+              <Button label="Edit" size="sm" variant="ghost" icon="pencil" onPress={() => setMode('edit')} />
             ) : null}
           </View>
-          <ThemedText type="subtitle">{project?.name ?? 'Project'}</ThemedText>
+          <ScreenTitle kicker="Project" title={project?.name ?? 'Project'} />
           {project && mode === 'view' ? (
             <ProjectHeader project={project} openCount={open.length} onAdd={() => setMode('add')} />
           ) : null}
@@ -119,12 +110,7 @@ export default function ProjectScreen() {
       }>
       {!project ? (
         loaded ? (
-          <ThemedView type="backgroundElement" style={styles.empty}>
-            <ThemedText type="smallBold">Project not found</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              It may have been deleted on another device.
-            </ThemedText>
-          </ThemedView>
+          <EmptyState icon="search" title="Project not found" hint="It may have been deleted on another device." />
         ) : null
       ) : mode === 'edit' ? (
         <ProjectForm key={project.id} kind="project" row={project} onDone={() => setMode('view')} onDelete={() => remove(project)} />
@@ -132,9 +118,13 @@ export default function ProjectScreen() {
         <AddTasks project={project} onDone={() => setMode('view')} />
       ) : (
         <>
-          {open.map((task) => (
-            <TaskRow key={task.id} task={task} now={now} />
-          ))}
+          {open.length > 0 ? (
+            <TaskGroup>
+              {open.map((task) => (
+                <TaskRow key={task.id} task={task} now={now} />
+              ))}
+            </TaskGroup>
+          ) : null}
           {open.length === 0 ? (
             <ThemedView type="backgroundElement" style={styles.empty}>
               <ThemedText type="smallBold">No open tasks</ThemedText>
@@ -146,14 +136,26 @@ export default function ProjectScreen() {
             </ThemedView>
           ) : null}
           {completed.length > 0 ? (
-            <ThemedView style={styles.section}>
-              <ThemedText type="smallBold" themeColor="textSecondary">
-                Completed in the last 7 days
-              </ThemedText>
-              {completed.map((task) => (
-                <TaskRow key={task.id} task={task} now={now} />
-              ))}
-            </ThemedView>
+            <View style={styles.section}>
+              <SectionHeader
+                title="Completed"
+                icon="checkCircle"
+                tone="accent"
+                count={completed.length}
+                right={
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Last 7 days
+                  </ThemedText>
+                }
+              />
+              {completed.length > 0 ? (
+                <TaskGroup>
+                  {completed.map((task) => (
+                    <TaskRow key={task.id} task={task} now={now} />
+                  ))}
+                </TaskGroup>
+              ) : null}
+            </View>
           ) : null}
         </>
       )}

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { PICK_MS, showActions, type ToastAction } from '@/components/undo-toast';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -70,21 +71,20 @@ export function CopyReadyBy({
     <View style={styles.box}>
       <View style={styles.row}>
         {order.map((language) => (
-          <Pressable
+          <Button
             key={language}
-            role="button"
-            hitSlop={8}
+            label={`${again ? 'Copy new date' : 'Copy'} ${CODE[language]}`}
+            icon="copy"
+            size="sm"
+            variant="soft"
             accessibilityLabel={`Copy the ${again ? 'new ' : ''}ready-by date of "${task.title}" in ${LANGUAGE[language]}`}
-            onPress={() => void copy(language)}>
-            <ThemedText type="smallBold" style={{ color: theme.accent }}>
-              {again ? 'Copy new date' : 'Copy'} {CODE[language]}
-            </ThemedText>
-          </Pressable>
+            onPress={() => void copy(language)}
+          />
         ))}
       </View>
       {refused ? (
         <View role="alert" style={styles.box}>
-          <ThemedText type="small" style={{ color: theme.accent }}>
+          <ThemedText type="small" themeColor="warning">
             Couldn’t copy, so no promise was recorded. Select the text instead:
           </ThemedText>
           <ThemedText type="small" selectable>
@@ -93,7 +93,7 @@ export function CopyReadyBy({
         </View>
       ) : null}
       {error ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       ) : null}

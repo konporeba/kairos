@@ -1,20 +1,32 @@
 # Kairos identity
 
-**Chosen direction: C · Horizon** (owner's pick, 2026-12-13) — a sun rising over the line of the day: plan in the morning, execute through the day. Warm, human, optimistic.
+**Chosen direction: C · Horizon** (owner's pick, 2026-12-13) — a sun rising over the line of the day: plan in the morning, execute through the day. Redrawn in the Daylight palette on 2026-12-24: a mint-to-lavender sun on deep ink.
 
 Alternatives kept for reference: `moment/` (clock ring stopping at one point) and `monogram/` (K resolving into a check). Compare all three in `directions.html`.
 
-## Palette
+## Palette: Daylight (design refresh, 2026-12-24)
 
-| Token | Dark | Light |
-| --- | --- | --- |
-| background | `#1D1A17` | `#FAF6F1` |
-| backgroundElement | `#2A2521` | `#FFFFFF` |
-| text | `#F6EDE3` | `#1D1A17` |
-| textSecondary | `#B5A797` | `#6E6258` |
-| accent | `#FF6B4A` | `#D4472A` |
+Pastel and modern: cool paper and deep ink, a teal/mint accent, and a mint marker stroke under the key phrase of a headline. Light by day and dark in the evening by default (Account → Appearance).
 
-Source of truth in code: `src/constants/theme.ts`. The launch background (`public/index.html`, `public/manifest.json`, `app.json` splash) uses dark `background`.
+| Token | Light | Dark | Used for |
+| --- | --- | --- | --- |
+| background | `#F4F5FA` | `#0C1020` | The page |
+| backgroundElement | `#FFFFFF` | `#151A2C` | Cards, sheets, inputs |
+| backgroundSelected | `#ECEEF6` | `#1E2439` | Hover, selected rows, tracks |
+| border | `#E2E5EF` | `#262D45` | Hairlines |
+| text | `#151A2D` | `#EDF0F8` | Body text |
+| textSecondary | `#5A6177` | `#A6AEC4` | Meta lines |
+| ink | `#151A2D` | `#EDF0F8` | Primary buttons (navy by day, paper at night) |
+| accent | `#0F766E` | `#5EE0C8` | Interactive, AI, done |
+| marker | `#A8F0DE` | `#1F5A52` | The highlight stroke under a headline phrase |
+| danger | `#BE2F49` | `#FF8FA3` | Overdue, errors, delete |
+| warning | `#9A5B0A` | `#F5C470` | Needs a look (stuck, at risk, postpones) |
+| success | `#13795B` | `#6FE3B5` | On track, OK |
+| q1 · q2 · q3 · q4 | rose · lavender · amber · slate | | Eisenhower quadrants, each with a `Soft` tint |
+
+Type: Geist (UI and headlines) and Geist Mono (kickers, chips, numbers), self-hosted in `public/fonts/`.
+
+Source of truth in code: `src/constants/theme.ts`. The launch page (`public/index.html`) paints the scheme the app will open in from the stored appearance setting; the manifest and `app.json` splash use ink `#151A2D`.
 
 ## Icon files
 

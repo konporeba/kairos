@@ -3,6 +3,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
+import { FieldGroup } from '@/components/field-group';
+import { IconButton } from '@/components/button';
+import { Icon } from '@/components/icon';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -64,8 +67,7 @@ export function TaskChecklist({ task }: { task: PendingTask }) {
   const done = items.filter((i) => i.done).length;
 
   return (
-    <View style={styles.section}>
-      <ThemedText type="smallBold">Checklist{items.length > 0 ? ` · ${done}/${items.length}` : ''}</ThemedText>
+    <FieldGroup title="Checklist" icon="checkCircle" count={items.length > 0 ? `${done}/${items.length}` : undefined}>
       {items.map((item) => (
         <View key={item.id} style={styles.item}>
           <Pressable
@@ -81,11 +83,7 @@ export function TaskChecklist({ task }: { task: PendingTask }) {
                 backgroundColor: item.done ? theme.accent : 'transparent',
               },
             ]}>
-            {item.done ? (
-              <ThemedText type="smallBold" style={[styles.tick, { color: theme.onAccent }]}>
-                ✓
-              </ThemedText>
-            ) : null}
+            {item.done ? <Icon name="check" size={13} color={theme.onAccent} strokeWidth={3} /> : null}
           </Pressable>
           <ThemedTextInput
             value={editing[item.id] ?? item.text}
@@ -93,17 +91,15 @@ export function TaskChecklist({ task }: { task: PendingTask }) {
             onBlur={() => commitEdit(item)}
             onSubmitEditing={() => commitEdit(item)}
             accessibilityLabel="Checklist item"
+            bare
             style={[styles.text, item.done && { color: theme.textSecondary, textDecorationLine: 'line-through' }]}
           />
-          <Pressable
-            role="button"
+          <IconButton
+            icon="x"
+            size="sm"
             accessibilityLabel={`Remove "${item.text}"`}
-            hitSlop={8}
-            onPress={() => void save((current) => current.filter((i) => i.id !== item.id))}>
-            <ThemedText type="smallBold" themeColor="textSecondary">
-              ×
-            </ThemedText>
-          </Pressable>
+            onPress={() => void save((current) => current.filter((i) => i.id !== item.id))}
+          />
         </View>
       ))}
       <ThemedTextInput
@@ -114,11 +110,11 @@ export function TaskChecklist({ task }: { task: PendingTask }) {
         accessibilityLabel="Add a checklist item"
       />
       {error ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       ) : null}
-    </View>
+    </FieldGroup>
   );
 }
 
@@ -134,8 +130,8 @@ const styles = StyleSheet.create({
   box: {
     width: 20,
     height: 20,
-    borderRadius: 4,
-    borderWidth: 2,
+    borderRadius: 6,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },

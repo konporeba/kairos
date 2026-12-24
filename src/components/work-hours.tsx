@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { TimeInput } from '@/components/time-input';
+import { Button } from '@/components/button';
+import { RowChevron, settingStyles } from '@/components/settings-group';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -38,14 +40,16 @@ export function WorkHours() {
           setProblem(null);
           setDraft({ workStart: settings.workStart, workEnd: settings.workEnd, bestStart: settings.bestStart, bestEnd: settings.bestEnd, workDays: settings.workDays });
         }}
-        style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
+        style={(state) => [
+          styles.box,
+          settingStyles.summary,
+          { backgroundColor: (state as { hovered?: boolean }).hovered || state.pressed ? theme.backgroundSelected : theme.backgroundElement },
+        ]}>
         <ThemedText type="smallBold">Working hours</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           Work day {settings.workStart}–{settings.workEnd} · best hours {settings.bestStart}–{settings.bestEnd} · {workDaysLabel(settings.workDays)}
         </ThemedText>
-        <ThemedText type="small" style={{ color: theme.accent }}>
-          Edit
-        </ThemedText>
+        <RowChevron />
       </Pressable>
     );
   }
@@ -105,8 +109,8 @@ export function WorkHours() {
                   ? undefined
                   : setDraft({ ...draft, workDays: on ? draft.workDays.filter((x) => x !== d) : [...draft.workDays, d].sort((a, b) => a - b) })
               }
-              style={[styles.day, { borderColor: on ? theme.accent : theme.backgroundSelected, backgroundColor: on ? theme.accent : 'transparent' }]}>
-              <ThemedText type="small" style={{ color: on ? theme.onAccent : theme.textSecondary }}>
+              style={[styles.day, { borderColor: on ? theme.ink : theme.border, backgroundColor: on ? theme.ink : 'transparent' }]}>
+              <ThemedText type="smallBold" style={{ color: on ? theme.onInk : theme.textSecondary }}>
                 {weekdayName(d)}
               </ThemedText>
             </Pressable>
@@ -114,21 +118,13 @@ export function WorkHours() {
         })}
       </View>
       {problem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {problem}
         </ThemedText>
       ) : null}
       <View style={styles.row}>
-        <Pressable role="button" onPress={save}>
-          <ThemedText type="smallBold" style={{ color: theme.accent }}>
-            Save
-          </ThemedText>
-        </Pressable>
-        <Pressable role="button" onPress={() => setDraft(null)}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Cancel
-          </ThemedText>
-        </Pressable>
+        <Button label="Save" size="sm" variant="soft" icon="check" onPress={save} />
+        <Button label="Cancel" size="sm" variant="ghost" onPress={() => setDraft(null)} />
       </View>
     </View>
   );
@@ -138,7 +134,6 @@ const styles = StyleSheet.create({
   box: {
     gap: Spacing.two,
     padding: Spacing.three,
-    borderRadius: Spacing.three,
   },
   grid: {
     flexDirection: 'row',

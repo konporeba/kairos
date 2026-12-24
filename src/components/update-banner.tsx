@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/button';
+import { Icon } from '@/components/icon';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { registerServiceWorker } from '@/lib/service-worker';
@@ -28,18 +30,12 @@ export function UpdateBanner() {
       style={[styles.wrap, { bottom: insets.bottom + Spacing.three }]}>
       <View
         accessibilityRole="alert"
-        style={[styles.banner, { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected }]}>
-        <ThemedText type="small" style={styles.text}>
+        style={[styles.banner, { backgroundColor: theme.ink, borderColor: theme.ink }]}>
+        <Icon name="sparkles" size={16} color={theme.onInk} />
+        <ThemedText type="smallBold" style={[styles.text, { color: theme.onInk }]}>
           New version available
         </ThemedText>
-        <Pressable
-          accessibilityRole="button"
-          onPress={controls.applyUpdate}
-          style={({ pressed }) => [styles.button, { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 }]}>
-          <ThemedText type="smallBold" style={{ color: theme.background }}>
-            Reload
-          </ThemedText>
-        </Pressable>
+        <Button label="Reload" icon="redo" size="sm" variant="accent" onPress={controls.applyUpdate} />
       </View>
     </View>
   );

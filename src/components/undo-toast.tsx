@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Radius, Spacing } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useShadows, useTheme } from '@/hooks/use-theme';
+import { webOnly } from '@/lib/web-style';
 
 export type ToastAction = { label: string; run: () => void };
 type UndoOffer = { key: number; message: string; actions: ToastAction[] };
@@ -56,6 +58,8 @@ export function showActions(message: string, actions: ToastAction[], ms = ASK_MS
 /** The current offer (Undo or other buttons), if any; rendered above the capture field. */
 export function UndoToast() {
   const theme = useTheme();
+  const shadows = useShadows();
+  const scheme = useColorScheme();
   const current = useSyncExternalStore(subscribe, () => offer, () => offer);
   if (!current) return null;
   // Many buttons (quick picks) or long ones wrap below the message instead of squeezing it.
@@ -63,13 +67,10 @@ export function UndoToast() {
 
   return (
     <View
+      key={current.key}
       role="alert"
-      style={[
-        styles.toast,
-        many && styles.stacked,
-        { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected },
-      ]}>
-      <ThemedText type="small" style={many ? undefined : styles.text}>
+      style={[styles.toast, many && styles.stacked, { backgroundColor: theme.ink, boxShadow: shadows.raised }]}>
+      <ThemedText type="small" style={[many ? undefined : styles.text, { color: theme.onInk }]}>
         {current.message}
       </ThemedText>
       <View style={[styles.actions, many && styles.wrap]}>
@@ -82,8 +83,9 @@ export function UndoToast() {
               if (timer) clearTimeout(timer);
               set(null);
               action.run();
-            }}>
-            <ThemedText type="smallBold" style={{ color: theme.accent }}>
+            }}
+            style={({ pressed }) => [styles.action, { backgroundColor: theme.onInk + '1A' }, pressed && { opacity: 0.7 }]}>
+            <ThemedText type="smallBold" style={{ color: scheme === 'dark' ? theme.accent : theme.marker }}>
               {action.label}
             </ThemedText>
           </Pressable>
@@ -98,12 +100,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-    paddingVertical: Spacing.two + Spacing.one,
-    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + 2,
+    paddingLeft: Spacing.three + 2,
+    paddingRight: Spacing.two + 2,
     marginBottom: Spacing.two,
-    borderRadius: 16,
-    borderWidth: 1,
-    boxShadow: '0 4px 16px rgba(0, 0, 0, 0.15)',
+    borderRadius: Radius.lg,
+    ...webOnly<ViewStyle>({
+      animationKeyframes: [{ '0%': { transform: 'translateY(12px) scale(0.98)', opacity: 0 }, '100%': { transform: 'translateY(0) scale(1)', opacity: 1 } }],
+      animationDuration: '260ms',
+      animationTimingFunction: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+      animationFillMode: 'both',
+    }),
   },
   text: {
     flex: 1,
@@ -112,11 +119,17 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     alignItems: 'stretch',
     gap: Spacing.two,
+    paddingRight: Spacing.three,
   },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
+    gap: Spacing.two,
+  },
+  action: {
+    paddingHorizontal: Spacing.three - 2,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
   },
   wrap: {
     flexWrap: 'wrap',

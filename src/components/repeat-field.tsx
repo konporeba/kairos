@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Choice, choiceStyles } from '@/components/choice';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { parseCapture } from '@/lib/capture-parser';
@@ -163,7 +164,7 @@ export function RepeatField({
             accessibilityLabel="Ends on"
           />
           {untilProblem ? (
-            <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+            <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
               {untilProblem}
             </ThemedText>
           ) : null}
@@ -184,11 +185,7 @@ export function RepeatField({
           <ThemedText type="small" themeColor="textSecondary">
             {describeRepeat({ ...draft, start: day }, from)} · next copy when done
           </ThemedText>
-          <Pressable role="button" onPress={() => pick(null)}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              Stop repeating
-            </ThemedText>
-          </Pressable>
+          <Button label="Stop repeating" size="sm" variant="ghost" icon="x" onPress={() => pick(null)} />
         </>
       ) : null}
     </View>

@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
 import { MoveTo } from '@/components/move-to';
+import { NoticeCard } from '@/components/notice-card';
+import { Pill } from '@/components/pill';
+import { TaskGroup } from '@/components/task-group';
 import { TaskRow } from '@/components/task-row';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -44,9 +48,12 @@ export function WrapUpCard({
   if (stored?.wrappedAt) {
     const moved = wrappedUp(stored, tasks);
     return (
-      <ThemedText type="small" themeColor="textSecondary">
-        ✓ Wrapped up{moved.count > 0 ? ` · ${moved.count} moved to ${moved.to ? dayLabel(moved.to) : to}` : ''}
-      </ThemedText>
+      <Pill
+        mono={false}
+        tone="accent"
+        icon="checkCircle"
+        label={`Wrapped up${moved.count > 0 ? ` · ${moved.count} moved to ${moved.to ? dayLabel(moved.to) : to}` : ''}`}
+      />
     );
   }
 
@@ -61,36 +68,45 @@ export function WrapUpCard({
   }
 
   return (
-    <View style={[styles.box, { borderColor: theme.accent }]} accessibilityLabel="Wrap up your day">
-      <View style={styles.row}>
-        <ThemedText type="smallBold">Wrap up your day</ThemedText>
-        {onClose ? (
-          <Pressable role="button" onPress={onClose} hitSlop={6}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Not now
-            </ThemedText>
-          </Pressable>
-        ) : null}
+    <NoticeCard
+      icon="sunset"
+      tone="q2"
+      role="region"
+      title="Wrap up your day"
+      body={ifClosedLabel(streak)}
+      right={onClose ? <Button label="Not now" size="sm" variant="ghost" onPress={onClose} /> : undefined}>
+      <View style={styles.section}>
+        <ThemedText type="kicker" themeColor="textSecondary">
+          Done today · {lists.done.length}
+        </ThemedText>
+        {lists.done.length === 0 ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Nothing yet.
+          </ThemedText>
+        ) : (
+          <View style={styles.chips}>
+            {lists.done.map((t) => (
+              <Pill key={t.id} label={t.title} icon="check" tone="accent" mono={false} />
+            ))}
+          </View>
+        )}
       </View>
-      <ThemedText type="small" themeColor={streak.ifClosedNow === 'hit' ? 'textSecondary' : undefined}>
-        {ifClosedLabel(streak)}
-      </ThemedText>
-
-      <ThemedText type="small" themeColor="textSecondary">
-        Done today: {lists.done.length === 0 ? 'nothing yet' : lists.done.map((t) => t.title).join(', ')}
-      </ThemedText>
 
       {lists.moves.length > 0 ? (
         <View style={styles.section}>
-          <ThemedText type="smallBold">Moves to {to}</ThemedText>
-          {lists.moves.map(({ task }) => (
-            <View key={task.id}>
-              <TaskRow task={task} now={now} />
-              <View style={styles.indent}>
-                <MoveTo task={task} />
+          <ThemedText type="kicker" themeColor="textSecondary">
+            Moves to {to} · {lists.moves.length}
+          </ThemedText>
+          <TaskGroup>
+            {lists.moves.map(({ task }) => (
+              <View key={task.id} style={[styles.move, { borderBottomColor: theme.border }]}>
+                <TaskRow task={task} now={now} bare />
+                <View style={styles.indent}>
+                  <MoveTo task={task} />
+                </View>
               </View>
-            </View>
-          ))}
+            ))}
+          </TaskGroup>
         </View>
       ) : (
         <ThemedText type="small" themeColor="textSecondary">
@@ -104,47 +120,36 @@ export function WrapUpCard({
         </ThemedText>
       ) : null}
 
-      <Pressable
-        role="button"
+      <Button
+        label="Approve wrap-up"
+        icon="check"
+        variant="primary"
         accessibilityHint={`Moves the listed tasks to ${to}; each dated one counts as a postponement`}
         onPress={() => void approve()}
-        style={[styles.approve, { backgroundColor: theme.accent }]}>
-        <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
-          Approve wrap-up
-        </ThemedText>
-      </Pressable>
+      />
       {problem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {problem}
         </ThemedText>
       ) : null}
-    </View>
+    </NoticeCard>
   );
 }
 
 const styles = StyleSheet.create({
-  box: {
-    gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-    borderWidth: 1,
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
   section: {
-    gap: Spacing.one,
+    gap: Spacing.two,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  move: {
+    borderBottomWidth: 1,
   },
   indent: {
-    paddingLeft: Spacing.five,
-    paddingBottom: Spacing.one,
-  },
-  approve: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.two,
+    paddingLeft: 36,
+    paddingBottom: Spacing.two + 2,
   },
 });

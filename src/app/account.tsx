@@ -1,9 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppearanceSettings } from '@/components/appearance-settings';
+import { Backdrop } from '@/components/backdrop';
+import { BuildVersion } from '@/components/build-version';
+import { Card } from '@/components/card';
 import { ConnectedTools } from '@/components/connected-tools';
+import { Icon, type IconName } from '@/components/icon';
 import { useLockGate } from '@/components/lock-gate';
 import { FollowUpTime } from '@/components/follow-up-time';
 import { ReminderDevices } from '@/components/reminder-devices';
@@ -15,10 +20,13 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WisprConnection } from '@/components/wispr-connection';
 import { WorkHours } from '@/components/work-hours';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { ScreenHeader } from '@/components/screen-header';
+import { SettingsGroup } from '@/components/settings-group';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { hasPending } from '@/hooks/use-tasks';
 import { signOutEverywhere, signOutThisDevice, useOwnerId, useOwnerSession } from '@/lib/session';
+import { webOnly } from '@/lib/web-style';
 
 const EVERYWHERE_PROMPT =
   'This signs Kairos out on every device, including this one. You will need your password on each device again.';
@@ -101,129 +109,127 @@ export default function AccountScreen() {
     }
   }
 
+  const email = session?.user.email ?? '…';
+
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Pressable role="link" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
-          <ThemedText type="small" style={{ color: theme.accent }}>
-            ‹ Today
-          </ThemedText>
-        </Pressable>
+      <Backdrop />
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <ScreenHeader
+            back
+            onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+            kicker="Account"
+            title="Your Kairos, your way."
+            marked="your way."
+          />
 
-        <ThemedView style={styles.header}>
-          <ThemedText type="subtitle">Account</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Signed in as {session?.user.email ?? '…'}
-          </ThemedText>
-        </ThemedView>
-
-        <ReminderDevices />
-
-        <FollowUpTime />
-
-        <ReviewTime />
-
-        <ResearchArea />
-
-        <WisprConnection result={wispr} onResultShown={clearWisprResult} />
-
-        <Pressable
-          role="link"
-          onPress={() => router.push('/habits' as never)}
-          style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
-          <ThemedText type="smallBold">Habits</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Habits with check-ins, streaks and reminders
-          </ThemedText>
-        </Pressable>
-
-        <Pressable
-          role="link"
-          onPress={() => router.push('/meeting-notes')}
-          style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
-          <ThemedText type="smallBold">Meetings</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Meetings read from Wispr Flow and the tasks made from them
-          </ThemedText>
-        </Pressable>
-
-        <ConnectedTools />
-
-        <ScheduledJobs />
-
-        <StorageUsage />
-
-        <WorkHours />
-
-        <Pressable
-          role="link"
-          onPress={() => router.push('/ai-activity')}
-          style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
-          <ThemedText type="smallBold">AI activity</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            What the AI and your AI tools changed, and what the AI suggests, with Undo
-          </ThemedText>
-        </Pressable>
-
-        <ThemedView style={styles.actions}>
-          {canLock ? (
-            <Pressable
-              role="button"
-              accessibilityState={{ disabled: pending }}
-              disabled={pending}
-              onPress={lockNow}
-              style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText type="smallBold">Lock now</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Face ID unlocks it again
+          <Card style={styles.profile}>
+            <View style={[styles.avatar, { backgroundColor: theme.ink }]}>
+              <ThemedText type="headline" style={{ color: theme.onInk }}>
+                {email.slice(0, 1).toUpperCase()}
               </ThemedText>
-            </Pressable>
-          ) : null}
-
-          {canLock ? (
-            <Pressable
-              role="button"
-              accessibilityState={{ disabled: pending }}
-              disabled={pending}
-              onPress={turnOff}
-              style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
-              <ThemedText type="smallBold">Turn off Face ID lock</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                This device; Kairos offers it again next time you open it
+            </View>
+            <View style={styles.flex}>
+              <ThemedText type="caption" themeColor="textSecondary">
+                Signed in as
               </ThemedText>
-            </Pressable>
-          ) : null}
+              <ThemedText type="smallBold" numberOfLines={1}>
+                {email}
+              </ThemedText>
+            </View>
+            <Icon name="lock" size={16} color={theme.textTertiary} />
+          </Card>
 
-          <Pressable
-            role="button"
-            accessibilityState={{ disabled: pending }}
-            disabled={pending}
-            onPress={handleSignOut}
-            style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
-            <ThemedText type="smallBold">Sign out</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              This device only
-            </ThemedText>
-          </Pressable>
+          <SettingsGroup title="Appearance" icon="sun">
+            <AppearanceSettings />
+          </SettingsGroup>
 
-          <Pressable
-            role="button"
-            accessibilityState={{ disabled: pending }}
-            disabled={pending}
-            onPress={handleSignOutEverywhere}
-            style={[styles.button, { backgroundColor: theme.backgroundElement }]}>
-            <ThemedText type="smallBold" style={{ color: theme.accent }}>
-              Sign out everywhere
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Every device, e.g. if a phone is lost
-            </ThemedText>
-          </Pressable>
-        </ThemedView>
+          <SettingsGroup title="Notifications" icon="bell">
+            <ReminderDevices />
+            <FollowUpTime />
+            <ReviewTime />
+          </SettingsGroup>
+
+          <SettingsGroup title="Planning" icon="calendar">
+            <WorkHours />
+            <ResearchArea />
+          </SettingsGroup>
+
+          <SettingsGroup title="Connections" icon="link">
+            <WisprConnection result={wispr} onResultShown={clearWisprResult} />
+            <ConnectedTools />
+          </SettingsGroup>
+
+          <SettingsGroup title="Kairos" icon="layers">
+            <LinkRow icon="sprout" title="Habits" hint="Check-ins, streaks and reminders" onPress={() => router.push('/habits' as never)} />
+            <LinkRow icon="users" title="Meetings" hint="Read from Wispr Flow, and the tasks made from them" onPress={() => router.push('/meeting-notes')} />
+            <LinkRow icon="sparkles" title="AI activity" hint="What the AI and your tools changed, with Undo" onPress={() => router.push('/ai-activity')} />
+          </SettingsGroup>
+
+          <SettingsGroup title="System" icon="activity">
+            <ScheduledJobs />
+            <StorageUsage />
+          </SettingsGroup>
+
+          <SettingsGroup title="Security" icon="lock">
+            {canLock ? <LinkRow icon="lock" title="Lock now" hint="Face ID unlocks it again" disabled={pending} onPress={lockNow} /> : null}
+            {canLock ? (
+              <LinkRow icon="x" title="Turn off Face ID lock" hint="This device; Kairos offers it again next time you open it" disabled={pending} onPress={turnOff} />
+            ) : null}
+            <LinkRow icon="logout" title="Sign out" hint="This device only" disabled={pending} onPress={handleSignOut} />
+            <LinkRow icon="alert" title="Sign out everywhere" hint="Every device, e.g. if a phone is lost" tone="danger" disabled={pending} onPress={handleSignOutEverywhere} />
+          </SettingsGroup>
+
+          <BuildVersion style={styles.version} />
         </ScrollView>
       </SafeAreaView>
     </ThemedView>
+  );
+}
+
+/** A settings row that opens a screen or runs an action. */
+function LinkRow({
+  icon,
+  title,
+  hint,
+  onPress,
+  disabled = false,
+  tone,
+}: {
+  icon: IconName;
+  title: string;
+  hint: string;
+  onPress: () => void;
+  disabled?: boolean;
+  tone?: 'danger';
+}) {
+  const theme = useTheme();
+  const fg = tone === 'danger' ? theme.danger : theme.text;
+  return (
+    <Pressable
+      role="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={(state) => [
+        styles.row,
+        { backgroundColor: (state as { hovered?: boolean }).hovered || state.pressed ? theme.backgroundSelected : theme.backgroundElement, opacity: disabled ? 0.5 : 1 },
+        webOnly<ViewStyle>({ cursor: 'pointer', transition: 'background-color 120ms ease' }),
+      ]}>
+      <View style={[styles.rowIcon, { backgroundColor: tone === 'danger' ? theme.dangerSoft : theme.backgroundSelected }]}>
+        <Icon name={icon} size={16} color={tone === 'danger' ? theme.danger : theme.textSecondary} />
+      </View>
+      <View style={styles.flex}>
+        <ThemedText type="smallBold" style={{ color: fg }}>
+          {title}
+        </ThemedText>
+        <ThemedText type="caption" themeColor="textSecondary">
+          {hint}
+        </ThemedText>
+      </View>
+      <Icon name="chevronRight" size={16} color={theme.textTertiary} />
+    </Pressable>
   );
 }
 
@@ -236,22 +242,43 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     maxWidth: MaxContentWidth,
-    paddingHorizontal: Spacing.three,
   },
   content: {
-    paddingTop: Spacing.four,
-    paddingBottom: Spacing.four,
+    paddingHorizontal: Spacing.three + Spacing.one,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.six,
     gap: Spacing.four,
   },
-  header: {
-    gap: Spacing.half,
+  flex: {
+    flex: 1,
   },
-  actions: {
-    gap: Spacing.two,
+  profile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three - 4,
   },
-  button: {
-    gap: Spacing.half,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three - 4,
+    paddingVertical: Spacing.three - 4,
+    paddingHorizontal: Spacing.three,
+  },
+  rowIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: Radius.sm + 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  version: {
+    textAlign: 'center',
   },
 });

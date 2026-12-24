@@ -1,19 +1,23 @@
-import { router } from 'expo-router';
-import { type ComponentRef, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { type ComponentRef, useCallback, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 
+import { IconButton } from '@/components/button';
 import { CapturePreview } from '@/components/capture-preview';
+import { Icon, type IconName } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useAiPreview } from '@/hooks/use-ai-preview';
 import { usePhotoCapture } from '@/hooks/use-attachments';
 import { useTasks } from '@/hooks/use-tasks';
-import { useTheme } from '@/hooks/use-theme';
+import { useShadows, useTheme } from '@/hooks/use-theme';
 import { declinedFields, previewChips, previewRequest } from '@/lib/ai-preview';
 import type { PickedAsset } from '@/lib/attachment-prepare';
-import { type Ignore, parseCapture } from '@/lib/capture-parser';
+import { type Ignore, parseCapture, type TokenKind } from '@/lib/capture-parser';
+import { subscribeCapture } from '@/lib/command-bus';
 import { CameraDeniedError, pickPhoto, takePhoto } from '@/lib/pick-photo';
+import { webOnly } from '@/lib/web-style';
 
 // Keep the field focused after Enter, for rapid multi-capture. react-native-web reads
 // blurOnSubmit; native reads submitBehavior.
@@ -39,6 +43,8 @@ export function CaptureBar({
   projectId?: string | null;
 }) {
   const theme = useTheme();
+  const shadows = useShadows();
+  const [focused, setFocused] = useState(false);
   const { capture, lists, tags, syncState } = useTasks();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [text, setText] = useState('');
@@ -60,6 +66,18 @@ export function CaptureBar({
   );
   const ai = useAiPreview(request, syncState !== 'offline');
   const aiChips = previewChips(ai.preview, removed, request);
+
+  // The "n" shortcut and the command palette's "Add as a task" reach the capture bar in front.
+  useFocusEffect(
+    useCallback(
+      () =>
+        subscribeCapture((next) => {
+          if (next !== null) setText(next);
+          setTimeout(() => input.current?.focus(), 30);
+        }),
+      [],
+    ),
+  );
 
   async function submit() {
     if (!text.trim() || saving) {
@@ -112,13 +130,18 @@ export function CaptureBar({
     }
   }
 
+  const hasText = text.trim().length > 0;
+
   return (
-    <View style={[styles.wrap, { borderTopColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+    <View style={styles.wrap}>
       {preview && preview.tokens.length > 0 ? (
         <View style={styles.chips} accessibilityLabel="Understood">
           {preview.tokens.map((token) => (
-            <View key={`${token.kind}-${token.start}`} style={[styles.chip, { backgroundColor: theme.backgroundSelected }]}>
-              <ThemedText type="small">{token.label}</ThemedText>
+            <View key={`${token.kind}-${token.start}`} style={[styles.chip, { backgroundColor: theme.accentSoft }]}>
+              <Icon name={TOKEN_ICON[token.kind]} size={13} color={theme.accent} />
+              <ThemedText type="caption" style={{ color: theme.accent }}>
+                {token.label}
+              </ThemedText>
               <Pressable
                 role="button"
                 accessibilityLabel={`Keep "${token.text}" as typed`}
@@ -129,9 +152,7 @@ export function CaptureBar({
                   setIgnored((current) => [...current, ignore]);
                   input.current?.focus();
                 }}>
-                <ThemedText type="smallBold" themeColor="textSecondary">
-                  ×
-                </ThemedText>
+                <Icon name="x" size={13} color={theme.accent} />
               </Pressable>
             </View>
           ))}
@@ -147,7 +168,7 @@ export function CaptureBar({
         }}
       />
       {error ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       ) : null}
@@ -156,69 +177,110 @@ export function CaptureBar({
           {notice}
         </ThemedText>
       ) : null}
-      <ThemedTextInput
-        ref={input}
-        value={text}
-        onChangeText={(next) => {
-          setText(next);
-          setNotice(null);
-          if (!next.trim()) {
-            setIgnored([]);
-            setRemoved([]);
-          }
-        }}
-        onSubmitEditing={submit}
-        placeholder="Add a task — e.g. dentist tomorrow 3pm !!!"
-        accessibilityLabel="Capture a task"
-        returnKeyType="done"
-        enterKeyHint="done"
-        autoCapitalize="sentences"
-        autoCorrect
-        {...keepFocusOnSubmit}
-      />
-      <View style={styles.alts}>
+      <View
+        style={[
+          styles.composer,
+          {
+            backgroundColor: theme.backgroundElement,
+            borderColor: focused ? theme.accent : theme.border,
+            boxShadow: focused ? `${shadows.focus}, ${shadows.card}` : shadows.card,
+          },
+        ]}>
+        <Icon name="sparkles" size={18} color={focused || hasText ? theme.accent : theme.textTertiary} />
+        <ThemedTextInput
+          ref={input}
+          bare
+          style={styles.input}
+          value={text}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onChangeText={(next) => {
+            setText(next);
+            setNotice(null);
+            if (!next.trim()) {
+              setIgnored([]);
+              setRemoved([]);
+            }
+          }}
+          onSubmitEditing={submit}
+          placeholder="Add a task — dentist tomorrow 3pm !!!"
+          accessibilityLabel="Capture a task"
+          returnKeyType="done"
+          enterKeyHint="done"
+          autoCapitalize="sentences"
+          autoCorrect
+          {...keepFocusOnSubmit}
+        />
         {text === '' ? (
-          <Pressable
+          <IconButton
+            icon="notes"
+            size="sm"
             role="link"
+            accessibilityLabel="From meeting notes"
             accessibilityHint="Paste a meeting's notes and get its action items as tasks"
-            onPress={() => router.push('/meeting-notes/new')}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              From meeting notes
-            </ThemedText>
-          </Pressable>
+            onPress={() => router.push('/meeting-notes/new')}
+          />
         ) : null}
-        <Pressable
-          role="button"
+        <IconButton
+          icon="image"
+          size="sm"
           disabled={saving}
+          accessibilityLabel="Add photo"
           accessibilityHint={text.trim() ? 'Capture a photo with what you typed as its note' : 'Capture a photo or screenshot as a task'}
-          onPress={() => void addPhoto(pickPhoto)}>
-          <ThemedText type="small" style={{ color: theme.accent }}>
-            Add photo
-          </ThemedText>
-        </Pressable>
+          onPress={() => void addPhoto(pickPhoto)}
+        />
         {Platform.OS !== 'web' ? (
-          <Pressable role="button" disabled={saving} accessibilityHint="Take a photo and capture it as a task" onPress={() => void addPhoto(takePhoto)}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              Take photo
-            </ThemedText>
-          </Pressable>
+          <IconButton
+            icon="camera"
+            size="sm"
+            disabled={saving}
+            accessibilityLabel="Take photo"
+            accessibilityHint="Take a photo and capture it as a task"
+            onPress={() => void addPhoto(takePhoto)}
+          />
+        ) : null}
+        {hasText ? (
+          <IconButton icon="arrowUp" size="sm" variant="primary" disabled={saving} accessibilityLabel="Save task" onPress={() => void submit()} />
         ) : null}
       </View>
     </View>
   );
 }
 
+/** Icons for the parsed parts of a capture (dates, priority, list, tag…). */
+const TOKEN_ICON: Record<TokenKind, IconName> = {
+  date: 'calendar',
+  time: 'clock',
+  priority: 'flag',
+  list: 'list',
+  tag: 'hash',
+  repeat: 'repeat',
+  reminder: 'bell',
+  waiting: 'hourglass',
+};
+
 const styles = StyleSheet.create({
   wrap: {
     gap: Spacing.two,
     paddingTop: Spacing.two,
-    paddingBottom: Spacing.two,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingBottom: Spacing.two + 2,
   },
-  alts: {
+  composer: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.three,
+    alignItems: 'center',
+    gap: Spacing.one,
+    minHeight: 54,
+    paddingLeft: Spacing.three,
+    paddingRight: Spacing.two,
+    borderRadius: Radius.xl,
+    borderWidth: 1,
+    ...webOnly<ViewStyle>({ transitionProperty: 'border-color, box-shadow', transitionDuration: '160ms' }),
+  },
+  input: {
+    flex: 1,
+    paddingVertical: Spacing.three,
+    paddingLeft: Spacing.two,
+    fontSize: 16,
   },
   chips: {
     flexDirection: 'row',
@@ -228,9 +290,9 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.two + Spacing.one,
-    borderRadius: 999,
+    gap: 5,
+    paddingVertical: 4,
+    paddingHorizontal: Spacing.two + 2,
+    borderRadius: Radius.pill,
   },
 });

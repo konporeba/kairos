@@ -3,6 +3,11 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/button';
+import { Icon } from '@/components/icon';
+import { Pill, QuadrantBadge } from '@/components/pill';
+import { EmptyState } from '@/components/section-header';
+import { TaskGroup } from '@/components/task-group';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -44,24 +49,27 @@ export function WeeklyReviewWins({ figures, live, asOf }: { figures: WeekFigures
   return (
     <View style={styles.wrap}>
       {figures.projectsDone.length > 0 ? (
-        <ThemedText type="smallBold">Finished: {figures.projectsDone.map((p) => p.name).join(', ')}</ThemedText>
+        <View style={[styles.projects, { backgroundColor: theme.accentSoft }]}>
+          <Icon name="flag" size={18} color="accent" />
+          <ThemedText type="smallBold" style={styles.grow}>
+            Finished {figures.projectsDone.length === 1 ? 'a project' : `${figures.projectsDone.length} projects`}: {figures.projectsDone.map((p) => p.name).join(', ')}
+          </ThemedText>
+        </View>
       ) : null}
       {shown.length === 0 ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          Nothing done this week.
-        </ThemedText>
+        <EmptyState icon="sprout" title="Nothing done this week" hint="A fresh start: next week's plan is two steps away." />
       ) : (
-        shown.map((win) => <WinRow key={win.taskId} win={win} />)
+        <TaskGroup>
+          {shown.map((win, i) => (
+            <WinRow key={win.taskId} win={win} last={i === shown.length - 1} />
+          ))}
+        </TaskGroup>
       )}
       {more > 0 && all === null ? (
-        <Pressable role="button" hitSlop={6} disabled={loading} onPress={() => void expand()}>
-          <ThemedText type="small" style={{ color: loading ? theme.textSecondary : theme.accent }}>
-            {loading ? 'Loading…' : `and ${more} more`}
-          </ThemedText>
-        </Pressable>
+        <Button label={loading ? 'Loading…' : `Show ${more} more`} iconRight="chevronDown" size="sm" variant="ghost" disabled={loading} onPress={() => void expand()} style={{ alignSelf: 'flex-start' }} />
       ) : null}
       {problem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {problem}
         </ThemedText>
       ) : null}
@@ -74,37 +82,32 @@ export function WeeklyReviewWins({ figures, live, asOf }: { figures: WeekFigures
   );
 }
 
-function WinRow({ win }: { win: WinFigure }) {
+function WinRow({ win, last }: { win: WinFigure; last: boolean }) {
   const theme = useTheme();
   const { taskById } = useTasks();
   // Done tasks stay on the device for 7 days; an older one is shown but cannot be opened here.
   const onDevice = taskById.has(win.taskId);
   const body = (
     <>
-      <ThemedText type="small">✓ {win.title}</ThemedText>
+      <View style={[styles.tick, { backgroundColor: theme.accent }]}>
+        <Icon name="check" size={13} color="onAccent" />
+      </View>
+      <ThemedText style={styles.grow}>{win.title}</ThemedText>
       <View style={styles.chips}>
-        {win.quadrant <= 3 ? (
-          <ThemedText type="small" style={[styles.chip, { backgroundColor: theme.backgroundSelected }]}>
-            Q{win.quadrant}
-          </ThemedText>
-        ) : null}
-        {win.keptPromise ? (
-          <ThemedText type="small" style={[styles.chip, { backgroundColor: theme.backgroundSelected }]}>
-            kept promise
-          </ThemedText>
-        ) : null}
+        {win.keptPromise ? <Pill label="Kept promise" icon="flag" tone="accent" /> : null}
+        {win.quadrant <= 3 ? <QuadrantBadge quadrant={win.quadrant as 1 | 2 | 3} /> : null}
       </View>
     </>
   );
   return onDevice ? (
     <Pressable
       role="link"
-      style={[styles.win, { borderBottomColor: theme.backgroundSelected }]}
+      style={[styles.win, { borderBottomColor: last ? 'transparent' : theme.border }]}
       onPress={() => router.push({ pathname: '/task/[id]', params: { id: win.taskId } })}>
       {body}
     </Pressable>
   ) : (
-    <View style={[styles.win, { borderBottomColor: theme.backgroundSelected }]}>{body}</View>
+    <View style={[styles.win, { borderBottomColor: last ? 'transparent' : theme.border }]}>{body}</View>
   );
 }
 
@@ -114,21 +117,31 @@ const styles = StyleSheet.create({
   },
   win: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: Spacing.two,
-    paddingVertical: Spacing.two,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: Spacing.three,
+    paddingHorizontal: 2,
+    borderBottomWidth: 1,
+  },
+  tick: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  grow: {
+    flex: 1,
+  },
+  projects: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: 18,
   },
   chips: {
     flexDirection: 'row',
     gap: Spacing.one,
-  },
-  chip: {
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.half,
-    borderRadius: 999,
-    overflow: 'hidden',
   },
 });

@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
+import { NoticeCard } from '@/components/notice-card';
+import { QuadrantBadge } from '@/components/pill';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -45,82 +47,79 @@ export function OverloadBanner({ day, week }: Overload<PendingTask>) {
   }
 
   return (
-    <ThemedView type="backgroundElement" style={[styles.card, { borderColor: theme.accent }]}>
-      {/* Only the headline is announced; the suggestions change with every Defer. */}
-      <View accessibilityRole="alert" style={styles.headline}>
-        {day ? <ThemedText type="smallBold">Today is over by {formatMinutes(day.overMinutes)}</ThemedText> : null}
-        {week ? (
-          <ThemedText type="smallBold">
-            Next 7 days: {formatMinutes(week.dueMinutes)} due by {dayLabel(week.day)}, {formatMinutes(week.freeMinutes)}{' '}
-            free until then
-          </ThemedText>
-        ) : null}
-      </View>
-      {suggestions.length > 0 ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          To make it fit, defer:
-        </ThemedText>
-      ) : (
-        <ThemedText type="small" themeColor="textSecondary">
-          Nothing to suggest: what&apos;s left is urgent and important, or set at a time.
-        </ThemedText>
-      )}
-      {suggestions.map((s) => (
-        <View key={s.task.id} style={styles.row}>
-          <ThemedText type="small" style={styles.title} numberOfLines={2}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Q{quadrantOf(s.task, now).quadrant}{' '}
+    <NoticeCard
+      icon="layers"
+      tone="warning"
+      // Only the headline is announced; the suggestions change with every Defer.
+      title={
+        <View accessibilityRole="alert" style={styles.headline}>
+          {day ? <ThemedText type="smallBold">Today is over by {formatMinutes(day.overMinutes)}</ThemedText> : null}
+          {week ? (
+            <ThemedText type={day ? 'small' : 'smallBold'} themeColor={day ? 'textSecondary' : undefined}>
+              Next 7 days: {formatMinutes(week.dueMinutes)} due by {dayLabel(week.day)}, {formatMinutes(week.freeMinutes)} free until then
             </ThemedText>
-            {s.task.title}
-          </ThemedText>
-          <Pressable
-            role="button"
-            accessibilityLabel={`Defer "${s.task.title}" to ${dayLabel(s.to)}`}
-            onPress={() => void defer(s)}>
-            <ThemedText type="smallBold" style={{ color: theme.accent }}>
-              Defer to {dayLabel(s.to)}
-            </ThemedText>
-          </Pressable>
-          {s.deleteHint ? (
-            <Pressable
-              role="button"
-              accessibilityLabel={`Open "${s.task.title}" to delete it`}
-              onPress={() => router.push({ pathname: '/task/[id]', params: { id: s.task.id } })}>
-              <ThemedText type="small" style={{ color: theme.accent }}>
-                or delete it?
-              </ThemedText>
-            </Pressable>
           ) : null}
+        </View>
+      }
+      body={suggestions.length > 0 ? 'To make it fit, defer:' : "Nothing to suggest: what's left is urgent and important, or set at a time."}>
+      {suggestions.map((s) => (
+        <View key={s.task.id} style={[styles.row, { borderTopColor: theme.border }]}>
+          <View style={styles.title}>
+            <QuadrantBadge quadrant={quadrantOf(s.task, now).quadrant} />
+            <ThemedText type="small" style={styles.flex} numberOfLines={2}>
+              {s.task.title}
+            </ThemedText>
+          </View>
+          <View style={styles.buttons}>
+            <Button
+              label={`Defer to ${dayLabel(s.to)}`}
+              icon="redo"
+              size="sm"
+              variant="soft"
+              accessibilityLabel={`Defer "${s.task.title}" to ${dayLabel(s.to)}`}
+              onPress={() => void defer(s)}
+            />
+            {s.deleteHint ? (
+              <Button
+                label="or delete it?"
+                size="sm"
+                variant="ghost"
+                accessibilityLabel={`Open "${s.task.title}" to delete it`}
+                onPress={() => router.push({ pathname: '/task/[id]', params: { id: s.task.id } })}
+              />
+            ) : null}
+          </View>
         </View>
       ))}
       {problem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {problem}
         </ThemedText>
       ) : null}
-    </ThemedView>
+    </NoticeCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: Spacing.one,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-    borderWidth: 1,
-  },
   headline: {
-    gap: Spacing.one,
+    gap: 2,
   },
   row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    columnGap: Spacing.two,
+    gap: Spacing.two,
+    paddingTop: Spacing.three - 4,
+    borderTopWidth: 1,
   },
   title: {
-    flexShrink: 1,
-    flexGrow: 1,
-    flexBasis: '50%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  flex: {
+    flex: 1,
+  },
+  buttons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
   },
 });

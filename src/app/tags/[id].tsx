@@ -8,8 +8,11 @@ import { TaskRow } from '@/components/task-row';
 import { TaskScreen } from '@/components/task-screen';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
-import { ThemedView } from '@/components/themed-view';
 import { showUndo } from '@/components/undo-toast';
+import { Button } from '@/components/button';
+import { BackButton, ScreenTitle } from '@/components/screen-header';
+import { EmptyState, SectionHeader } from '@/components/section-header';
+import { TaskGroup } from '@/components/task-group';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -72,14 +75,14 @@ function TagEditor({ tag, onDone }: { tag: Tag; onDone: () => void }) {
         ))}
       </View>
       {error ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       ) : null}
       <View style={choiceStyles.choices}>
-        <Choice label="Save" selected onPress={() => void save()} />
-        <Choice label="Cancel" selected={false} onPress={onDone} />
-        <Choice label="Delete tag" selected={false} onPress={() => void remove()} />
+        <Button label="Save" icon="check" size="sm" variant="primary" onPress={() => void save()} />
+        <Button label="Cancel" size="sm" variant="ghost" onPress={onDone} />
+        <Button label="Delete tag" icon="trash" size="sm" variant="danger" onPress={() => void remove()} />
       </View>
     </View>
   );
@@ -87,7 +90,6 @@ function TagEditor({ tag, onDone }: { tag: Tag; onDone: () => void }) {
 
 /** One tag: its open (and recently completed) tasks; a capture here gets the tag. */
 export default function TagScreen() {
-  const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { tasks, tags, loaded } = useTasks();
   const [editing, setEditing] = useState(false);
@@ -102,55 +104,53 @@ export default function TagScreen() {
       header={
         <View style={styles.header}>
           <View style={styles.topRow}>
-            <Pressable role="link" onPress={goBack}>
-              <ThemedText type="small" style={{ color: theme.accent }}>
-                ‹ Lists
-              </ThemedText>
-            </Pressable>
+            <BackButton label="Back to Lists" onPress={goBack} />
             {tag && !editing ? (
-              <Pressable role="button" onPress={() => setEditing(true)}>
-                <ThemedText type="small" style={{ color: theme.accent }}>
-                  Edit
-                </ThemedText>
-              </Pressable>
+              <Button label="Edit" size="sm" variant="ghost" icon="pencil" onPress={() => setEditing(true)} />
             ) : null}
           </View>
           <View style={styles.titleRow}>
             {tag?.colour ? <View style={[styles.dot, { backgroundColor: TAG_SWATCH[tag.colour] }]} /> : null}
-            <ThemedText type="subtitle">{tag ? `#${tag.name}` : 'Tag'}</ThemedText>
+            <ScreenTitle kicker="Tag" title={tag ? `#${tag.name}` : 'Tag'} />
           </View>
           {tag && editing ? <TagEditor key={tag.id} tag={tag} onDone={() => setEditing(false)} /> : null}
         </View>
       }>
       {loaded && !tag ? (
-        <ThemedView type="backgroundElement" style={styles.empty}>
-          <ThemedText type="smallBold">Tag not found</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            It may have been deleted on another device.
-          </ThemedText>
-        </ThemedView>
+        <EmptyState icon="search" title="Tag not found" hint="It may have been deleted on another device." />
       ) : (
         <>
-          {open.map((task) => (
-            <TaskRow key={task.id} task={task} now={now} />
-          ))}
-          {loaded && open.length === 0 ? (
-            <ThemedView type="backgroundElement" style={styles.empty}>
-              <ThemedText type="smallBold">No open tasks</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Type below to capture a task with this tag.
-              </ThemedText>
-            </ThemedView>
-          ) : null}
-          {completed.length > 0 ? (
-            <ThemedView style={styles.section}>
-              <ThemedText type="smallBold" themeColor="textSecondary">
-                Completed in the last 7 days
-              </ThemedText>
-              {completed.map((task) => (
+          {open.length > 0 ? (
+            <TaskGroup>
+              {open.map((task) => (
                 <TaskRow key={task.id} task={task} now={now} />
               ))}
-            </ThemedView>
+            </TaskGroup>
+          ) : null}
+          {loaded && open.length === 0 ? (
+            <EmptyState icon="checkCircle" title="No open tasks" hint="Type below to capture a task with this tag." />
+          ) : null}
+          {completed.length > 0 ? (
+            <View style={styles.section}>
+              <SectionHeader
+                title="Completed"
+                icon="checkCircle"
+                tone="accent"
+                count={completed.length}
+                right={
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Last 7 days
+                  </ThemedText>
+                }
+              />
+              {completed.length > 0 ? (
+                <TaskGroup>
+                  {completed.map((task) => (
+                    <TaskRow key={task.id} task={task} now={now} />
+                  ))}
+                </TaskGroup>
+              ) : null}
+            </View>
           ) : null}
         </>
       )}

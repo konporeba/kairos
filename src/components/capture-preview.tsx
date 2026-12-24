@@ -1,13 +1,14 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { PreviewChip } from '@/lib/ai-preview';
 
 /**
  * The AI's live guess under the capture bar: one chip per list, tag or priority it would set.
- * Chips it is less sure of (it would only suggest them) are dimmed. Tapping a chip's × removes
+ * Chips it is less sure of (it would only suggest them) are dashed. Tapping a chip's × removes
  * it: saved with the task as the owner's choice, so the AI leaves that field alone.
  */
 export function CapturePreview({
@@ -39,25 +40,27 @@ export function CapturePreview({
 
   return (
     <View style={styles.chips} accessibilityLabel="AI suggestions for this task">
-      <ThemedText type="small" themeColor="textSecondary">
-        AI
-      </ThemedText>
+      <View style={styles.ai}>
+        <Icon name="sparkles" size={13} color={theme.accent} />
+        <ThemedText type="kicker">AI</ThemedText>
+      </View>
       {chips.map((chip) => (
         <View
           key={chip.key}
           style={[
             styles.chip,
-            { borderColor: theme.accent, opacity: chip.kind === 'applied' ? 1 : 0.6 },
+            chip.kind === 'applied'
+              ? { backgroundColor: theme.q2Soft, borderColor: 'transparent' }
+              : { borderColor: theme.q2, borderStyle: 'dashed' },
           ]}>
           <ThemedText
-            type="small"
+            type="caption"
+            style={{ color: theme.q2 }}
             accessibilityLabel={`${label(chip)}, ${chip.kind === 'applied' ? 'the AI will set it' : 'the AI will suggest it'}`}>
             {label(chip)}
           </ThemedText>
           <Pressable role="button" accessibilityLabel={`Don't let the AI set ${label(chip)}`} hitSlop={8} onPress={() => onRemove(chip.key)}>
-            <ThemedText type="smallBold" themeColor="textSecondary">
-              ×
-            </ThemedText>
+            <Icon name="x" size={13} color={theme.q2} />
           </Pressable>
         </View>
       ))}
@@ -72,13 +75,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
   },
+  ai: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.two + Spacing.one,
-    borderRadius: 999,
+    gap: 5,
+    paddingVertical: 3,
+    paddingHorizontal: Spacing.two + 2,
+    borderRadius: Radius.pill,
     borderWidth: 1,
   },
 });

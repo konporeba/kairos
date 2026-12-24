@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, Platform, Pressable, StyleSheet } from 'react-native';
+import { Alert, AppState, Platform, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { type AgentTool, disconnectAgentTool, listAgentTools, mcpUrl, toolStatus } from '@/lib/agent-tools';
@@ -58,7 +59,7 @@ export function ConnectedTools() {
   }
 
   return (
-    <ThemedView style={styles.section}>
+    <ThemedView style={[styles.section, { backgroundColor: theme.backgroundElement }]}>
       <ThemedText type="smallBold">Connected AI tools</ThemedText>
       <ThemedView type="backgroundElement" style={styles.card}>
         <ThemedText type="small" themeColor="textSecondary">
@@ -80,15 +81,14 @@ export function ConnectedTools() {
                   {toolStatus(tool)}
                 </ThemedText>
               </ThemedView>
-              <Pressable
-                role="button"
+              <Button
+                label={busy === tool.clientId ? 'Disconnecting…' : 'Disconnect'}
+                size="sm"
+                variant="secondary"
                 accessibilityLabel={`Disconnect ${tool.name}`}
-                accessibilityState={{ disabled: busy !== null }}
                 disabled={busy !== null}
                 onPress={() => void disconnect(tool)}
-                style={[styles.button, { backgroundColor: theme.background }]}>
-                <ThemedText type="small">{busy === tool.clientId ? 'Disconnecting…' : 'Disconnect'}</ThemedText>
-              </Pressable>
+              />
             </ThemedView>
           ))
         )}
@@ -97,27 +97,26 @@ export function ConnectedTools() {
             {message}
           </ThemedText>
         ) : null}
-        <Pressable role="button" onPress={() => void copyUrl()}>
-          <ThemedText type="small">
-            To connect a tool, add this MCP server address in it:{' '}
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              Copy address
-            </ThemedText>
-          </ThemedText>
-        </Pressable>
+        <ThemedText type="small" themeColor="textSecondary">
+          To connect a tool, add this MCP server address in it.
+        </ThemedText>
+        <Button label="Copy address" icon="copy" size="sm" variant="soft" onPress={() => void copyUrl()} style={styles.copy} />
       </ThemedView>
     </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
+  copy: {
+    alignSelf: 'flex-start',
+  },
   section: {
     gap: Spacing.two,
+    padding: Spacing.three,
   },
   card: {
     gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
+    paddingVertical: Spacing.two,
   },
   row: {
     flexDirection: 'row',

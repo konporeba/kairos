@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { TaskRow } from '@/components/task-row';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
-import { Spacing } from '@/constants/theme';
+import { FieldGroup } from '@/components/field-group';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import type { PendingTask } from '@/lib/tasks';
@@ -40,14 +40,17 @@ export function TaskSubtasks({ task, listId }: { task: PendingTask; listId: stri
   }
 
   return (
-    <View style={styles.section}>
-      <ThemedText type="smallBold">
-        Subtasks
-        {children.length > 0 ? ` · ${children.filter((t) => t.completedAt !== null).length}/${children.length}` : ''}
-      </ThemedText>
-      {children.map((child) => (
-        <TaskRow key={child.id} task={child} now={now} hideParent />
-      ))}
+    <FieldGroup
+      title="Subtasks"
+      icon="subtask"
+      count={children.length > 0 ? `${children.filter((t) => t.completedAt !== null).length}/${children.length}` : undefined}>
+      {children.length > 0 ? (
+        <View>
+          {children.map((child, i) => (
+            <TaskRow key={child.id} task={child} now={now} hideParent bare={i === children.length - 1} />
+          ))}
+        </View>
+      ) : null}
       <ThemedTextInput
         value={draft}
         onChangeText={setDraft}
@@ -56,16 +59,10 @@ export function TaskSubtasks({ task, listId }: { task: PendingTask; listId: stri
         accessibilityLabel="Add a subtask"
       />
       {error ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       ) : null}
-    </View>
+    </FieldGroup>
   );
 }
-
-const styles = StyleSheet.create({
-  section: {
-    gap: Spacing.two,
-  },
-});

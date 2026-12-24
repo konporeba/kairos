@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Choice, choiceStyles } from '@/components/choice';
 import { TaskRow } from '@/components/task-row';
@@ -9,6 +9,10 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { ThemedView } from '@/components/themed-view';
 import { showUndo } from '@/components/undo-toast';
+import { Button } from '@/components/button';
+import { BackButton, ScreenTitle } from '@/components/screen-header';
+import { EmptyState, SectionHeader } from '@/components/section-header';
+import { TaskGroup } from '@/components/task-group';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -66,14 +70,14 @@ function ListEditor({ list, onDone }: { list: List; onDone: () => void }) {
         ))}
       </View>
       {error ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       ) : null}
       <View style={choiceStyles.choices}>
-        <Choice label="Save" selected onPress={() => void save()} />
-        <Choice label="Cancel" selected={false} onPress={onDone} />
-        <Choice label="Delete list" selected={false} onPress={() => void remove()} />
+        <Button label="Save" icon="check" size="sm" variant="primary" onPress={() => void save()} />
+        <Button label="Cancel" size="sm" variant="ghost" onPress={onDone} />
+        <Button label="Delete list" icon="trash" size="sm" variant="danger" onPress={() => void remove()} />
       </View>
     </View>
   );
@@ -85,8 +89,8 @@ function ListEditor({ list, onDone }: { list: List; onDone: () => void }) {
  * Each change is logged on the AI activity screen and can be undone.
  */
 function SortList({ taskIds }: { taskIds: string[] }) {
-  const theme = useTheme();
   const { sortWithAi } = useTasks();
+  const theme = useTheme();
   const [stage, setStage] = useState<'idle' | 'confirm' | 'sorting'>('idle');
   const [note, setNote] = useState<string | null>(null);
   const n = taskIds.length;
@@ -109,19 +113,26 @@ function SortList({ taskIds }: { taskIds: string[] }) {
   return (
     <View style={styles.editor}>
       {stage === 'confirm' ? (
-        <View style={choiceStyles.choices}>
+        <View style={[styles.confirm, { backgroundColor: theme.accentSoft }]}>
           <ThemedText type="small">
             Sort {n} open {n === 1 ? 'task' : 'tasks'} with AI? Fields you set stay as they are.
           </ThemedText>
-          <Choice label="Sort" selected onPress={() => void run()} />
-          <Choice label="Cancel" selected={false} onPress={() => setStage('idle')} />
+          <View style={styles.confirmRow}>
+            <Button label="Sort" size="sm" variant="primary" icon="sparkles" onPress={() => void run()} />
+            <Button label="Cancel" size="sm" variant="ghost" onPress={() => setStage('idle')} />
+          </View>
         </View>
       ) : (
-        <Pressable role="button" disabled={stage === 'sorting'} onPress={() => setStage('confirm')}>
-          <ThemedText type="small" style={{ color: theme.accent }}>
-            {stage === 'sorting' ? 'Sorting…' : 'Sort with AI'}
-          </ThemedText>
-        </Pressable>
+        <Button
+          label={stage === 'sorting' ? 'Sorting…' : 'Sort with AI'}
+          size="sm"
+          variant="soft"
+          icon="sparkles"
+          busy={stage === 'sorting'}
+          disabled={stage === 'sorting'}
+          onPress={() => setStage('confirm')}
+          style={styles.sortButton}
+        />
       )}
       {note ? (
         <ThemedText type="small" role="status" themeColor="textSecondary">
@@ -134,7 +145,6 @@ function SortList({ taskIds }: { taskIds: string[] }) {
 
 /** One list (or "all" / "inbox"): its tasks, capturing into it. */
 export default function ListScreen() {
-  const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { tasks, lists, loaded } = useTasks();
   const [editing, setEditing] = useState(false);
@@ -152,36 +162,27 @@ export default function ListScreen() {
       header={
         <View style={styles.header}>
           <View style={styles.topRow}>
-            <Pressable role="link" onPress={goBack}>
-              <ThemedText type="small" style={{ color: theme.accent }}>
-                ‹ Lists
-              </ThemedText>
-            </Pressable>
+            <BackButton label="Back to Lists" onPress={goBack} />
             {list && !editing ? (
-              <Pressable role="button" onPress={() => setEditing(true)}>
-                <ThemedText type="small" style={{ color: theme.accent }}>
-                  Edit
-                </ThemedText>
-              </Pressable>
+              <Button label="Edit" size="sm" variant="ghost" icon="pencil" onPress={() => setEditing(true)} />
             ) : null}
           </View>
-          <ThemedText type="subtitle">{title}</ThemedText>
+          <ScreenTitle kicker="List" title={title} />
           {list && editing ? <ListEditor key={list.id} list={list} onDone={() => setEditing(false)} /> : null}
           {id !== 'all' && !editing && !missing ? <SortList taskIds={open.map((t) => t.id)} /> : null}
         </View>
       }>
       {missing ? (
-        <ThemedView type="backgroundElement" style={styles.empty}>
-          <ThemedText type="smallBold">List not found</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            It may have been deleted on another device.
-          </ThemedText>
-        </ThemedView>
+        <EmptyState icon="search" title="List not found" hint="It may have been deleted on another device." />
       ) : (
         <>
-          {open.map((task) => (
-            <TaskRow key={task.id} task={task} now={now} />
-          ))}
+          {open.length > 0 ? (
+            <TaskGroup>
+              {open.map((task) => (
+                <TaskRow key={task.id} task={task} now={now} />
+              ))}
+            </TaskGroup>
+          ) : null}
           {loaded && open.length === 0 ? (
             <ThemedView type="backgroundElement" style={styles.empty}>
               <ThemedText type="smallBold">No open tasks</ThemedText>
@@ -191,14 +192,26 @@ export default function ListScreen() {
             </ThemedView>
           ) : null}
           {completed.length > 0 ? (
-            <ThemedView style={styles.section}>
-              <ThemedText type="smallBold" themeColor="textSecondary">
-                Completed in the last 7 days
-              </ThemedText>
-              {completed.map((task) => (
-                <TaskRow key={task.id} task={task} now={now} />
-              ))}
-            </ThemedView>
+            <View style={styles.section}>
+              <SectionHeader
+                title="Completed"
+                icon="checkCircle"
+                tone="accent"
+                count={completed.length}
+                right={
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Last 7 days
+                  </ThemedText>
+                }
+              />
+              {completed.length > 0 ? (
+                <TaskGroup>
+                  {completed.map((task) => (
+                    <TaskRow key={task.id} task={task} now={now} />
+                  ))}
+                </TaskGroup>
+              ) : null}
+            </View>
           ) : null}
         </>
       )}
@@ -207,6 +220,18 @@ export default function ListScreen() {
 }
 
 const styles = StyleSheet.create({
+  confirm: {
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: 18,
+  },
+  confirmRow: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  sortButton: {
+    alignSelf: 'flex-start',
+  },
   header: {
     gap: Spacing.two,
   },

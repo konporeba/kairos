@@ -4,6 +4,7 @@ import { AppState, Platform, Pressable, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { disconnectWispr, fetchWisprConnection, startWisprSignIn } from '@/lib/wispr-api';
@@ -78,12 +79,12 @@ export function WisprConnection({ result, onResultShown }: Props) {
   const statusText = !loaded ? 'Checking…' : connection === undefined ? "Couldn't check the connection." : connectionText(connection, new Date());
 
   return (
-    <ThemedView style={styles.section}>
+    <ThemedView style={[styles.section, { backgroundColor: theme.backgroundElement }]}>
       <ThemedText type="smallBold">Meeting notes</ThemedText>
       <ThemedView type="backgroundElement" style={styles.row}>
         <ThemedView type="backgroundElement" style={styles.rowTop}>
           <ThemedText type="small">Wispr Flow</ThemedText>
-          <ThemedText type="smallBold" style={expired ? { color: theme.accent } : undefined}>
+          <ThemedText type="smallBold" style={expired ? { color: theme.warning } : undefined}>
             {statusText}
           </ThemedText>
         </ThemedView>
@@ -104,26 +105,10 @@ export function WisprConnection({ result, onResultShown }: Props) {
         {loaded && connection !== undefined ? (
           <ThemedView type="backgroundElement" style={styles.actions}>
             {!connection || expired ? (
-              <Pressable
-                role="button"
-                accessibilityState={{ disabled: busy }}
-                disabled={busy}
-                onPress={connect}
-                style={[styles.button, { backgroundColor: theme.background }]}>
-                <ThemedText type="smallBold" style={{ color: theme.accent }}>
-                  {expired ? 'Reconnect' : 'Connect Wispr Flow'}
-                </ThemedText>
-              </Pressable>
+              <Button label={expired ? 'Reconnect' : 'Connect Wispr Flow'} size="sm" variant="accent" icon="link" disabled={busy} onPress={connect} />
             ) : null}
             {connection ? (
-              <Pressable
-                role="button"
-                accessibilityState={{ disabled: busy }}
-                disabled={busy}
-                onPress={disconnect}
-                style={[styles.button, { backgroundColor: theme.background }]}>
-                <ThemedText type="small">Disconnect</ThemedText>
-              </Pressable>
+              <Button label="Disconnect" size="sm" variant="secondary" disabled={busy} onPress={disconnect} />
             ) : null}
           </ThemedView>
         ) : null}
@@ -135,11 +120,11 @@ export function WisprConnection({ result, onResultShown }: Props) {
 const styles = StyleSheet.create({
   section: {
     gap: Spacing.two,
+    padding: Spacing.three,
   },
   row: {
     gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
+    paddingVertical: Spacing.two,
   },
   rowTop: {
     flexDirection: 'row',

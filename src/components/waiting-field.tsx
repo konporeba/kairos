@@ -89,7 +89,7 @@ export function WaitingField({
             accessibilityLabel="Follow-up date as words"
           />
           {phraseInvalid ? (
-            <ThemedText type="small" style={{ color: theme.accent }}>
+            <ThemedText type="small" style={{ color: theme.danger }}>
               Not a date Kairos understands
             </ThemedText>
           ) : null}

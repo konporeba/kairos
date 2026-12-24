@@ -7,6 +7,12 @@ import { MeetingSuggestion } from '@/components/ai-suggestions';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { showActions, showUndo, UndoToast } from '@/components/undo-toast';
+import { Button } from '@/components/button';
+import { BackButton, ScreenTitle } from '@/components/screen-header';
+import { Backdrop } from '@/components/backdrop';
+import { SectionHeader } from '@/components/section-header';
+import { Pill } from '@/components/pill';
+import { Icon, type IconName } from '@/components/icon';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -133,11 +139,7 @@ export default function AiActivityScreen() {
             {status}
           </ThemedText>
         ) : (
-          <Pressable role="button" accessibilityLabel={`Undo ${fieldLabel(c.field)}`} onPress={() => void undo([c.id])}>
-            <ThemedText type="smallBold" style={{ color: theme.accent }}>
-              Undo
-            </ThemedText>
-          </Pressable>
+          <Button label="Undo" size="sm" variant="ghost" icon="undo" accessibilityLabel={`Undo ${fieldLabel(c.field)}`} onPress={() => void undo([c.id])} />
         )}
       </View>
     );
@@ -157,18 +159,15 @@ export default function AiActivityScreen() {
 
   return (
     <ThemedView style={styles.container}>
+      <Backdrop />
       <SafeAreaView style={styles.safeArea}>
-        <Pressable role="link" onPress={goBack}>
-          <ThemedText type="small" style={{ color: theme.accent }}>
-            ‹ Back
-          </ThemedText>
-        </Pressable>
-        <ThemedView style={styles.header}>
-          <ThemedText type="subtitle">AI activity</ThemedText>
+        <BackButton label="Back" onPress={goBack} />
+        <View style={styles.header}>
+          <ScreenTitle kicker="AI activity" title="Every AI change, undoable." marked="undoable." />
           <ThemedText type="small" themeColor="textSecondary">
             What the AI and your AI tools changed, and what the AI suggests. Undo puts a field back and keeps the AI away from it.
           </ThemedText>
-        </ThemedView>
+        </View>
 
         {note ? (
           <ThemedText type="small" role="status" themeColor="textSecondary">
@@ -177,14 +176,12 @@ export default function AiActivityScreen() {
         ) : null}
 
         <ScrollView contentContainerStyle={styles.content}>
-          <ThemedText type="smallBold">Suggestions</ThemedText>
+          <SectionHeader title="Suggestions" icon="sparkles" tone="accent" count={suggestions.length || undefined} />
           {suggestions.length === 0 ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              Nothing waiting.
-            </ThemedText>
+            <QuietLine icon="check" text="Nothing waiting for you." />
           ) : (
             suggestions.map((c) => (
-              <View key={c.id} style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+              <View key={c.id} style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
                 <Pressable role="link" onPress={() => router.push(`/task/${c.rowId}`)}>
                   <ThemedText type="smallBold">{titleOf(c)}</ThemedText>
                 </Pressable>
@@ -197,16 +194,8 @@ export default function AiActivityScreen() {
                       {c.confidence !== null ? ` (${Math.round(c.confidence * 100)}% sure)` : ''}
                     </ThemedText>
                     <View style={styles.row}>
-                      <Pressable role="button" onPress={() => void acceptSuggestion(c.id)}>
-                        <ThemedText type="smallBold" style={{ color: theme.accent }}>
-                          Accept
-                        </ThemedText>
-                      </Pressable>
-                      <Pressable role="button" onPress={() => void dismissSuggestion(c.id)}>
-                        <ThemedText type="small" themeColor="textSecondary">
-                          Dismiss
-                        </ThemedText>
-                      </Pressable>
+                      <Button label="Accept" size="sm" variant="soft" icon="check" onPress={() => void acceptSuggestion(c.id)} />
+                      <Button label="Dismiss" size="sm" variant="ghost" onPress={() => void dismissSuggestion(c.id)} />
                     </View>
                   </>
                 )}
@@ -216,11 +205,9 @@ export default function AiActivityScreen() {
 
           {merges && merges.length > 0 ? (
             <>
-              <ThemedText type="smallBold" style={styles.section}>
-                Merges
-              </ThemedText>
+              <SectionHeader title="Merges" icon="layers" count={merges.length} style={styles.section} />
               {merges.map((m) => (
-                <View key={m.id} style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+                <View key={m.id} style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
                   <View style={styles.row}>
                     <Pressable role="link" style={styles.grow} onPress={() => router.push(`/task/${m.undoneAt ? m.mergedId : m.keptId}`)}>
                       <ThemedText type="small">
@@ -237,11 +224,7 @@ export default function AiActivityScreen() {
                         {m.undoneAt ? 'Undone' : mergeNotes[m.id]}
                       </ThemedText>
                     ) : (
-                      <Pressable role="button" accessibilityLabel={`Undo merging ${historyTitle(m.mergedId)}`} onPress={() => void undoOneMerge(m)}>
-                        <ThemedText type="smallBold" style={{ color: theme.accent }}>
-                          Undo
-                        </ThemedText>
-                      </Pressable>
+                      <Button label="Undo" size="sm" variant="ghost" icon="undo" accessibilityLabel={`Undo merging ${historyTitle(m.mergedId)}`} onPress={() => void undoOneMerge(m)} />
                     )}
                   </View>
                 </View>
@@ -249,20 +232,16 @@ export default function AiActivityScreen() {
             </>
           ) : null}
 
-          <ThemedText type="smallBold" style={styles.section}>
-            Recent changes
-          </ThemedText>
+          <SectionHeader title="Recent changes" icon="activity" count={groups.length || undefined} style={styles.section} />
           {groups.length === 0 ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              The AI hasn&apos;t changed anything yet.
-            </ThemedText>
+            <QuietLine icon="activity" text="The AI hasn’t changed anything yet." />
           ) : (
             groups.map((group) => {
               const open = group.filter(undoable);
               if (isAgentGroup(group)) {
                 const batch = agentBatch(group);
                 return (
-                  <View key={batch.batchId} style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+                  <View key={batch.batchId} style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
                     <View style={styles.row}>
                       <ThemedText type="smallBold" style={styles.grow}>
                         {batch.clientName} · {agentSummary(batch)}
@@ -273,17 +252,13 @@ export default function AiActivityScreen() {
                     </View>
                     {group.map((c) => changeRow(c, agentLineOf(c)))}
                     {open.length > 1 ? (
-                      <Pressable role="button" onPress={() => void undo(open.map((c) => c.id))}>
-                        <ThemedText type="smallBold" style={{ color: theme.accent }}>
-                          Undo all {open.length}
-                        </ThemedText>
-                      </Pressable>
+                      <Button label={`Undo all ${open.length}`} icon="undo" size="sm" variant="soft" onPress={() => void undo(open.map((c) => c.id))} style={styles.undoAll} />
                     ) : null}
                   </View>
                 );
               }
               return (
-                <View key={group[0].batchId ?? group[0].id} style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+                <View key={group[0].batchId ?? group[0].id} style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
                   <View style={styles.row}>
                     <Pressable role="link" style={styles.grow} onPress={() => router.push(`/task/${group[0].rowId}`)}>
                       <ThemedText type="smallBold">{headingOf(group)}</ThemedText>
@@ -294,11 +269,7 @@ export default function AiActivityScreen() {
                   </View>
                   {group.map((c) => changeRow(c, lineOf(c)))}
                   {open.length > 1 ? (
-                    <Pressable role="button" onPress={() => void undo(open.map((c) => c.id))}>
-                      <ThemedText type="smallBold" style={{ color: theme.accent }}>
-                        Undo all {open.length}
-                      </ThemedText>
-                    </Pressable>
+                    <Button label={`Undo all ${open.length}`} icon="undo" size="sm" variant="soft" onPress={() => void undo(open.map((c) => c.id))} style={styles.undoAll} />
                   ) : null}
                 </View>
               );
@@ -306,22 +277,21 @@ export default function AiActivityScreen() {
           )}
           {learning ? (
             <>
-              <ThemedText type="smallBold" style={styles.section}>
-                How sure the AI must be
-              </ThemedText>
+              <SectionHeader title="How sure the AI must be" icon="sliders" style={styles.section} />
               <ThemedText type="small" themeColor="textSecondary">
                 At or above the first number it applies a change on its own; from the second it
                 suggests. Your undos raise the first; accepting suggestions lowers it.
               </ThemedText>
-              <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+              <View style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
                 {learning.bars.map((b) => (
                   <View key={b.group} style={styles.row}>
                     <ThemedText type="small" style={styles.grow}>
                       {groupLabel(b.group)}
                     </ThemedText>
-                    <ThemedText type="small" accessibilityLabel={`${groupLabel(b.group)}: applies at ${pct(b.autoAt)}, suggests from ${pct(b.suggestAt)}`}>
-                      {pct(b.autoAt)} · {pct(b.suggestAt)}
-                    </ThemedText>
+                    <View style={styles.bars} accessibilityLabel={`${groupLabel(b.group)}: applies at ${pct(b.autoAt)}, suggests from ${pct(b.suggestAt)}`}>
+                      <Pill label={`Auto ${pct(b.autoAt)}`} tone="accent" />
+                      <Pill label={`Ask ${pct(b.suggestAt)}`} />
+                    </View>
                   </View>
                 ))}
               </View>
@@ -339,7 +309,32 @@ export default function AiActivityScreen() {
   );
 }
 
+/** A one-line, low-key note under a section (nothing there yet). */
+function QuietLine({ icon, text }: { icon: IconName; text: string }) {
+  return (
+    <View style={styles.quiet}>
+      <Icon name={icon} size={16} color="textSecondary" />
+      <ThemedText type="small" themeColor="textSecondary">
+        {text}
+      </ThemedText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  quiet: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingVertical: Spacing.one,
+  },
+  bars: {
+    flexDirection: 'row',
+    gap: Spacing.one,
+  },
+  undoAll: {
+    alignSelf: 'flex-start',
+  },
   container: {
     flex: 1,
     flexDirection: 'row',
@@ -363,9 +358,10 @@ const styles = StyleSheet.create({
     marginTop: Spacing.three,
   },
   card: {
-    gap: Spacing.one,
+    gap: Spacing.two,
     padding: Spacing.three,
-    borderRadius: Spacing.three,
+    borderRadius: 18,
+    borderWidth: 1,
   },
   row: {
     flexDirection: 'row',
