@@ -1,9 +1,10 @@
 ---
 change_id: design-refresh
 title: Design refresh (Daylight)
-status: in-progress
+status: archived
 created: 2026-12-24
 updated: 2026-12-24
+archived_at: 2026-12-24T20:25:22Z
 ---
 
 ## Notes
