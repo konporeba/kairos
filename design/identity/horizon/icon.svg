@@ -1,7 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Horizon: the sun rising over the line of the day — plan, then execute. Optically centred (content spans y 310–714). -->
-  <rect width="1024" height="1024" fill="#1D1A17"/>
-  <path d="M292 530 A220 220 0 0 1 732 530 Z" fill="#FF6B4A"/>
-  <rect x="200" y="570" width="624" height="64" rx="32" fill="#F6EDE3"/>
-  <rect x="300" y="674" width="424" height="40" rx="20" fill="#5B4F45"/>
+  <!-- Horizon: the sun rising over the line of the day — plan, then execute. Optically centred (content spans y 310–714).
+       Daylight palette: a mint-to-lavender sun on deep ink, as src/components/kairos-mark.tsx draws it. -->
+  <defs>
+    <linearGradient id="sun" x1="292" y1="310" x2="732" y2="530" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7DF0D8"/>
+      <stop offset="1" stop-color="#B7A6FF"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="#151A2D"/>
+  <path d="M292 530 A220 220 0 0 1 732 530 Z" fill="url(#sun)"/>
+  <rect x="200" y="570" width="624" height="64" rx="32" fill="#F4F5FA"/>
+  <rect x="300" y="674" width="424" height="40" rx="20" fill="#4B5472"/>
 </svg>
