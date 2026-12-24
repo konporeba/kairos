@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { currentEndpoint, pushState, type PushState, turnOffPush, turnOnPush } from '@/lib/push';
@@ -96,16 +97,7 @@ export function ReminderDevices() {
       </ThemedText>
 
       {state === 'off' ? (
-        <Pressable
-          role="button"
-          accessibilityState={{ disabled: busy }}
-          disabled={busy}
-          onPress={turnOn}
-          style={[styles.action, { backgroundColor: theme.accent }]}>
-          <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
-            Turn on reminders on this device
-          </ThemedText>
-        </Pressable>
+        <Button label="Turn on reminders on this device" icon="bell" variant="accent" busy={busy} onPress={turnOn} style={styles.turnOn} />
       ) : null}
 
       {devices === null ? (
@@ -130,27 +122,14 @@ export function ReminderDevices() {
                   {d.failureCount > 0 ? ` · ${d.failureCount} failed` : ''}
                 </ThemedText>
               </View>
-              <Pressable
-                role="button"
-                accessibilityLabel={`Remove ${d.label}`}
-                accessibilityState={{ disabled: busy }}
-                disabled={busy}
-                onPress={() => void remove(d)}>
-                <ThemedText type="small" style={{ color: theme.accent }}>
-                  Remove
-                </ThemedText>
-              </Pressable>
+              <Button label="Remove" size="sm" variant="ghost" icon="trash" accessibilityLabel={`Remove ${d.label}`} disabled={busy} onPress={() => void remove(d)} />
             </View>
           ))}
         </View>
       )}
 
       {devices && devices.length > 0 ? (
-        <Pressable role="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => void test()}>
-          <ThemedText type="small" style={{ color: theme.accent }}>
-            Send test
-          </ThemedText>
-        </Pressable>
+        <Button label="Send test" size="sm" variant="ghost" icon="bell" disabled={busy} onPress={() => void test()} />
       ) : null}
 
       {results && results.length > 0 ? (
@@ -173,10 +152,12 @@ export function ReminderDevices() {
 }
 
 const styles = StyleSheet.create({
+  turnOn: {
+    alignSelf: 'flex-start',
+  },
   box: {
     gap: Spacing.two,
     padding: Spacing.three,
-    borderRadius: Spacing.three,
   },
   action: {
     alignSelf: 'flex-start',

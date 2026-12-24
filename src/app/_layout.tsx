@@ -32,7 +32,7 @@ function SignedIn({ children }: { children: ReactNode }) {
 }
 
 export default function RootLayout() {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const scheme = useColorScheme();
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const palette = Colors[scheme];
   useSignalMounted();
@@ -48,8 +48,9 @@ export default function RootLayout() {
             ...base.colors,
             primary: palette.accent,
             background: palette.background,
-            card: palette.background,
+            card: palette.backgroundElement,
             text: palette.text,
+            border: palette.border,
           },
         }}>
         {/* Root gate: blank while the stored session is read, sign-in without one,

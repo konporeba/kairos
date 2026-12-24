@@ -5,12 +5,13 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { HabitRow } from '@/components/habit-row';
 import { TaskScreen } from '@/components/task-screen';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/button';
+import { BackButton, ScreenTitle } from '@/components/screen-header';
+import { EmptyState } from '@/components/section-header';
 import { Spacing } from '@/constants/theme';
 import { useHabits } from '@/hooks/use-habits';
 import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
-import { useTheme } from '@/hooks/use-theme';
 import { scheduleLabel, streakLabel } from '@/lib/habits';
 
 function goBack() {
@@ -20,7 +21,6 @@ function goBack() {
 
 /** Every habit (S-24) with its streak and the last 7 days to check in or fill in, then archived ones. */
 export default function HabitsScreen() {
-  const theme = useTheme();
   const now = useNow();
   const { loaded, setHabitCount } = useTasks();
   const habits = useHabits(now);
@@ -31,12 +31,8 @@ export default function HabitsScreen() {
     <TaskScreen
       header={
         <View style={styles.header}>
-          <Pressable role="link" onPress={goBack}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              ‹ Back
-            </ThemedText>
-          </Pressable>
-          <ThemedText type="subtitle">Habits</ThemedText>
+          <BackButton label="Back" onPress={goBack} />
+          <ScreenTitle kicker="Habits" title="Small steps, every day." marked="every day." />
           {habits.dayOff ? (
             <ThemedText type="small" themeColor="textSecondary">
               Today is a day off: habits are paused and keep their streaks.
@@ -44,20 +40,10 @@ export default function HabitsScreen() {
           ) : null}
         </View>
       }>
-      <Pressable role="button" hitSlop={8} onPress={() => router.push('/habits/new' as never)} style={styles.add}>
-        <ThemedText type="small" style={{ color: theme.accent }}>
-          + New habit
-        </ThemedText>
-      </Pressable>
+      <Button label="New habit" size="sm" variant="soft" icon="plus" onPress={() => router.push('/habits/new' as never)} />
 
       {loaded && habits.active.length === 0 ? (
-        <ThemedView type="backgroundElement" style={styles.empty}>
-          <ThemedText type="smallBold">No habits yet</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Track something daily, on chosen days or a few times a week. A missed day uses a freeze, so one bad day keeps
-            your streak.
-          </ThemedText>
-        </ThemedView>
+        <EmptyState icon="sprout" title="No habits yet" hint="Track something daily, on chosen days or a few times a week. A missed day uses a freeze, so one bad day keeps your streak." />
       ) : null}
 
       <View style={styles.list}>

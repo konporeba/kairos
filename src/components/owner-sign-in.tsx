@@ -33,7 +33,7 @@ export function OwnerSignIn() {
   }
 
   return (
-    <GateScreen title="Kairos" subtitle="Sign in once on this device.">
+    <GateScreen title="Welcome back." marked="back." subtitle="Sign in once on this device and stay signed in here.">
       <ThemedText type="smallBold" nativeID="email-label">
         Email
       </ThemedText>
@@ -74,7 +74,7 @@ export function OwnerSignIn() {
       />
 
       {error ? (
-        <ThemedText type="small" style={{ color: theme.accent }} role="alert">
+        <ThemedText type="small" style={{ color: theme.danger }} role="alert">
           {error}
         </ThemedText>
       ) : null}

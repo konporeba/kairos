@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Choice, choiceStyles } from '@/components/choice';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { UndoToast } from '@/components/undo-toast';
@@ -11,6 +10,10 @@ import { WeekPlanView } from '@/components/week-plan-view';
 import { WeeklyReviewSlipped } from '@/components/weekly-review-slipped';
 import { WeeklyReviewSummary } from '@/components/weekly-review-summary';
 import { WeeklyReviewWins } from '@/components/weekly-review-wins';
+import { BackButton, ScreenTitle } from '@/components/screen-header';
+import { Button } from '@/components/button';
+import { Pill } from '@/components/pill';
+import { Backdrop } from '@/components/backdrop';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
@@ -117,29 +120,39 @@ export default function WeeklyReviewScreen() {
 
   return (
     <ThemedView style={styles.container}>
+      <Backdrop />
       <SafeAreaView style={styles.safeArea}>
-        <Pressable role="link" onPress={goBack}>
-          <ThemedText type="small" style={{ color: theme.accent }}>
-            ‹ Back
-          </ThemedText>
-        </Pressable>
+        <BackButton label="Back" onPress={goBack} />
         <View style={styles.header}>
-          <ThemedText type="subtitle">Weekly review</ThemedText>
+          <ScreenTitle kicker="Weekly review" title="Look back, plan ahead." marked="plan ahead." />
           <ThemedText type="small" themeColor="textSecondary">
             {weekTitle(weekStart)}
             {soFar ? ' · so far' : ''}
             {finished ? ' · ✓ reviewed' : past ? ' · not reviewed' : ''}
           </ThemedText>
-          <View role="radiogroup" aria-label="Review steps" style={choiceStyles.choices}>
+          <View role="radiogroup" aria-label="Review steps" style={styles.steps}>
             {steps.map((name, i) => (
-              <Choice key={name} label={`${i + 1} ${name}`} selected={i === shown} onPress={() => go(i)} />
+              <Pressable
+                key={name}
+                role="radio"
+                aria-checked={i === shown}
+                accessibilityLabel={`Step ${i + 1} of ${steps.length}: ${name}`}
+                onPress={() => go(i)}
+                style={styles.step}>
+                <View style={[styles.stepBar, { backgroundColor: i <= shown ? theme.accent : theme.backgroundSelected }]} />
+                <View style={styles.stepLabel}>
+                  <ThemedText type="mono" themeColor={i === shown ? 'accent' : 'textSecondary'}>
+                    {String(i + 1).padStart(2, '0')}
+                  </ThemedText>
+                  <ThemedText type={i === shown ? 'smallBold' : 'small'} themeColor={i === shown ? 'text' : 'textSecondary'} numberOfLines={1}>
+                    {name}
+                  </ThemedText>
+                </View>
+              </Pressable>
             ))}
           </View>
         </View>
         <ScrollView style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <ThemedText type="small" themeColor="textSecondary">
-            Step {shown + 1} of {steps.length} · {steps[shown]}
-          </ThemedText>
 
           {!loaded ? (
             <ThemedText type="small" themeColor="textSecondary">
@@ -157,20 +170,12 @@ export default function WeeklyReviewScreen() {
 
           <View style={styles.nav}>
             {shown > 0 ? (
-              <Pressable role="button" hitSlop={8} onPress={() => go(shown - 1)}>
-                <ThemedText type="small" style={{ color: theme.accent }}>
-                  ‹ Back
-                </ThemedText>
-              </Pressable>
+              <BackButton label="Back" onPress={() => go(shown - 1)} />
             ) : (
               <View />
             )}
             {shown < steps.length - 1 ? (
-              <Pressable role="button" hitSlop={8} onPress={() => go(shown + 1)}>
-                <ThemedText type="smallBold" style={{ color: theme.accent }}>
-                  Next: {steps[shown + 1]} ›
-                </ThemedText>
-              </Pressable>
+              <Button label={`Next: ${steps[shown + 1]}`} iconRight="arrowRight" variant="primary" onPress={() => go(shown + 1)} />
             ) : null}
           </View>
 
@@ -216,21 +221,15 @@ function NextWeekStep({ now, finished, problem, onFinish }: { now: Date; finishe
   return (
     <View style={styles.plan}>
       {problem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {problem}
         </ThemedText>
       ) : null}
       {finished ? (
-        <ThemedText type="smallBold" role="status">
-          ✓ Review done
-        </ThemedText>
+        <Pill label="Review done" icon="checkCircle" tone="accent" mono={false} style={styles.done} />
       ) : !approvalNeeded ? (
         <View style={styles.finishRow}>
-          <Pressable role="button" onPress={onFinish} style={[styles.finish, { backgroundColor: theme.accent }]}>
-            <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
-              Finish review
-            </ThemedText>
-          </Pressable>
+          <Button label="Finish review" icon="check" variant="primary" onPress={onFinish} />
           <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
             Next week is already planned.
           </ThemedText>
@@ -246,6 +245,26 @@ function NextWeekStep({ now, finished, problem, onFinish }: { now: Date; finishe
 }
 
 const styles = StyleSheet.create({
+  steps: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    marginTop: Spacing.two,
+  },
+  step: {
+    flex: 1,
+    gap: Spacing.two,
+    paddingVertical: Spacing.one,
+  },
+  stepBar: {
+    height: 4,
+    borderRadius: 2,
+  },
+  stepLabel: {
+    gap: 2,
+  },
+  done: {
+    alignSelf: 'flex-start',
+  },
   container: {
     flex: 1,
     flexDirection: 'row',

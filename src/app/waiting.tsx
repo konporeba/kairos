@@ -1,15 +1,16 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { TaskRow } from '@/components/task-row';
 import { TaskScreen } from '@/components/task-screen';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { BackButton, ScreenTitle } from '@/components/screen-header';
+import { EmptyState, SectionHeader } from '@/components/section-header';
+import { TaskGroup } from '@/components/task-group';
+import { Pill } from '@/components/pill';
 import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
-import { useTheme } from '@/hooks/use-theme';
 import { localDay } from '@/lib/tasks';
 import { waitingGroups } from '@/lib/waiting';
 
@@ -23,7 +24,6 @@ function goBack() {
  * follow-ups first.
  */
 export default function WaitingScreen() {
-  const theme = useTheme();
   const { tasks, loaded } = useTasks();
   const now = useNow();
   const today = localDay(now);
@@ -33,35 +33,29 @@ export default function WaitingScreen() {
     <TaskScreen
       header={
         <View style={styles.header}>
-          <Pressable role="link" onPress={goBack}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              ‹ Lists
-            </ThemedText>
-          </Pressable>
-          <ThemedText type="subtitle">Waiting</ThemedText>
+          <BackButton label="Back to Lists" onPress={goBack} />
+          <ScreenTitle kicker="Waiting for" title="What others owe you." marked="owe you." />
         </View>
       }>
       {groups.map((group) => (
         <View key={group.person} style={styles.section}>
-          <ThemedText type="smallBold">
-            {group.person}
-            <ThemedText type="small" themeColor="textSecondary">
-              {` · ${group.tasks.length}`}
-              {group.late > 0 ? ` · ${group.late} to follow up` : ''}
-            </ThemedText>
-          </ThemedText>
-          {group.tasks.map((task) => (
-            <TaskRow key={task.id} task={task} now={now} />
-          ))}
+          <SectionHeader
+            title={group.person}
+            icon="user"
+            count={group.tasks.length}
+            right={group.late > 0 ? <Pill label={`${group.late} to follow up`} tone="warning" icon="bell" /> : undefined}
+          />
+          {group.tasks.length > 0 ? (
+            <TaskGroup>
+              {group.tasks.map((task) => (
+                <TaskRow key={task.id} task={task} now={now} />
+              ))}
+            </TaskGroup>
+          ) : null}
         </View>
       ))}
       {loaded && groups.length === 0 ? (
-        <ThemedView type="backgroundElement" style={styles.empty}>
-          <ThemedText type="smallBold">Nobody owes you anything</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Open a task and fill in “Waiting for” to track it here.
-          </ThemedText>
-        </ThemedView>
+        <EmptyState icon="hourglass" title="Nobody owes you anything" hint="Open a task and fill in “Waiting for” to track it here." />
       ) : null}
     </TaskScreen>
   );

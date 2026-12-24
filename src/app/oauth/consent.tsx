@@ -1,9 +1,10 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '@/components/action-button';
 import { GateScreen } from '@/components/gate-screen';
+import { Icon, type IconName } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -47,15 +48,15 @@ export default function OAuthConsentScreen() {
   }
 
   if (state === null) {
-    return <GateScreen title="Connect an AI tool" subtitle="Loading the request…">{null}</GateScreen>;
+    return <GateScreen kicker="AI tools" title="Connect an AI tool." marked="AI tool." subtitle="Loading the request…" footer={null}>{null}</GateScreen>;
   }
   if (state.kind === 'redirect') {
-    return <GateScreen title="Connect an AI tool" subtitle="Already allowed. Returning to your AI tool…">{null}</GateScreen>;
+    return <GateScreen kicker="AI tools" title="Connect an AI tool." marked="AI tool." subtitle="Already allowed. Returning to your AI tool…" footer={null}>{null}</GateScreen>;
   }
   if (state.kind === 'error') {
     return (
-      <GateScreen title="Connect an AI tool" subtitle="Something went wrong.">
-        <ThemedText type="small" role="alert">
+      <GateScreen kicker="AI tools" title="Connect an AI tool." marked="AI tool." subtitle="Something went wrong." footer={null}>
+        <ThemedText type="small" role="alert" themeColor="danger">
           {state.message}
         </ThemedText>
       </GateScreen>
@@ -64,24 +65,29 @@ export default function OAuthConsentScreen() {
 
   const { request } = state;
   return (
-    <GateScreen title={`Allow ${request.clientName}?`} subtitle={request.email ? `Signed in as ${request.email}` : 'Kairos'}>
+    <GateScreen
+      kicker="AI tools"
+      title={`Allow ${request.clientName}?`}
+      marked={request.clientName}
+      subtitle={request.email ? `Signed in as ${request.email}` : 'Kairos'}
+      footer={null}>
       <View style={styles.points}>
-        <ThemedText type="small">
+        <Point icon="list">
           {request.clientName} will be able to read your tasks, lists, tags, projects and day plan, and create, change,
           complete and delete tasks for you.
-        </ThemedText>
-        <ThemedText type="small">
+        </Point>
+        <Point icon="link">
           Sends access to: <ThemedText type="smallBold">{request.redirectHost}</ThemedText>
-        </ThemedText>
-        <ThemedText type="small">Every change it makes is shown in AI activity under its name, and you can undo it.</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
+        </Point>
+        <Point icon="undo">Every change it makes is shown in AI activity under its name, and you can undo it.</Point>
+        <Point icon="logout" muted>
           You can disconnect it at any time on Account.
           {request.clientUri ? ` It says it comes from ${request.clientUri}.` : ''}
-        </ThemedText>
+        </Point>
       </View>
 
       {error ? (
-        <ThemedText type="small" style={{ color: theme.accent }} role="alert">
+        <ThemedText type="small" style={{ color: theme.danger }} role="alert">
           {error}
         </ThemedText>
       ) : null}
@@ -97,9 +103,40 @@ export default function OAuthConsentScreen() {
   );
 }
 
+/** One line of what the tool may do, with its icon. */
+function Point({ icon, muted = false, children }: { icon: IconName; muted?: boolean; children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.point}>
+      <View style={[styles.pointIcon, { backgroundColor: muted ? theme.backgroundSelected : theme.accentSoft }]}>
+        <Icon name={icon} size={14} color={muted ? 'textSecondary' : 'accent'} />
+      </View>
+      <ThemedText type="small" themeColor={muted ? 'textSecondary' : 'text'} style={styles.pointText}>
+        {children}
+      </ThemedText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  points: {
+  point: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     gap: Spacing.two,
+  },
+  pointIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pointText: {
+    flex: 1,
+    paddingTop: 3,
+  },
+  points: {
+    gap: Spacing.three,
     marginBottom: Spacing.two,
   },
 });

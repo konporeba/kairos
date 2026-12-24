@@ -34,10 +34,12 @@ export function EnrollUnlock({
 
   return (
     <GateScreen
-      title="Lock Kairos with Face ID"
+      title="Lock Kairos with Face ID."
+      marked="Face ID."
+      footer={null}
       subtitle="On this device, Kairos locks when you open it and after 5 minutes away. Face ID unlocks it; your passcode works too.">
       {failed ? (
-        <ThemedText type="small" style={{ color: theme.accent }} role="alert">
+        <ThemedText type="small" style={{ color: theme.danger }} role="alert">
           Face ID wasn&apos;t set up. Try again, or skip for now.
         </ThemedText>
       ) : null}

@@ -5,6 +5,8 @@ import { Choice, choiceStyles } from '@/components/choice';
 import { type DateDraft, DateFields, resolveDate } from '@/components/date-fields';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
+import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
@@ -73,7 +75,7 @@ export function ProjectForm({ kind, row, onDone, onDelete }: Form & { onDone: ()
   }
 
   return (
-    <View style={styles.form}>
+    <Card style={styles.form}>
       {row ? null : <ThemedText type="smallBold">New {kind}</ThemedText>}
       <ThemedTextInput
         value={name}
@@ -101,16 +103,16 @@ export function ProjectForm({ kind, row, onDone, onDelete }: Form & { onDone: ()
         </>
       ) : null}
       {error ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       ) : null}
       <View style={choiceStyles.choices}>
-        <Choice label={row ? 'Save' : 'Create'} selected onPress={() => void save()} />
-        <Choice label="Cancel" selected={false} onPress={onDone} />
-        {onDelete ? <Choice label={`Delete ${kind}`} selected={false} onPress={() => void remove()} /> : null}
+        <Button label={row ? 'Save' : 'Create'} icon="check" size="sm" variant="primary" onPress={() => void save()} />
+        <Button label="Cancel" size="sm" variant="ghost" onPress={onDone} />
+        {onDelete ? <Button label={`Delete ${kind}`} icon="trash" size="sm" variant="danger" onPress={() => void remove()} /> : null}
       </View>
-    </View>
+    </Card>
   );
 }
 

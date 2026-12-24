@@ -1,14 +1,16 @@
 /**
- * Learn more about light and dark modes:
+ * The active palette (Day or Night). Learn more about light and dark modes:
  * https://docs.expo.dev/guides/color-schemes/
  */
 
-import { Colors } from '@/constants/theme';
+import { Colors, Shadows } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export function useTheme() {
-  const scheme = useColorScheme();
-  const theme = scheme === 'dark' ? 'dark' : 'light';
+  return Colors[useColorScheme()];
+}
 
-  return Colors[theme];
+/** Card, raised and focus shadows for the active scheme (CSS box-shadow strings). */
+export function useShadows() {
+  return Shadows[useColorScheme()];
 }

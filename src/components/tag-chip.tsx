@@ -1,22 +1,23 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-/** Swatch per tag colour name (mid tones that read on light and dark backgrounds). */
+/** Swatch per tag colour name: pastel mid tones that read on Day and Night backgrounds. */
 export const TAG_SWATCH: Record<string, string> = {
-  red: '#e5484d',
-  orange: '#f76b15',
-  yellow: '#ffc53d',
-  green: '#30a46c',
-  teal: '#12a594',
-  blue: '#0090ff',
-  purple: '#8e4ec6',
-  grey: '#8b8d98',
+  red: '#F06A82',
+  orange: '#F59A5B',
+  yellow: '#E8B931',
+  green: '#3FBF85',
+  teal: '#2BB8A6',
+  blue: '#5B9BF0',
+  purple: '#9B7CF0',
+  grey: '#98A0B3',
 };
 
-/** A tag: colour dot and name. With `onPress`, a toggle (selected = filled with the accent). */
+/** A tag: colour dot and name. With `onPress`, a toggle (selected = mint with a tick). */
 export function TagChip({
   name,
   colour,
@@ -31,13 +32,20 @@ export function TagChip({
   const theme = useTheme();
   const body = (
     <>
-      <View style={[styles.dot, { backgroundColor: (colour && TAG_SWATCH[colour]) || theme.textSecondary }]} />
-      <ThemedText type="small" style={{ color: selected ? theme.onAccent : theme.textSecondary }}>
+      {selected ? (
+        <Icon name="check" size={12} color={theme.accent} strokeWidth={3} />
+      ) : (
+        <View style={[styles.dot, { backgroundColor: (colour && TAG_SWATCH[colour]) || theme.textTertiary }]} />
+      )}
+      <ThemedText type="caption" style={{ color: selected ? theme.accent : theme.textSecondary }}>
         {name}
       </ThemedText>
     </>
   );
-  const style = [styles.chip, { backgroundColor: selected ? theme.accent : theme.backgroundElement }];
+  const style = [
+    styles.chip,
+    { backgroundColor: selected ? theme.accentSoft : theme.backgroundSelected, borderColor: selected ? theme.accent : 'transparent' },
+  ];
   if (!onPress) {
     return (
       <View style={style} accessibilityLabel={`Tag ${name}`}>
@@ -56,14 +64,15 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.one,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.half,
+    gap: 5,
+    paddingHorizontal: Spacing.two + 2,
+    paddingVertical: 4,
     borderRadius: 999,
+    borderWidth: 1,
   },
   dot: {
-    width: 8,
-    height: 8,
+    width: 7,
+    height: 7,
     borderRadius: 4,
   },
 });

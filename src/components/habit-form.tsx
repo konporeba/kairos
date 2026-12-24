@@ -5,6 +5,8 @@ import { Choice, choiceStyles } from '@/components/choice';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { TimeInput } from '@/components/time-input';
+import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -82,7 +84,7 @@ export function HabitForm({ habit, today, onDone }: { habit: Habit | null; today
   }
 
   return (
-    <View style={styles.form}>
+    <Card style={styles.form}>
       <ThemedTextInput
         value={name}
         onChangeText={setName}
@@ -154,15 +156,15 @@ export function HabitForm({ habit, today, onDone }: { habit: Habit | null; today
       />
 
       {error ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       ) : null}
       <View style={choiceStyles.choices}>
-        <Choice label={habit ? 'Save' : 'Create'} selected onPress={() => void save()} />
-        <Choice label="Cancel" selected={false} onPress={() => onDone(null)} />
+        <Button label={habit ? 'Save' : 'Create'} icon="check" size="sm" variant="primary" onPress={() => void save()} />
+        <Button label="Cancel" size="sm" variant="ghost" onPress={() => onDone(null)} />
       </View>
-    </View>
+    </Card>
   );
 }
 

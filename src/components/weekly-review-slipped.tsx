@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { FollowUpRow } from '@/components/follow-ups';
 import { MoveTo } from '@/components/move-to';
@@ -8,6 +8,10 @@ import { StuckDecisions } from '@/components/stuck-decisions';
 import { TaskRow } from '@/components/task-row';
 import { ThemedText } from '@/components/themed-text';
 import { showUndo } from '@/components/undo-toast';
+import { Button, type ButtonVariant } from '@/components/button';
+import { Card } from '@/components/card';
+import { Icon, type IconName } from '@/components/icon';
+import { EmptyState, SectionHeader } from '@/components/section-header';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -48,58 +52,53 @@ export function WeeklyReviewSlipped({ weekStart, now, followUps }: { weekStart: 
   }
 
   if (slipped.length === 0 && late.length === 0) {
-    return (
-      <ThemedText type="small" themeColor="textSecondary">
-        Nothing slipped.
-      </ThemedText>
-    );
+    return <EmptyState icon="checkCircle" title="Nothing slipped" hint="Every task held its date this week." />;
   }
 
-  const link = (label: string, onPress: () => void, a11y: string) => (
-    <Pressable role="button" hitSlop={6} accessibilityLabel={a11y} onPress={onPress}>
-      <ThemedText type="small" style={{ color: theme.accent }}>
-        {label}
-      </ThemedText>
-    </Pressable>
+  const link = (label: string, onPress: () => void, a11y: string, icon: IconName, variant: ButtonVariant = 'ghost') => (
+    <Button label={label} size="sm" variant={variant} icon={icon} accessibilityLabel={a11y} onPress={onPress} />
   );
 
   return (
     <View style={styles.wrap}>
       {problem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {problem}
         </ThemedText>
       ) : null}
       {slipped.length > 0 ? (
         <View style={styles.section}>
-          <ThemedText type="smallBold">Postponed this week</ThemedText>
+          <SectionHeader title="Postponed this week" icon="redo" tone="warning" count={slipped.length} />
           {slipped.map(({ task, count, days }) => (
-            <View key={task.id}>
-              <TaskRow task={task} now={now} />
-              <View style={styles.meta}>
-                <ThemedText type="small" themeColor="textSecondary">
+            <Card key={task.id} padded={false} style={styles.card}>
+              <View style={styles.rowWrap}>
+                <TaskRow task={task} now={now} bare />
+              </View>
+              <View style={[styles.meta, { backgroundColor: theme.warningSoft }]}>
+                <Icon name="redo" size={14} color="warning" />
+                <ThemedText type="small" themeColor="warning">
                   Postponed {count}× · {plural(days, 'day')} slipped
                 </ThemedText>
               </View>
               {stuck.has(task.id) ? (
                 <View style={styles.stuck}>
                   <StuckDecisions task={task} variant="card" onDone={() => setMoved((m) => new Set(m).add(task.id))} />
-                  {link('Open', () => router.push({ pathname: '/task/[id]', params: { id: task.id } }), `Open: ${task.title}`)}
+                  {link('Open', () => router.push({ pathname: '/task/[id]', params: { id: task.id } }), `Open: ${task.title}`, 'arrowRight')}
                 </View>
               ) : (
                 <View style={styles.actions}>
                   <MoveTo task={task} onMoved={() => setMoved((m) => new Set(m).add(task.id))} />
-                  {link('Delete', () => void del(task), `Delete: ${task.title}`)}
-                  {link('Open', () => router.push({ pathname: '/task/[id]', params: { id: task.id } }), `Open: ${task.title}`)}
+                  {link('Delete', () => void del(task), `Delete: ${task.title}`, 'trash')}
+                  {link('Open', () => router.push({ pathname: '/task/[id]', params: { id: task.id } }), `Open: ${task.title}`, 'arrowRight')}
                 </View>
               )}
-            </View>
+            </Card>
           ))}
         </View>
       ) : null}
       {late.length > 0 ? (
         <View style={styles.section}>
-          <ThemedText type="smallBold">Follow-ups late</ThemedText>
+          <SectionHeader title="Follow-ups late" icon="hourglass" tone="danger" count={late.length} />
           {late.map(({ task, daysLate }) => (
             <FollowUpRow key={task.id} task={task} daysLate={daysLate} now={now} />
           ))}
@@ -111,27 +110,39 @@ export function WeeklyReviewSlipped({ weekStart, now, followUps }: { weekStart: 
 
 const styles = StyleSheet.create({
   wrap: {
-    gap: Spacing.three,
+    gap: Spacing.four,
   },
   section: {
     gap: Spacing.two,
   },
+  card: {
+    overflow: 'hidden',
+    gap: 0,
+  },
+  rowWrap: {
+    paddingHorizontal: Spacing.three - 2,
+  },
   meta: {
-    paddingLeft: Spacing.five,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    marginHorizontal: Spacing.three,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+    borderRadius: 10,
+    alignSelf: 'flex-start',
   },
   stuck: {
     gap: Spacing.two,
-    paddingLeft: Spacing.five,
-    paddingTop: Spacing.one,
-    paddingBottom: Spacing.two,
+    padding: Spacing.three,
   },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'flex-start',
-    gap: Spacing.three,
-    paddingLeft: Spacing.five,
-    paddingTop: Spacing.one,
+    alignItems: 'center',
+    gap: Spacing.one,
+    paddingHorizontal: Spacing.two,
+    paddingTop: Spacing.two,
     paddingBottom: Spacing.two,
   },
 });

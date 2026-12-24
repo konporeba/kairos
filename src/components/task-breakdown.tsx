@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '@/components/action-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { showActions, showUndo } from '@/components/undo-toast';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -121,11 +122,7 @@ export function TaskBreakdown({ task, onClose }: { task: PendingTask; onClose: (
   }
 
   const link = (label: string, onPress: () => void, a11y: string, disabled = false) => (
-    <Pressable role="button" hitSlop={6} accessibilityLabel={a11y} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}>
-      <ThemedText type="small" themeColor={disabled ? 'textSecondary' : undefined} style={disabled ? undefined : { color: theme.accent }}>
-        {label}
-      </ThemedText>
-    </Pressable>
+    <Button key={label} label={label} size="sm" variant="ghost" accessibilityLabel={a11y} disabled={disabled} onPress={onPress} />
   );
 
   return (
@@ -191,7 +188,7 @@ export function TaskBreakdown({ task, onClose }: { task: PendingTask; onClose: (
         </>
       )}
       {problem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {problem}
         </ThemedText>
       ) : null}

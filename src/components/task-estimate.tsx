@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useEstimates } from '@/hooks/use-estimates';
 import { useTasks } from '@/hooks/use-tasks';
@@ -55,19 +56,18 @@ export function TaskEstimate({ task, onUse }: { task: PendingTask; onUse: (minut
           <ThemedText type="small" style={styles.text}>
             Similar tasks took ~{shortMinutes(estimate.minutes)}
           </ThemedText>
-          <Pressable
-            role="button"
-            hitSlop={8}
+          <Button
+            label={`Use ${estimate.minutes} min`}
+            icon="check"
+            size="sm"
+            variant="soft"
             accessibilityLabel={`Use ${estimate.minutes} minutes as this task's length`}
-            onPress={() => void use()}>
-            <ThemedText type="smallBold" style={{ color: theme.accent }}>
-              Use {estimate.minutes}
-            </ThemedText>
-          </Pressable>
+            onPress={() => void use()}
+          />
         </View>
       ) : null}
       {error ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       ) : null}

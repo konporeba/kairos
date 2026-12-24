@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { openLink } from '@/components/task-research';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
+import { FieldGroup } from '@/components/field-group';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { splitLinks } from '@/lib/note-links';
@@ -25,8 +26,7 @@ export function TaskNotes({ value, onChange, footer }: { value: string; onChange
   const hasLinks = parts.some((p) => p.url);
 
   return (
-    <View style={styles.section} role="region" accessibilityLabel="Notes">
-      <ThemedText type="smallBold">Notes</ThemedText>
+    <FieldGroup title="Notes" icon="notes">
       {editing || !hasLinks ? (
         <ThemedTextInput
           value={value}
@@ -79,14 +79,11 @@ export function TaskNotes({ value, onChange, footer }: { value: string; onChange
         </ThemedText>
       ) : null}
       {footer}
-    </View>
+    </FieldGroup>
   );
 }
 
 const styles = StyleSheet.create({
-  section: {
-    gap: Spacing.two,
-  },
   input: {
     minHeight: 88,
     textAlignVertical: 'top',

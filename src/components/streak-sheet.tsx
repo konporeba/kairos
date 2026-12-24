@@ -1,14 +1,17 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
+import { Card } from '@/components/card';
+import { Icon } from '@/components/icon';
+import { Pill } from '@/components/pill';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { dayLabel } from '@/lib/calendar-import';
-import { newestFirst } from '@/lib/plan-days';
+import { newestFirst, type Outcome } from '@/lib/plan-days';
 import { addDays, daysBetween, moveToDate } from '@/lib/postponements';
 import { HITS_PER_FREEZE, MAX_FREEZES, outcomeLabel, progressLabel, type StreakNow } from '@/lib/streak';
 import { localDay } from '@/lib/tasks';
@@ -52,49 +55,85 @@ export function StreakSheet({ streak, now }: { streak: StreakNow & { dayOff: boo
     }
   }
 
-  const link = (label: string, onPress: () => void, hint?: string) => (
-    <Pressable role="button" accessibilityHint={hint} onPress={onPress} hitSlop={6}>
-      <ThemedText type="small" style={{ color: theme.accent }}>
-        {label}
-      </ThemedText>
-    </Pressable>
-  );
+  const colourOf = (outcome: Outcome) =>
+    outcome === 'hit' ? theme.accent : outcome === 'miss' ? theme.danger : outcome === 'freeze' ? theme.q4 : theme.backgroundSelected;
+  const strip = [...history].reverse();
 
   return (
-    <ThemedView type="backgroundElement" style={styles.box}>
-      <ThemedText type="smallBold">Plan streak</ThemedText>
+    <Card>
+      <View style={styles.head}>
+        <View style={[styles.flame, { backgroundColor: theme.q3Soft }]}>
+          <Icon name="flame" size={20} color={theme.q3} />
+        </View>
+        <View style={styles.flex}>
+          <ThemedText type="headline">
+            {streak.streak} {streak.streak === 1 ? 'day' : 'days'} on plan
+          </ThemedText>
+          <ThemedText type="caption" themeColor="textSecondary">
+            {streak.freezes} {streak.freezes === 1 ? 'freeze' : 'freezes'} banked · one back every {HITS_PER_FREEZE} hit days (max {MAX_FREEZES})
+          </ThemedText>
+        </View>
+      </View>
+
+      <View style={styles.strip} accessibilityLabel="The last 14 closed days">
+        {strip.map((d) => (
+          <View
+            key={d.id}
+            accessibilityLabel={`${dayLabel(d.day)}: ${outcomeLabel(d.outcome)}${d.outcome === 'rest' || d.outcome === 'off' ? '' : `, ${progressLabel(d)}`}`}
+            style={[styles.cell, { backgroundColor: colourOf(d.outcome) }]}>
+            {d.outcome === 'freeze' ? <Icon name="snowflake" size={11} color={theme.backgroundElement} /> : null}
+          </View>
+        ))}
+        <View
+          accessibilityLabel={`Today: ${streak.dayOff ? 'Day off' : streak.today === 'rest' ? 'Rest day' : progressLabel(streak.progress)}`}
+          style={[styles.cell, styles.today, { borderColor: theme.accent }]}
+        />
+      </View>
+      <View style={styles.legend}>
+        {(
+          [
+            ['hit', 'Hit'],
+            ['miss', 'Missed'],
+            ['freeze', 'Freeze'],
+            ['rest', 'Rest / off'],
+          ] as const
+        ).map(([o, label]) => (
+          <View key={o} style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: colourOf(o) }]} />
+            <ThemedText type="caption" themeColor="textSecondary">
+              {label}
+            </ThemedText>
+          </View>
+        ))}
+      </View>
+      {history.length === 0 ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          No closed days yet: each day is closed just after midnight.
+        </ThemedText>
+      ) : null}
       <ThemedText type="small" themeColor="textSecondary">
-        A day hits the plan when every Q1 task and at least 80% of what you approved is done. A missed work
-        day uses a freeze; you earn one back every {HITS_PER_FREEZE} hit days (max {MAX_FREEZES}).
+        Today · {streak.dayOff ? 'Day off' : streak.today === 'rest' ? 'Rest day' : progressLabel(streak.progress)}. A day hits the plan when every Q1 task and at least 80%
+        of what you approved is done; a missed work day uses a freeze.
       </ThemedText>
 
-      <View style={styles.list}>
-        <ThemedText type="small">
-          Today · {streak.dayOff ? 'Day off' : streak.today === 'rest' ? 'Rest day' : progressLabel(streak.progress)}
-        </ThemedText>
-        {history.map((d) => (
-          <ThemedText key={d.id} type="small" themeColor={d.outcome === 'miss' ? undefined : 'textSecondary'}>
-            {dayLabel(d.day)} · {outcomeLabel(d.outcome)}
-            {d.outcome === 'rest' || d.outcome === 'off' ? '' : ` · ${progressLabel(d)}`}
-          </ThemedText>
-        ))}
-        {history.length === 0 ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            No closed days yet: each day is closed just after midnight.
-          </ThemedText>
-        ) : null}
-      </View>
-
+      <View style={[styles.divider, { backgroundColor: theme.border }]} />
       <View style={styles.row}>
-        <ThemedText type="small">Day off today: {streak.dayOff ? 'yes' : 'no'}</ThemedText>
-        {link(
-          streak.dayOff ? 'Count today' : 'Take today off',
-          () => void saveDayPlan(today, { day_off: !streak.dayOff }),
-          'A day off neither breaks nor extends the streak',
-        )}
+        <ThemedText type="smallBold" style={styles.flex}>
+          Day off today: {streak.dayOff ? 'yes' : 'no'}
+        </ThemedText>
+        <Button
+          label={streak.dayOff ? 'Count today' : 'Take today off'}
+          icon={streak.dayOff ? 'check' : 'coffee'}
+          size="sm"
+          variant="secondary"
+          accessibilityHint="A day off neither breaks nor extends the streak"
+          onPress={() => void saveDayPlan(today, { day_off: !streak.dayOff })}
+        />
       </View>
 
-      <ThemedText type="small">Days off…</ThemedText>
+      <ThemedText type="kicker" themeColor="textSecondary">
+        Days off…
+      </ThemedText>
       <View style={styles.row}>
         <ThemedTextInput value={from} onChangeText={setFrom} placeholder="From — mon, 4 jan" accessibilityLabel="First day off" style={styles.input} />
         <ThemedTextInput
@@ -105,42 +144,84 @@ export function StreakSheet({ streak, now }: { streak: StreakNow & { dayOff: boo
           accessibilityLabel="Last day off"
           style={styles.input}
         />
-        {link('Add', () => void addRange())}
+        <Button label="Add" icon="plus" size="sm" variant="primary" onPress={() => void addRange()} />
       </View>
       {problem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {problem}
         </ThemedText>
       ) : null}
       {upcoming.map((p) => (
         <View key={p.id} style={styles.row}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Off {dayLabel(p.planDate)}
-          </ThemedText>
-          {link('Remove', () => void saveDayPlan(p.planDate, { day_off: false }))}
+          <Pill label={`Off ${dayLabel(p.planDate)}`} icon="coffee" mono={false} />
+          <Button label="Remove" size="sm" variant="ghost" onPress={() => void saveDayPlan(p.planDate, { day_off: false })} />
         </View>
       ))}
-    </ThemedView>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  box: {
-    gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three - 4,
   },
-  list: {
-    gap: Spacing.half,
+  flame: {
+    width: 42,
+    height: 42,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flex: {
+    flex: 1,
+  },
+  strip: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+    paddingTop: Spacing.one,
+  },
+  cell: {
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  today: {
+    borderWidth: 2,
+    borderStyle: 'dashed',
+  },
+  legend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.three,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  legendDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 2,
+  },
+  divider: {
+    height: 1,
+    marginVertical: Spacing.one,
   },
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: Spacing.three,
+    gap: Spacing.two,
   },
   input: {
     flexGrow: 1,
     minWidth: 120,
+    paddingVertical: Spacing.two,
   },
 });

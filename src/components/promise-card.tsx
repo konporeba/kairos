@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CopyReadyBy } from '@/components/copy-ready-by';
 import { noRangeText } from '@/components/ready-by';
+import { NoticeCard } from '@/components/notice-card';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useForecast } from '@/hooks/use-forecast';
 import { useTasks } from '@/hooks/use-tasks';
@@ -41,21 +41,26 @@ export function PromiseCard({ now, plan }: { now: Date; plan: DayPlanResult<Pend
   const missed = troubled.filter((p) => p.status === 'missed').length;
 
   return (
-    <ThemedView type="backgroundElement" style={[styles.card, { borderColor: theme.accent }]}>
-      {/* Only the headline is announced; the dates below may change every minute. */}
-      <View accessibilityRole="alert">
-        <ThemedText type="smallBold">{headline(missed, troubled.length - missed)}</ThemedText>
-      </View>
+    <NoticeCard
+      icon="flag"
+      tone={missed > 0 ? 'danger' : 'warning'}
+      // Only the headline is announced; the dates below may change every minute.
+      title={
+        <View accessibilityRole="alert">
+          <ThemedText type="smallBold">{headline(missed, troubled.length - missed)}</ThemedText>
+        </View>
+      }
+      body="Copy the new date to update the client.">
       {troubled.map(({ task, promise, status, forecast: next }) => (
-        <View key={task.id} style={styles.item}>
+        <View key={task.id} style={[styles.item, { borderTopColor: theme.border }]}>
           <Pressable
             role="link"
             accessibilityHint="Opens the task"
             onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}>
-            <ThemedText type="small" numberOfLines={2}>
+            <ThemedText type="smallBold" numberOfLines={2}>
               {task.title}
             </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
+            <ThemedText type="caption" themeColor="textSecondary">
               Promised {promisedDay(promise.lateOn)}
               {status === 'missed' ? ' has passed' : ''} · {next.kind === 'range' ? `now ${rangeLabel(next)}` : noRangeText(next)}
             </ThemedText>
@@ -63,18 +68,14 @@ export function PromiseCard({ now, plan }: { now: Date; plan: DayPlanResult<Pend
           {next.kind === 'range' ? <CopyReadyBy task={task} range={next} again /> : null}
         </View>
       ))}
-    </ThemedView>
+    </NoticeCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-    borderWidth: 1,
-  },
   item: {
-    gap: Spacing.one,
+    gap: Spacing.two,
+    paddingTop: Spacing.three - 4,
+    borderTopWidth: 1,
   },
 });

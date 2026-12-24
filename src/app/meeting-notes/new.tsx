@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/action-button';
@@ -8,6 +8,8 @@ import { Choice } from '@/components/choice';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { ThemedView } from '@/components/themed-view';
+import { BackButton, ScreenTitle } from '@/components/screen-header';
+import { Backdrop } from '@/components/backdrop';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -56,15 +58,12 @@ export default function PasteNotesScreen() {
 
   return (
     <ThemedView style={styles.container}>
+      <Backdrop />
       <SafeAreaView style={styles.safeArea}>
-        <Pressable role="link" onPress={goBack}>
-          <ThemedText type="small" style={{ color: theme.accent }}>
-            ‹ Back
-          </ThemedText>
-        </Pressable>
+        <BackButton label="Back" onPress={goBack} />
         <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
-            <ThemedText type="subtitle">From meeting notes</ThemedText>
+            <ScreenTitle kicker="Meeting notes" title="Paste notes, get tasks." marked="get tasks." />
             <ThemedText type="small" themeColor="textSecondary">
               Paste notes from a meeting: its action items become tasks, and what others owe you becomes waiting-for. Saved
               right away, even offline.
@@ -100,14 +99,14 @@ export default function PasteNotesScreen() {
               style={styles.text}
             />
             {tooBig ? (
-              <ThemedText type="small" style={{ color: theme.accent }}>
+              <ThemedText type="small" style={{ color: theme.warning }}>
                 Over 200 kB: paste the part with the action items.
               </ThemedText>
             ) : null}
           </View>
 
           {error ? (
-            <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+            <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
               {error}
             </ThemedText>
           ) : null}

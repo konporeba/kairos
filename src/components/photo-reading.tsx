@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useAttachments } from '@/hooks/use-attachments';
 import { useTasks } from '@/hooks/use-tasks';
@@ -101,11 +102,7 @@ export function PhotoReadingState({ taskId }: { taskId: string }) {
             </ThemedText>
           ) : null}
           {view.canRetry ? (
-            <Pressable role="button" disabled={busy} onPress={() => void tryAgain()} accessibilityLabel="Try reading the photo again">
-              <ThemedText type="smallBold" style={{ color: theme.accent }}>
-                {busy ? 'Trying again…' : 'Try again'}
-              </ThemedText>
-            </Pressable>
+            <Button label={busy ? 'Trying again…' : 'Try again'} size="sm" variant="ghost" accessibilityLabel="Try reading the photo again" disabled={busy} onPress={() => void tryAgain()} />
           ) : (
             <ThemedText type="small" themeColor="textSecondary">
               Try again when you’re online.
@@ -123,7 +120,7 @@ export function PhotoReadingState({ taskId }: { taskId: string }) {
         </ThemedText>
       ) : null}
       {message ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {message}
         </ThemedText>
       ) : null}

@@ -73,14 +73,14 @@ export function LockScreen({
   }
 
   const error = message ? (
-    <ThemedText type="small" style={{ color: theme.accent }} role="alert">
+    <ThemedText type="small" style={{ color: theme.danger }} role="alert">
       {message}
     </ThemedText>
   ) : null;
 
   if (mode === 'reenroll') {
     return (
-      <GateScreen title="Set up Face ID again?" subtitle="Your password worked. Set up Face ID so next time a glance unlocks Kairos.">
+      <GateScreen title="Set up Face ID again?" marked="Face ID" subtitle="Your password worked. Set up Face ID so next time a glance unlocks Kairos.">
         <ActionButton label={pending ? 'Waiting for Face ID…' : 'Set up Face ID'} onPress={setUpAgain} disabled={pending} />
         <ActionButton label="Not now" variant="secondary" onPress={onUnlocked} disabled={pending} />
       </GateScreen>
@@ -89,7 +89,7 @@ export function LockScreen({
 
   if (mode === 'password') {
     return (
-      <GateScreen title="Kairos is locked" subtitle={`Enter the Kairos password for ${email}.`}>
+      <GateScreen title="Kairos is locked." marked="locked." subtitle={`Enter the Kairos password for ${email}.`} footer={null}>
         <ThemedText type="smallBold" nativeID="lock-password-label">
           Password
         </ThemedText>
@@ -128,7 +128,7 @@ export function LockScreen({
   }
 
   return (
-    <GateScreen title="Kairos is locked" subtitle="Tap to unlock with Face ID.">
+    <GateScreen title="Kairos is locked." marked="locked." subtitle="Tap to unlock with Face ID." footer={null}>
       {error}
       <ActionButton
         label={pending ? 'Waiting for Face ID…' : faceIdFailed ? 'Try Face ID again' : 'Unlock with Face ID'}

@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
+import { Card } from '@/components/card';
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { TimeInput } from '@/components/time-input';
@@ -63,8 +66,11 @@ export function MeetingEditor({
   }
 
   return (
-    <View style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
-      <ThemedText type="smallBold">{meeting ? 'Edit meeting' : 'Add meeting'}</ThemedText>
+    <Card selected>
+      <View style={styles.head}>
+        <Icon name="users" size={18} color={theme.q2} />
+        <ThemedText type="headline">{meeting ? 'Edit meeting' : 'Add meeting'}</ThemedText>
+      </View>
       <ThemedTextInput
         accessibilityLabel="Meeting title"
         placeholder="Title (optional)"
@@ -89,43 +95,35 @@ export function MeetingEditor({
         />
       </View>
       {problem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {problem}
         </ThemedText>
       ) : null}
       <View style={styles.actions}>
-        <Pressable role="button" onPress={save}>
-          <ThemedText type="smallBold" style={{ color: theme.accent }}>
-            Save
-          </ThemedText>
-        </Pressable>
+        <Button label="Save" icon="check" size="sm" variant="primary" onPress={save} />
         {meeting ? (
-          <Pressable
-            role="button"
+          <Button
+            label="Remove"
+            icon="trash"
+            size="sm"
+            variant="danger"
             onPress={async () => {
               await removeMeeting(meeting.id);
               onDone();
-            }}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Remove
-            </ThemedText>
-          </Pressable>
+            }}
+          />
         ) : null}
-        <Pressable role="button" onPress={onDone}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Cancel
-          </ThemedText>
-        </Pressable>
+        <Button label="Cancel" size="sm" variant="ghost" onPress={onDone} />
       </View>
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  box: {
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
   },
   row: {
     flexDirection: 'row',
@@ -136,6 +134,7 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
-    gap: Spacing.four,
+    flexWrap: 'wrap',
+    gap: Spacing.two,
   },
 });

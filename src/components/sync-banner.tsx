@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Platform, StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
+import { Card } from '@/components/card';
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -37,13 +39,13 @@ function QuarantineCard() {
   if (quarantined.length === 0) return null;
 
   return (
-    <ThemedView
-      type="backgroundElement"
-      role="alert"
-      style={[styles.card, styles.warning, { borderColor: theme.accent }]}>
-      <ThemedText type="smallBold">
+    <Card tone="danger" role="alert">
+      <View style={styles.head}>
+        <Icon name="alert" size={16} color={theme.danger} />
+        <ThemedText type="smallBold" style={{ color: theme.danger }}>
         {quarantined.length === 1 ? "1 change couldn't sync" : `${quarantined.length} changes couldn't sync`}
-      </ThemedText>
+        </ThemedText>
+      </View>
       {quarantined.map((q) => (
         <View key={q.changeId} style={styles.item}>
           <View style={styles.itemText}>
@@ -54,24 +56,18 @@ function QuarantineCard() {
               {q.error}
             </ThemedText>
           </View>
-          <Pressable
-            role="button"
-            hitSlop={8}
+          <Button
+            label="Discard"
+            size="sm"
+            variant="ghost"
             onPress={async () => {
               if (await confirmDiscard(q.title)) await discard(q.changeId);
-            }}>
-            <ThemedText type="smallBold" themeColor="textSecondary">
-              Discard
-            </ThemedText>
-          </Pressable>
+            }}
+          />
         </View>
       ))}
-      <Pressable role="button" onPress={() => void retry()} hitSlop={8}>
-        <ThemedText type="smallBold" style={{ color: theme.accent }}>
-          Retry
-        </ThemedText>
-      </Pressable>
-    </ThemedView>
+      <Button label="Retry" icon="redo" size="sm" variant="primary" onPress={() => void retry()} />
+    </Card>
   );
 }
 
@@ -111,41 +107,48 @@ function QueueBanner() {
 
   if (!failing) {
     return (
-      <ThemedView type="backgroundElement" role="summary" style={styles.card}>
-        <ThemedText type="small" themeColor="textSecondary">
+      <View role="summary" style={[styles.quiet, { backgroundColor: theme.backgroundSelected }]}>
+        <Icon name={syncState === 'offline' ? 'offline' : 'cloud'} size={15} color={theme.textSecondary} />
+        <ThemedText type="small" themeColor="textSecondary" style={styles.flex}>
           {count}
           {syncState === 'offline' ? ' · offline, saved on this device' : ''}
         </ThemedText>
-      </ThemedView>
+      </View>
     );
   }
 
   return (
-    <ThemedView
-      type="backgroundElement"
-      role="alert"
-      style={[styles.card, styles.warning, { borderColor: theme.accent }]}>
-      <ThemedText type="smallBold">
-        {pendingCount > 0 ? `${count} — sync isn't working` : "Sync isn't working"}
-      </ThemedText>
+    <Card tone="warning" role="alert">
+      <View style={styles.head}>
+        <Icon name="offline" size={16} color={theme.warning} />
+        <ThemedText type="smallBold" style={{ color: theme.warning }}>
+          {pendingCount > 0 ? `${count} — sync isn't working` : "Sync isn't working"}
+        </ThemedText>
+      </View>
       <ThemedText type="small" themeColor="textSecondary">
         {lastError ?? 'Kairos keeps trying. Your changes are saved on this device.'}
       </ThemedText>
-      <Pressable role="button" onPress={() => void retry()} hitSlop={8}>
-        <ThemedText type="smallBold" style={{ color: theme.accent }}>
-          Retry
-        </ThemedText>
-      </Pressable>
-    </ThemedView>
+      <Button label="Retry" icon="redo" size="sm" variant="primary" onPress={() => void retry()} />
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: Spacing.one,
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  quiet: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.pill,
+  },
+  flex: {
+    flex: 1,
   },
   item: {
     flexDirection: 'row',
@@ -154,9 +157,5 @@ const styles = StyleSheet.create({
   },
   itemText: {
     flex: 1,
-  },
-  warning: {
-    borderWidth: 1,
-    paddingVertical: Spacing.three,
   },
 });

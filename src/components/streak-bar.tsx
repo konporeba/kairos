@@ -35,7 +35,7 @@ export function StreakBar({ streak, open, onToggle }: { streak: StreakNow; open:
       <ThemedText
         type="small"
         themeColor={streak.today === 'at-risk' ? undefined : 'textSecondary'}
-        style={streak.today === 'at-risk' ? { color: theme.accent } : undefined}>
+        style={streak.today === 'at-risk' ? { color: theme.danger } : undefined}>
         {today}
       </ThemedText>
     </Pressable>

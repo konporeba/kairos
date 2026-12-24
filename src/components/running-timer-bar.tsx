@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useStopControl } from '@/components/long-run-prompt';
 import { ThemedText } from '@/components/themed-text';
+import { IconButton } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -10,7 +11,7 @@ import { useTicker } from '@/hooks/use-ticker';
 import { elapsedMinutes, elapsedSeconds, formatClock, isLongRun, TIMER_CAP_MINUTES } from '@/lib/time-entries';
 
 /**
- * The running timer on Today (S-19): "⏱ <title> · 12:34" with Stop; the title opens the task.
+ * The running timer on Today (S-19): an ink bar with the title, the clock and Stop; the title opens the task.
  * After 4 hours it asks "still working?". Nothing shows when no timer runs.
  */
 export function RunningTimerBar() {
@@ -26,25 +27,30 @@ export function RunningTimerBar() {
 
   return (
     <View style={styles.wrap}>
-      <View style={[styles.bar, { backgroundColor: theme.backgroundElement, borderColor: long ? theme.accent : theme.backgroundSelected }]}>
+      <View style={[styles.bar, { backgroundColor: theme.ink, borderColor: long ? theme.warning : theme.ink }]}>
+        <View style={[styles.pulse, { backgroundColor: long ? theme.warning : theme.accent }]} />
         <Pressable
           role="link"
           style={styles.main}
           accessibilityLabel={`Timer running on ${title}, ${elapsedMinutes(open, now)} minutes. Open the task`}
           onPress={() => router.push({ pathname: '/task/[id]', params: { id: open.taskId } })}>
-          <ThemedText type="small" numberOfLines={1}>
-            ⏱ {title} · {time}
+          <ThemedText type="caption" numberOfLines={1} style={{ color: theme.onInk, opacity: 0.7 }}>
+            Timer running
+          </ThemedText>
+          <ThemedText type="smallBold" numberOfLines={1} style={{ color: theme.onInk }}>
+            {title}
           </ThemedText>
         </Pressable>
-        <Pressable
-          role="button"
-          hitSlop={8}
+        <ThemedText type="mono" style={[styles.clock, { color: long ? theme.warning : theme.onInk }]}>
+          {time}
+        </ThemedText>
+        <IconButton
+          icon="stop"
+          size="sm"
+          variant="accent"
           accessibilityLabel={`Stop timer, ${elapsedMinutes(open, now)} minutes`}
-          onPress={stop}>
-          <ThemedText type="smallBold" style={{ color: theme.accent }}>
-            Stop
-          </ThemedText>
-        </Pressable>
+          onPress={stop}
+        />
       </View>
       {prompt}
     </View>
@@ -60,9 +66,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.three,
     paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.two,
+    paddingLeft: Spacing.three,
+    paddingRight: Spacing.two,
+    borderRadius: 18,
     borderWidth: 1,
+  },
+  pulse: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  clock: {
+    fontSize: 15,
+    fontVariant: ['tabular-nums'],
   },
   main: {
     flex: 1,

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { Spacing } from '@/constants/theme';
@@ -43,26 +44,32 @@ export function MoveTo({ task, onMoved }: { task: PendingTask; onMoved?: (date: 
     else void move(result.date);
   }
 
-  const link = (label: string, onPress: () => void, bold = false) => (
-    <Pressable key={label} role="button" accessibilityLabel={`${label}: ${task.title}`} onPress={onPress}>
-      <ThemedText type={bold ? 'smallBold' : 'small'} style={{ color: theme.accent }}>
-        {label}
-      </ThemedText>
-    </Pressable>
-  );
-
-  if (!open) return link('Move to…', () => setOpen(true));
+  if (!open) {
+    return (
+      <Button label="Move to…" icon="redo" size="sm" variant="secondary" accessibilityLabel={`Move to…: ${task.title}`} onPress={() => setOpen(true)} />
+    );
+  }
 
   return (
     <View style={styles.box}>
       <View style={styles.row}>
-        {link(`Tomorrow (${dayLabel(tomorrow)})`, () => void move(tomorrow))}
-        {nextMonday !== tomorrow ? link(`Next Monday (${dayLabel(nextMonday)})`, () => void move(nextMonday)) : null}
-        <Pressable role="button" onPress={() => (setOpen(false), setProblem(null))}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Cancel
-          </ThemedText>
-        </Pressable>
+        <Button
+          label={`Tomorrow · ${dayLabel(tomorrow)}`}
+          size="sm"
+          variant="soft"
+          accessibilityLabel={`Tomorrow (${dayLabel(tomorrow)}): ${task.title}`}
+          onPress={() => void move(tomorrow)}
+        />
+        {nextMonday !== tomorrow ? (
+          <Button
+            label={`Next Monday · ${dayLabel(nextMonday)}`}
+            size="sm"
+            variant="soft"
+            accessibilityLabel={`Next Monday (${dayLabel(nextMonday)}): ${task.title}`}
+            onPress={() => void move(nextMonday)}
+          />
+        ) : null}
+        <Button label="Cancel" size="sm" variant="ghost" onPress={() => (setOpen(false), setProblem(null))} />
       </View>
       <View style={styles.row}>
         <ThemedTextInput
@@ -73,10 +80,10 @@ export function MoveTo({ task, onMoved }: { task: PendingTask; onMoved?: (date: 
           accessibilityLabel={`Move "${task.title}" to`}
           style={styles.input}
         />
-        {link('Move', moveTyped, true)}
+        <Button label="Move" size="sm" variant="primary" accessibilityLabel={`Move: ${task.title}`} onPress={moveTyped} />
       </View>
       {problem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {problem}
         </ThemedText>
       ) : null}
@@ -92,11 +99,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: Spacing.three,
+    gap: Spacing.two,
   },
   input: {
     flex: 1,
     minWidth: 160,
-    paddingVertical: Spacing.one,
+    paddingVertical: Spacing.two,
   },
 });

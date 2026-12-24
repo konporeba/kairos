@@ -13,8 +13,8 @@
 
     <!-- Add to Home Screen. iOS reads the apple-* tags rather than the manifest's display. -->
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#1D1A17" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#FAF6F1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0C1020" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F4F5FA" media="(prefers-color-scheme: light)" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -42,12 +42,12 @@
     </style>
 
     <!-- Paint the theme background before the JS bundle boots, so a cold launch never
-         flashes white. Keep in sync with Colors.*.background in src/constants/theme.ts. -->
+         flashes the wrong colour. Keep in sync with Colors.*.background/text in
+         src/constants/theme.ts. The script below picks the scheme the app will show
+         (src/lib/appearance.ts: light 07:00–19:00 by default, or the owner's choice). -->
     <style>
-      html, body { background-color: #FAF6F1; color: #1D1A17; }
-      @media (prefers-color-scheme: dark) {
-        html, body { background-color: #1D1A17; color: #F6EDE3; }
-      }
+      html, body { background-color: #F4F5FA; color: #151A2D; }
+      html.kairos-dark, html.kairos-dark body { background-color: #0C1020; color: #EDF0F8; }
       #kairos-fallback {
         display: none;
         position: fixed;
@@ -58,22 +58,57 @@
         gap: 12px;
         padding: 24px;
         text-align: center;
-        font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font: 16px/1.4 Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       }
       #kairos-fallback.show { display: flex; }
       #kairos-fallback button {
         font: inherit;
         font-weight: 600;
-        padding: 10px 22px;
+        padding: 12px 24px;
         border: 0;
-        border-radius: 12px;
-        background: #D4472A;
+        border-radius: 999px;
+        background: #151A2D;
         color: #FFFFFF;
       }
-      @media (prefers-color-scheme: dark) {
-        #kairos-fallback button { background: #FF6B4A; color: #1D1A17; }
-      }
+      html.kairos-dark #kairos-fallback button { background: #EDF0F8; color: #0C1020; }
     </style>
+    <script>
+      // Mirrors schemeAt() in src/lib/appearance.ts for the first paint only; the app takes over once loaded.
+      (function () {
+        var dark = false;
+        try {
+          var p = JSON.parse(localStorage.getItem('kairos-appearance') || 'null') || {};
+          var now = new Date();
+          var hhmm = /^([01]\d|2[0-3]):([0-5]\d)$/;
+          var mins = function (t, d) { var m = hhmm.exec(typeof t === 'string' ? t : d); return Number(m[1]) * 60 + Number(m[2]); };
+          if (p.override && (p.override.scheme === 'dark' || p.override.scheme === 'light') && Date.parse(p.override.until) > now.getTime()) {
+            dark = p.override.scheme === 'dark';
+          } else if (p.mode === 'dark' || p.mode === 'light') {
+            dark = p.mode === 'dark';
+          } else if (p.mode === 'system') {
+            dark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          } else {
+            var day = mins(p.dayStart, '07:00');
+            var night = mins(p.nightStart, '19:00');
+            var at = now.getHours() * 60 + now.getMinutes();
+            var isDay = day === night ? true : day < night ? at >= day && at < night : at >= day || at < night;
+            dark = !isDay;
+          }
+        } catch (e) {}
+        var root = document.documentElement;
+        if (dark) root.className += ' kairos-dark';
+        root.style.colorScheme = dark ? 'dark' : 'light';
+        var metas = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = 0; i < metas.length; i++) {
+          if (i === 0) {
+            metas[i].setAttribute('content', dark ? '#0C1020' : '#F4F5FA');
+            metas[i].removeAttribute('media');
+          } else {
+            metas[i].parentNode.removeChild(metas[i]);
+          }
+        }
+      })();
+    </script>
   </head>
 
   <body>

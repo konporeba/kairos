@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { showActions, showUndo } from '@/components/undo-toast';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -75,11 +76,7 @@ export function AiSuggestions({
               </ThemedText>
             ) : null}
           </ThemedText>
-          <Pressable role="button" accessibilityLabel={`Accept ${fieldLabel(c.field)}`} onPress={() => void accept([c])}>
-            <ThemedText type="smallBold" style={{ color: theme.accent }}>
-              Accept
-            </ThemedText>
-          </Pressable>
+          <Button label="Accept" size="sm" variant="soft" icon="check" accessibilityLabel={`Accept ${fieldLabel(c.field)}`} onPress={() => void accept([c])} />
           <Pressable role="button" accessibilityLabel={`Dismiss ${fieldLabel(c.field)}`} onPress={() => void dismissSuggestion(c.id)}>
             <ThemedText type="small" themeColor="textSecondary">
               Dismiss
@@ -89,11 +86,7 @@ export function AiSuggestions({
       ))}
       {open.length > 1 ? (
         <View style={styles.row}>
-          <Pressable role="button" onPress={() => void accept(open)}>
-            <ThemedText type="smallBold" style={{ color: theme.accent }}>
-              Accept all
-            </ThemedText>
-          </Pressable>
+          <Button label="Accept all" size="sm" variant="soft" icon="check" onPress={() => void accept(open)} />
           <Pressable role="button" onPress={() => void dismissSuggestionsFor(task.id)}>
             <ThemedText type="small" themeColor="textSecondary">
               Dismiss all
@@ -188,11 +181,7 @@ export function MergeSuggestion({ change, onMerged }: { change: AiChange; onMerg
         </ThemedText>
       ) : null}
       {offline ? null : (
-        <Pressable role="button" accessibilityLabel={`Merge into ${target.title}`} disabled={busy} onPress={() => void merge()}>
-          <ThemedText type="smallBold" style={{ color: theme.accent }}>
-            {busy ? 'Merging…' : 'Merge'}
-          </ThemedText>
-        </Pressable>
+        <Button label={busy ? 'Merging…' : 'Merge'} size="sm" variant="ghost" accessibilityLabel={`Merge into ${target.title}`} disabled={busy} onPress={() => void merge()} />
       )}
       <Pressable role="button" accessibilityLabel={`Not the same as ${target.title}`} onPress={() => void dismissSuggestion(change.id)}>
         <ThemedText type="small" themeColor="textSecondary">
@@ -212,7 +201,6 @@ function KeepOrWaitingSuggestion({
   onValue?: OnAiValue;
   onDeleted?: () => void;
 }) {
-  const theme = useTheme();
   const { acceptSuggestion, dismissSuggestion, deleteSuggestedTask, restore, currentTask } = useTasks();
   const [name, setName] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -242,11 +230,7 @@ function KeepOrWaitingSuggestion({
   }
 
   const button = (label: string, onPress: () => void, strong = false, a11y?: string) => (
-    <Pressable role="button" accessibilityLabel={a11y ?? label} onPress={onPress}>
-      <ThemedText type={strong ? 'smallBold' : 'small'} themeColor={strong ? undefined : 'textSecondary'} style={strong ? { color: theme.accent } : undefined}>
-        {label}
-      </ThemedText>
-    </Pressable>
+    <Button label={label} size="sm" variant={strong ? 'soft' : 'ghost'} icon={strong ? 'check' : undefined} accessibilityLabel={a11y ?? label} onPress={onPress} />
   );
 
   return (
@@ -301,7 +285,6 @@ function KeepOrWaitingSuggestion({
  * the owner's own value (the AI leaves it alone from then on).
  */
 export function AiMark({ change, onValue }: { change: AiChange | undefined; onValue?: OnAiValue }) {
-  const theme = useTheme();
   const { undoAi } = useTasks();
   const [note, setNote] = useState<string | null>(null);
   if (!change) return null;
@@ -322,11 +305,7 @@ export function AiMark({ change, onValue }: { change: AiChange | undefined; onVa
           {note}
         </ThemedText>
       ) : (
-        <Pressable role="button" accessibilityLabel={`Undo the AI's ${fieldLabel(change.field).toLowerCase()}`} onPress={() => void undo(change)}>
-          <ThemedText type="smallBold" style={{ color: theme.accent }}>
-            Undo
-          </ThemedText>
-        </Pressable>
+        <Button label="Undo" size="sm" variant="ghost" icon="undo" accessibilityLabel={`Undo the AI's ${fieldLabel(change.field).toLowerCase()}`} onPress={() => void undo(change)} />
       )}
     </View>
   );

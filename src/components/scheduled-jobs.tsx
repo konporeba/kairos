@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -27,7 +27,7 @@ export function ScheduledJobs() {
   const theme = useTheme();
 
   return (
-    <ThemedView style={styles.section}>
+    <ThemedView style={[styles.section, { backgroundColor: theme.backgroundElement }]}>
       <ThemedText type="smallBold">Scheduled jobs</ThemedText>
       {state.status === 'loading' ? (
         <ThemedText type="small" themeColor="textSecondary">
@@ -38,21 +38,32 @@ export function ScheduledJobs() {
           Couldn&apos;t check scheduled jobs. Kairos tries again when you reopen it.
         </ThemedText>
       ) : (
-        state.jobs.map(({ job, health }) => (
-          <ThemedView key={job.name} type="backgroundElement" style={styles.row}>
-            <ThemedView type="backgroundElement" style={styles.rowTop}>
-              <ThemedText type="small">{job.label}</ThemedText>
-              <ThemedText
-                type="smallBold"
-                style={health.state === 'ok' ? undefined : { color: theme.accent }}>
-                {stateText(health)}
+        state.jobs.map(({ job, health }, i) => {
+          const tone = health.state === 'ok' ? theme.success : health.state === 'failed' ? theme.danger : theme.warning;
+          return (
+            <View key={job.name} style={[styles.row, i > 0 ? { borderTopColor: theme.border, borderTopWidth: 1 } : null]}>
+              <View style={styles.rowTop}>
+                <View style={[styles.dot, { backgroundColor: tone }]} />
+                <ThemedText type="small" style={styles.flex}>
+                  {job.label}
+                </ThemedText>
+                {health.state === 'ok' ? (
+                  <ThemedText type="mono" style={{ color: tone }}>
+                    OK
+                  </ThemedText>
+                ) : null}
+              </View>
+              {health.state === 'ok' ? null : (
+                <ThemedText type="caption" style={[styles.indent, { color: tone }]}>
+                  {stateText(health)}
+                </ThemedText>
+              )}
+              <ThemedText type="caption" themeColor="textTertiary" style={styles.indent}>
+                Last successful run: {health.lastOkAt ? lastRunLabel.format(health.lastOkAt) : 'never'}
               </ThemedText>
-            </ThemedView>
-            <ThemedText type="small" themeColor="textSecondary">
-              Last successful run: {health.lastOkAt ? lastRunLabel.format(health.lastOkAt) : 'never'}
-            </ThemedText>
-          </ThemedView>
-        ))
+            </View>
+          );
+        })
       )}
     </ThemedView>
   );
@@ -61,15 +72,26 @@ export function ScheduledJobs() {
 const styles = StyleSheet.create({
   section: {
     gap: Spacing.two,
+    padding: Spacing.three,
   },
   row: {
-    gap: Spacing.half,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
+    gap: 2,
+    paddingVertical: Spacing.two + 2,
   },
   rowTop: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'center',
     gap: Spacing.two,
+  },
+  flex: {
+    flex: 1,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  indent: {
+    paddingLeft: 16,
   },
 });

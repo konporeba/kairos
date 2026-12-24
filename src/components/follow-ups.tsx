@@ -2,6 +2,9 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
+import { NoticeCard } from '@/components/notice-card';
+import { Pill } from '@/components/pill';
 import { PICK_MS, showActions, showUndo } from '@/components/undo-toast';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -26,12 +29,18 @@ export function FollowUps({ now }: { now: Date }) {
   if (due.length === 0) return null;
 
   return (
-    <View style={[styles.box, { borderColor: theme.accent }]} accessibilityLabel="Follow-ups due">
-      <ThemedText type="smallBold">Follow up</ThemedText>
+    <NoticeCard
+      icon="hourglass"
+      tone="q3"
+      title="Follow up"
+      body={due.length === 1 ? 'Someone owes you an update.' : `${due.length} people owe you an update.`}
+      role="region">
       {due.map(({ task, daysLate }) => (
-        <FollowUpRow key={task.id} task={task} daysLate={daysLate} now={now} />
+        <View key={task.id} style={[styles.divided, { borderTopColor: theme.border }]}>
+          <FollowUpRow task={task} daysLate={daysLate} now={now} />
+        </View>
       ))}
-    </View>
+    </NoticeCard>
   );
 }
 
@@ -80,63 +89,84 @@ export function FollowUpRow({ task, daysLate, now }: { task: PendingTask; daysLa
       <Pressable
         role="link"
         accessibilityHint="Opens the task, to pick another follow-up date"
-        onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}>
-        <ThemedText type="small">
-          ⏳ {task.waitingFor}: {task.title}
-        </ThemedText>
-        <ThemedText
-          type="small"
-          themeColor={daysLate > 0 ? undefined : 'textSecondary'}
-          style={daysLate > 0 ? { color: theme.accent } : undefined}>
-          {followUpLabel(task, today, (d) => formatDay(d, null, now))}
-          {task.followUpCount > 0 ? ` · followed up ${task.followUpCount}×` : ''}
-        </ThemedText>
+        onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}
+        style={styles.head}>
+        <View style={[styles.avatar, { backgroundColor: theme.q3Soft }]}>
+          <ThemedText type="smallBold" style={{ color: theme.q3 }}>
+            {initials(task.waitingFor ?? '?')}
+          </ThemedText>
+        </View>
+        <View style={styles.flex}>
+          <ThemedText type="smallBold" numberOfLines={2}>
+            {task.title}
+          </ThemedText>
+          <ThemedText type="caption" themeColor="textSecondary">
+            {task.waitingFor} ·{' '}
+            <ThemedText type="caption" style={{ color: daysLate > 0 ? theme.danger : theme.textSecondary }}>
+              {followUpLabel(task, today, (d) => formatDay(d, null, now))}
+            </ThemedText>
+            {task.followUpCount > 0 ? ` · followed up ${task.followUpCount}×` : ''}
+          </ThemedText>
+        </View>
       </Pressable>
       <View style={styles.actions}>
-        <ThemedText type="small" themeColor="textSecondary">
+        <ThemedText type="kicker" themeColor="textTertiary">
           Again in
         </ThemedText>
         {FOLLOW_UP_DAYS.map((days) => (
-          <Pressable
+          <Pill
             key={days}
-            role="button"
-            hitSlop={6}
+            label={`${days}d`}
+            tone="outline"
             accessibilityLabel={`Followed up: again in ${days} days`}
-            onPress={() => act({ kind: 'again', days })}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              {days}d
-            </ThemedText>
-          </Pressable>
+            onPress={() => act({ kind: 'again', days })}
+          />
         ))}
-        <Pressable role="button" hitSlop={6} accessibilityLabel={`Got it: ${task.title}`} onPress={() => void gotIt()}>
-          <ThemedText type="small" style={{ color: theme.accent }}>
-            Got it
-          </ThemedText>
-        </Pressable>
-        <Pressable role="button" hitSlop={6} accessibilityLabel={`Back to me: ${task.title}`} onPress={() => act({ kind: 'back' })}>
-          <ThemedText type="small" style={{ color: theme.accent }}>
-            Back to me
-          </ThemedText>
-        </Pressable>
+        <View style={styles.spacer} />
+        <Button label="Got it" icon="check" size="sm" variant="soft" accessibilityLabel={`Got it: ${task.title}`} onPress={() => void gotIt()} />
+        <Button label="Back to me" size="sm" variant="ghost" accessibilityLabel={`Back to me: ${task.title}`} onPress={() => act({ kind: 'back' })} />
       </View>
     </View>
   );
 }
 
+/** "Anna (Northwind)" → "AN". */
+function initials(name: string): string {
+  const words = name.replace(/[()]/g, ' ').split(/\s+/).filter(Boolean);
+  return ((words[0]?.[0] ?? '') + (words[1]?.[0] ?? '')).toUpperCase() || '?';
+}
+
 const styles = StyleSheet.create({
-  box: {
-    gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-    borderWidth: 1,
+  divided: {
+    borderTopWidth: 1,
+    paddingTop: Spacing.three - 4,
   },
   item: {
-    gap: Spacing.one,
+    gap: Spacing.two + 2,
+  },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two + 2,
+  },
+  avatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flex: {
+    flex: 1,
+    gap: 2,
   },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: Spacing.three,
+    gap: Spacing.two,
+  },
+  spacer: {
+    flexGrow: 1,
   },
 });

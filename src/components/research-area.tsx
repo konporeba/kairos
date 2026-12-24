@@ -4,6 +4,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Choice, choiceStyles } from '@/components/choice';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
+import { Button } from '@/components/button';
+import { RowChevron, settingStyles } from '@/components/settings-group';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -38,7 +40,11 @@ export function ResearchArea() {
           setProblem(null);
           setDraft({ area: settings.homeArea ?? '', radius: settings.researchRadiusKm });
         }}
-        style={[styles.box, { backgroundColor: theme.backgroundElement }]}>
+        style={(state) => [
+          styles.box,
+          settingStyles.summary,
+          { backgroundColor: (state as { hovered?: boolean }).hovered || state.pressed ? theme.backgroundSelected : theme.backgroundElement },
+        ]}>
         <ThemedText type="smallBold">Research</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {summary}
@@ -46,9 +52,7 @@ export function ResearchArea() {
         <ThemedText type="small" themeColor="textSecondary">
           {PRIVACY}
         </ThemedText>
-        <ThemedText type="small" style={{ color: theme.accent }}>
-          Edit
-        </ThemedText>
+        <RowChevron />
       </Pressable>
     );
   }
@@ -92,21 +96,13 @@ export function ResearchArea() {
         {PRIVACY}
       </ThemedText>
       {problem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {problem}
         </ThemedText>
       ) : null}
       <View style={styles.row}>
-        <Pressable role="button" onPress={() => void save()}>
-          <ThemedText type="smallBold" style={{ color: theme.accent }}>
-            Save
-          </ThemedText>
-        </Pressable>
-        <Pressable role="button" onPress={() => setDraft(null)}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Cancel
-          </ThemedText>
-        </Pressable>
+        <Button label="Save" size="sm" variant="soft" icon="check" onPress={() => void save()} />
+        <Button label="Cancel" size="sm" variant="ghost" onPress={() => setDraft(null)} />
       </View>
     </View>
   );
@@ -116,7 +112,6 @@ const styles = StyleSheet.create({
   box: {
     gap: Spacing.two,
     padding: Spacing.three,
-    borderRadius: Spacing.three,
   },
   row: {
     flexDirection: 'row',

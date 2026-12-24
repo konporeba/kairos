@@ -1,8 +1,9 @@
 import { type ReactNode, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -38,19 +39,12 @@ export function LongRunPrompt({ entry, onDone }: { entry: TimeEntry; onDone: () 
   }
 
   return (
-    <View role="alert" style={[styles.box, { borderColor: theme.accent }]}>
+    <View role="alert" style={[styles.box, { borderColor: theme.warning, backgroundColor: theme.warningSoft }]}>
       <ThemedText type="small">
         Timer ran {hours} h — keep {CAP_HOURS} h or enter the real time?
       </ThemedText>
       <View style={styles.row}>
-        <Pressable
-          role="button"
-          onPress={() => void finish()}
-          style={[styles.button, { backgroundColor: theme.accent }]}>
-          <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
-            Keep {CAP_HOURS} h
-          </ThemedText>
-        </Pressable>
+        <Button label={`Keep ${CAP_HOURS} h`} size="sm" variant="primary" onPress={() => void finish()} />
       </View>
       <View style={styles.row}>
         <ThemedTextInput
@@ -65,14 +59,10 @@ export function LongRunPrompt({ entry, onDone }: { entry: TimeEntry; onDone: () 
           autoCapitalize="none"
           style={styles.input}
         />
-        <Pressable role="button" hitSlop={8} onPress={saveReal}>
-          <ThemedText type="smallBold" style={{ color: theme.accent }}>
-            Save
-          </ThemedText>
-        </Pressable>
+        <Button label="Save" size="sm" variant="soft" icon="check" onPress={saveReal} />
       </View>
       {error ? (
-        <ThemedText type="small" style={{ color: theme.accent }}>
+        <ThemedText type="small" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       ) : null}
@@ -101,7 +91,7 @@ export function useStopControl(): { open: TimeEntry | null; stop: () => void; pr
     open && asking === open.id ? (
       <LongRunPrompt entry={open} onDone={() => setAsking(null)} />
     ) : failed ? (
-      <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+      <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
         Couldn&apos;t save on this device. Try again.
       </ThemedText>
     ) : null;

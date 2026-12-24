@@ -1,15 +1,16 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { ActionButton } from '@/components/action-button';
+import { Button, type ButtonVariant } from '@/components/button';
 import { Choice } from '@/components/choice';
+import { Icon, type IconName } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { TimeInput } from '@/components/time-input';
 import { showUndo } from '@/components/undo-toast';
 import { type WaitingDraft, WaitingField } from '@/components/waiting-field';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { dayLabel } from '@/lib/calendar-import';
@@ -120,31 +121,43 @@ export function StuckDecisions({
     }
   }
 
-  const link = (label: string, onPress: () => void, a11y = `${label}: ${task.title}`, disabled = false) => (
-    <Pressable key={label} role="button" hitSlop={6} accessibilityLabel={a11y} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}>
-      <ThemedText type="small" themeColor={disabled ? 'textSecondary' : undefined} style={disabled ? undefined : { color: theme.accent }}>
-        {label}
-      </ThemedText>
-    </Pressable>
-  );
+  const link = (
+    label: string,
+    onPress: () => void,
+    a11y = `${label}: ${task.title}`,
+    disabled = false,
+    icon?: IconName,
+    variant: ButtonVariant = 'secondary',
+  ) => <Button key={label} label={label} icon={icon} size="sm" variant={variant} accessibilityLabel={a11y} disabled={disabled} onPress={onPress} />;
   const back = () => (setMode(variant === 'card' ? 'menu' : 'closed'), setProblem(null));
 
   if (mode === 'closed') {
     return (
       <View style={styles.compact}>
-        {link('Stuck · decide', () => setMode('menu'), `Stuck, postponed ${count} times: decide on ${task.title}`)}
+        <Button
+          label="Stuck · decide"
+          icon="zap"
+          size="sm"
+          variant="ghost"
+          accessibilityLabel={`Stuck, postponed ${count} times: decide on ${task.title}`}
+          onPress={() => setMode('menu')}
+          style={styles.decide}
+        />
       </View>
     );
   }
 
   return (
     <View
-      style={[styles.box, variant === 'card' ? { backgroundColor: theme.backgroundElement, padding: Spacing.three } : styles.compact]}
+      style={[styles.box, variant === 'card' ? [styles.card, { backgroundColor: theme.warningSoft }] : styles.compact]}
       role="region"
       accessibilityLabel="Stuck task">
-      <ThemedText type="smallBold">
-        Postponed {count}× · {plural(days, 'day')}. What now?
-      </ThemedText>
+      <View style={styles.head}>
+        <Icon name="redo" size={16} color={theme.warning} />
+        <ThemedText type="smallBold" style={[styles.flex, { color: variant === 'card' ? theme.warning : theme.text }]}>
+          Postponed {count}× · {plural(days, 'day')}. What now?
+        </ThemedText>
+      </View>
 
       {mode === 'menu' ? (
         <View style={styles.row}>
@@ -153,12 +166,14 @@ export function StuckDecisions({
             () => (onBreakdown ? onBreakdown() : router.push({ pathname: '/task/[id]', params: { id: task.id, breakdown: '1' } })),
             offline ? 'Break down needs a connection' : `Break down with AI: ${task.title}`,
             offline,
+            'sparkles',
+            'soft',
           )}
-          {link('Hand off', () => setMode('handoff'))}
-          {link('Book a slot', () => setMode('slot'))}
-          {link('Delete', () => void del())}
-          {link('Keep as is', () => void save(keepFields(now)))}
-          {variant === 'compact' ? link('Close', back, 'Close the stuck prompt') : null}
+          {link('Hand off', () => setMode('handoff'), undefined, false, 'users')}
+          {link('Book a slot', () => setMode('slot'), undefined, false, 'calendar')}
+          {link('Delete', () => void del(), undefined, false, 'trash', 'danger')}
+          {link('Keep as is', () => void save(keepFields(now)), undefined, false, 'check', 'ghost')}
+          {variant === 'compact' ? link('Close', back, 'Close the stuck prompt', false, 'x', 'ghost') : null}
         </View>
       ) : null}
 
@@ -177,8 +192,8 @@ export function StuckDecisions({
             now={now}
           />
           <View style={styles.row}>
-            <ActionButton label="Hand off" onPress={handOff} disabled={saving || waiting.name.trim() === ''} />
-            {link('Cancel', back, 'Cancel hand off')}
+            <Button label="Hand off" icon="users" variant="primary" onPress={handOff} disabled={saving || waiting.name.trim() === ''} />
+            {link('Cancel', back, 'Cancel hand off', false, undefined, 'ghost')}
           </View>
         </View>
       ) : null}
@@ -207,14 +222,14 @@ export function StuckDecisions({
             ))}
           </View>
           <View style={styles.row}>
-            <ActionButton label="Book" onPress={bookSlot} disabled={saving || time.trim() === ''} />
-            {link('Cancel', back, 'Cancel booking')}
+            <Button label="Book" icon="check" variant="primary" onPress={bookSlot} disabled={saving || time.trim() === ''} />
+            {link('Cancel', back, 'Cancel booking', false, undefined, 'ghost')}
           </View>
         </View>
       ) : null}
 
       {problem ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {problem}
         </ThemedText>
       ) : null}
@@ -224,18 +239,33 @@ export function StuckDecisions({
 
 const styles = StyleSheet.create({
   box: {
+    gap: Spacing.three - 4,
+    borderRadius: Radius.lg,
+  },
+  card: {
+    padding: Spacing.three,
+  },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.two,
-    borderRadius: Spacing.two,
+  },
+  flex: {
+    flex: 1,
   },
   compact: {
-    paddingLeft: Spacing.five,
+    paddingLeft: 36,
     paddingBottom: Spacing.two,
+  },
+  decide: {
+    alignSelf: 'flex-start',
+    marginLeft: -Spacing.two,
   },
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: Spacing.three,
+    gap: Spacing.two,
   },
   choices: {
     flexDirection: 'row',

@@ -4,7 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import { OlderResultRow } from '@/components/older-result-row';
 import { TaskRow } from '@/components/task-row';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { Icon, type IconName } from '@/components/icon';
+import { EmptyState, SectionHeader } from '@/components/section-header';
+import { TaskGroup } from '@/components/task-group';
 import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useOlderSearch } from '@/hooks/use-older-search';
@@ -28,20 +30,19 @@ function HitRow({ hit, now }: { hit: SearchHit<PendingTask>; now: Date }) {
     <View>
       <TaskRow task={hit.task} now={now} />
       {hit.field !== 'title' ? (
-        <ThemedText type="small" themeColor="textSecondary" style={styles.why}>
-          Matched in {FIELD_LABEL[hit.field]}
-        </ThemedText>
+        <View style={styles.why}>
+          <Icon name="search" size={12} color="textTertiary" />
+          <ThemedText type="caption" themeColor="textSecondary">
+            Matched in {FIELD_LABEL[hit.field]}
+          </ThemedText>
+        </View>
       ) : null}
     </View>
   );
 }
 
-function Heading({ children }: { children: string }) {
-  return (
-    <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
-      {children}
-    </ThemedText>
-  );
+function Heading({ children, icon, count }: { children: string; icon: IconName; count: number }) {
+  return <SectionHeader title={children} icon={icon} count={count} style={styles.heading} />;
 }
 
 /**
@@ -63,28 +64,49 @@ export function SearchResults({ query }: { query: string }) {
 
   return (
     <View>
-      {open.length > 0 ? <Heading>Open</Heading> : null}
-      {open.map((hit) => (
-        <HitRow key={hit.task.id} hit={hit} now={now} />
-      ))}
-      {completed.length > 0 ? <Heading>Completed in the last 7 days</Heading> : null}
-      {completed.map((hit) => (
-        <HitRow key={hit.task.id} hit={hit} now={now} />
-      ))}
-      {olderHits.length > 0 ? <Heading>Older completed</Heading> : null}
-      {olderHits.map((hit) => (
-        <OlderResultRow key={hit.id} hit={hit} now={now} />
-      ))}
+      {open.length > 0 ? (
+        <>
+          <Heading icon="circle" count={open.length}>
+            Open
+          </Heading>
+          <TaskGroup>
+            {open.map((hit) => (
+              <HitRow key={hit.task.id} hit={hit} now={now} />
+            ))}
+          </TaskGroup>
+        </>
+      ) : null}
+      {completed.length > 0 ? (
+        <>
+          <Heading icon="checkCircle" count={completed.length}>
+            Completed in the last 7 days
+          </Heading>
+          <TaskGroup>
+            {completed.map((hit) => (
+              <HitRow key={hit.task.id} hit={hit} now={now} />
+            ))}
+          </TaskGroup>
+        </>
+      ) : null}
+      {olderHits.length > 0 ? (
+        <>
+          <Heading icon="clock" count={olderHits.length}>
+            Older completed
+          </Heading>
+          <TaskGroup>
+            {olderHits.map((hit) => (
+              <OlderResultRow key={hit.id} hit={hit} now={now} />
+            ))}
+          </TaskGroup>
+        </>
+      ) : null}
 
       {nothing && older.state !== 'loading' ? (
-        <ThemedView type="backgroundElement" style={styles.empty}>
-          <ThemedText type="smallBold">No tasks match “{query.trim()}”</ThemedText>
-          {older.state === 'unavailable' ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              Older completed tasks couldn’t be searched — you may be offline.
-            </ThemedText>
-          ) : null}
-        </ThemedView>
+        <EmptyState
+          icon="search"
+          title={`No tasks match “${query.trim()}”`}
+          hint={older.state === 'unavailable' ? 'Older completed tasks couldn’t be searched — you may be offline.' : 'Try another word, or press ⌘K to add it as a task.'}
+        />
       ) : (
         <View style={styles.status}>
           {older.state === 'loading' ? (
@@ -110,16 +132,16 @@ export function SearchResults({ query }: { query: string }) {
 
 const styles = StyleSheet.create({
   heading: {
-    paddingTop: Spacing.three,
-  },
-  why: {
-    paddingLeft: Spacing.five,
+    paddingTop: Spacing.four,
     paddingBottom: Spacing.two,
   },
-  empty: {
+  why: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.one,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
+    paddingLeft: Spacing.five + 4,
+    marginTop: -Spacing.two,
+    paddingBottom: Spacing.two,
   },
   status: {
     gap: Spacing.one,

@@ -1,7 +1,9 @@
-import { Link, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
+import { NoticeCard } from '@/components/notice-card';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
@@ -38,55 +40,52 @@ export function DueNow({ now }: { now: Date }) {
 
   if (items.length === 0) return null;
   return (
-    <View style={[styles.box, { borderColor: theme.accent }]} accessibilityLabel="Reminders due now">
-      <ThemedText type="smallBold">Due now</ThemedText>
+    <NoticeCard
+      icon="bell"
+      tone="q3"
+      title="Due now"
+      body={items.length === 1 ? 'A reminder fired on an open task.' : `${items.length} reminders fired on open tasks.`}
+      role="region">
       {items.map((item) => (
-        <View key={`${item.task.id}|${item.key}`} style={styles.row}>
+        <View key={`${item.task.id}|${item.key}`} style={[styles.row, { borderTopColor: theme.border }]}>
           <Pressable
             role="link"
             style={styles.main}
             onPress={() => router.push({ pathname: '/task/[id]', params: { id: item.task.id } })}>
-            <ThemedText type="small">🔔 {item.task.title}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Reminder at {timeOf(item.at)}
+            <ThemedText type="smallBold" numberOfLines={2}>
+              {item.task.title}
+            </ThemedText>
+            <ThemedText type="mono" themeColor="textSecondary">
+              REMINDER · {timeOf(item.at)}
             </ThemedText>
           </Pressable>
-          <Pressable
-            role="button"
+          <Button
+            label="Got it"
+            icon="check"
+            size="sm"
+            variant="soft"
             accessibilityLabel={`Got it: ${item.task.title}`}
-            hitSlop={8}
-            onPress={() => setDismissed(dismissReminder(`${item.task.id}|${item.key}`))}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              Got it
-            </ThemedText>
-          </Pressable>
+            onPress={() => setDismissed(dismissReminder(`${item.task.id}|${item.key}`))}
+          />
         </View>
       ))}
       {pushOn ? null : (
-        <Link href="/account">
-          <ThemedText type="small" style={{ color: theme.accent }}>
-            Turn on reminders on this device
-          </ThemedText>
-        </Link>
+        <Button label="Turn on reminders on this device" icon="bell" size="sm" variant="ghost" role="link" onPress={() => router.push('/account')} />
       )}
-    </View>
+    </NoticeCard>
   );
 }
 
 const styles = StyleSheet.create({
-  box: {
-    gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-    borderWidth: 1,
-  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+    paddingTop: Spacing.two + 2,
+    borderTopWidth: 1,
   },
   main: {
     flex: 1,
-    gap: Spacing.half,
+    gap: 3,
   },
 });

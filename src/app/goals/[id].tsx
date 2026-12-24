@@ -1,19 +1,21 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { CompleteControl } from '@/components/complete-control';
 import { ProjectForm } from '@/components/project-forms';
 import { ProjectRow } from '@/components/project-row';
 import { TaskScreen } from '@/components/task-screen';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { showUndo } from '@/components/undo-toast';
+import { Button } from '@/components/button';
+import { BackButton, ScreenTitle } from '@/components/screen-header';
+import { EmptyState } from '@/components/section-header';
+import { Card } from '@/components/card';
 import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useProjectHealth } from '@/hooks/use-project-health';
 import { useTasks } from '@/hooks/use-tasks';
-import { useTheme } from '@/hooks/use-theme';
 import { countLine, type Goal, isActive, sortProjects } from '@/lib/projects';
 import { formatDay } from '@/lib/tasks';
 
@@ -24,7 +26,6 @@ function goBack() {
 
 /** One goal (S-25) with its projects and their health; a goal has no health of its own. */
 export default function GoalScreen() {
-  const theme = useTheme();
   const now = useNow();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { goals, projects, loaded, completeGoal, reopenGoal, removeGoal, restoreGoal } = useTasks();
@@ -47,20 +48,12 @@ export default function GoalScreen() {
       header={
         <View style={styles.header}>
           <View style={styles.topRow}>
-            <Pressable role="link" onPress={goBack}>
-              <ThemedText type="small" style={{ color: theme.accent }}>
-                ‹ Projects
-              </ThemedText>
-            </Pressable>
+            <BackButton label="Back to Projects" onPress={goBack} />
             {goal && !editing ? (
-              <Pressable role="button" onPress={() => setEditing(true)}>
-                <ThemedText type="small" style={{ color: theme.accent }}>
-                  Edit
-                </ThemedText>
-              </Pressable>
+              <Button label="Edit" size="sm" variant="ghost" icon="pencil" onPress={() => setEditing(true)} />
             ) : null}
           </View>
-          <ThemedText type="subtitle">{goal?.name ?? 'Goal'}</ThemedText>
+          <ScreenTitle kicker="Goal" title={goal?.name ?? 'Goal'} />
           {goal && !editing ? (
             <>
               <ThemedText type="small" themeColor="textSecondary">
@@ -90,36 +83,32 @@ export default function GoalScreen() {
       }>
       {!goal ? (
         loaded ? (
-          <ThemedView type="backgroundElement" style={styles.empty}>
-            <ThemedText type="smallBold">Goal not found</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              It may have been deleted on another device.
-            </ThemedText>
-          </ThemedView>
+          <EmptyState icon="search" title="Goal not found" hint="It may have been deleted on another device." />
         ) : null
       ) : editing ? (
         <ProjectForm key={goal.id} kind="goal" row={goal} onDone={() => setEditing(false)} onDelete={() => remove(goal)} />
       ) : (
         <>
-          {active.map((p) => (
-            <ProjectRow key={p.id} project={p} health={health(p)} />
-          ))}
+          {active.length > 0 ? (
+            <Card padded={false} style={styles.group}>
+              {active.map((p, i) => (
+                <ProjectRow key={p.id} project={p} health={health(p)} last={i === active.length - 1} />
+              ))}
+            </Card>
+          ) : null}
           {own.length === 0 ? (
-            <ThemedView type="backgroundElement" style={styles.empty}>
-              <ThemedText type="smallBold">No projects yet</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Open a project and tap Edit to put it in this goal.
-              </ThemedText>
-            </ThemedView>
+            <EmptyState icon="briefcase" title="No projects yet" hint="Open a project and tap Edit to put it in this goal." />
           ) : null}
           {completed.length > 0 ? (
             <View style={styles.section}>
               <ThemedText type="smallBold" themeColor="textSecondary">
                 Completed
               </ThemedText>
-              {completed.map((p) => (
-                <ProjectRow key={p.id} project={p} health={null} />
-              ))}
+              <Card padded={false} style={styles.group}>
+                {completed.map((p, i) => (
+                  <ProjectRow key={p.id} project={p} health={null} last={i === completed.length - 1} />
+                ))}
+              </Card>
             </View>
           ) : null}
         </>
@@ -129,6 +118,10 @@ export default function GoalScreen() {
 }
 
 const styles = StyleSheet.create({
+  group: {
+    overflow: 'hidden',
+    gap: 0,
+  },
   header: {
     gap: Spacing.two,
   },

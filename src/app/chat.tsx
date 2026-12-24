@@ -1,17 +1,24 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Backdrop } from '@/components/backdrop';
+import { IconButton } from '@/components/button';
 import { ChatMessageView } from '@/components/chat-message';
 import { ChatWorking } from '@/components/chat-working';
+import { Icon, type IconName } from '@/components/icon';
+import { Kicker } from '@/components/kicker';
+import { Marked } from '@/components/marked';
+import { Pill } from '@/components/pill';
+import { BackButton } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { ThemedView } from '@/components/themed-view';
 import { showActions, showUndo, UndoToast } from '@/components/undo-toast';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
-import { useTheme } from '@/hooks/use-theme';
+import { useShadows, useTheme } from '@/hooks/use-theme';
 import { undoNote } from '@/lib/ai-changes';
 import {
   allUndone,
@@ -29,6 +36,7 @@ import {
   withResult,
 } from '@/lib/chat';
 import { clearChat, loadChat, sendChat } from '@/lib/chat-api';
+import { webOnly } from '@/lib/web-style';
 
 function goBack() {
   if (router.canGoBack()) router.back();
@@ -45,6 +53,10 @@ const PENDING_ID = 'pending-owner-message';
  */
 export default function ChatScreen() {
   const theme = useTheme();
+  const shadows = useShadows();
+  const [focused, setFocused] = useState(false);
+  // The message box grows with its text, up to 140 px (a multiline field does not on the web).
+  const [inputHeight, setInputHeight] = useState(38);
   const { taskId: param } = useLocalSearchParams<{ taskId?: string }>();
   const taskId = typeof param === 'string' && param ? param : null;
   const { taskById, syncState, sync, undoAi, restore, currentAiChanges, aiChanges } = useTasks();
@@ -148,28 +160,29 @@ export default function ChatScreen() {
 
   const last = messages[messages.length - 1];
   const canSend = !busy && !offline && !capped && text.trim().length > 0;
-  const accent = (on: boolean) => (on ? { color: theme.accent } : undefined);
+  const starters = task ? TASK_STARTERS : STARTERS;
 
   return (
     <ThemedView style={styles.container}>
+      <Backdrop />
       <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.safeArea}>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.header}>
-            <View style={styles.row}>
-              <Pressable role="link" onPress={goBack}>
-                <ThemedText type="small" style={accent(true)}>
-                  ‹ Back
-                </ThemedText>
-              </Pressable>
-              <Pressable role="button" disabled={busy || messages.length === 0} accessibilityState={{ disabled: busy || messages.length === 0 }} onPress={newChat}>
-                <ThemedText type="small" themeColor={busy || messages.length === 0 ? 'textSecondary' : undefined} style={accent(!busy && messages.length > 0)}>
-                  New chat
-                </ThemedText>
-              </Pressable>
+            <BackButton onPress={goBack} />
+            <View style={styles.titles}>
+              <Kicker>{task ? 'About this task' : 'Ask Kairos'}</Kicker>
+              <ThemedText type="headline" numberOfLines={1}>
+                {chatTitle(task)}
+              </ThemedText>
             </View>
-            <ThemedText type="subtitle" numberOfLines={2}>
-              {chatTitle(task)}
-            </ThemedText>
+            <IconButton
+              icon="pencil"
+              variant="outline"
+              accessibilityLabel="New chat"
+              accessibilityHint="Clears this conversation; its changes stay undoable"
+              disabled={busy || messages.length === 0}
+              onPress={newChat}
+            />
           </View>
 
           <ScrollView
@@ -177,13 +190,49 @@ export default function ChatScreen() {
             style={styles.flex}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
             onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
             {loaded && messages.length === 0 ? (
-              <ThemedText type="small" themeColor="textSecondary">
-                {task
-                  ? 'Ask about this task or its research, or ask for a change.'
-                  : "Ask about your tasks (\u201Cwhat's due this week?\u201D) or ask for a change (\u201Cmove the dentist task to Friday\u201D)."}
-              </ThemedText>
+              <View style={styles.welcome}>
+                <View style={[styles.mark, { backgroundColor: theme.accentSoft }]}>
+                  <Icon name="sparkles" size={26} color={theme.accent} />
+                </View>
+                <ThemedText type="display" style={styles.welcomeTitle}>
+                  {task ? 'What about ' : 'What can I '}
+                  <Marked>{task ? 'this task?' : 'help with?'}</Marked>
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.welcomeHint}>
+                  {task
+                    ? 'Ask about it or its research, or ask for a change. Every change can be undone.'
+                    : 'Ask about your tasks, or ask for a change in plain words. Every change can be undone; deletes and big changes wait for your Confirm.'}
+                </ThemedText>
+                <View style={styles.starters}>
+                  {starters.map((st) => (
+                    <Pressable
+                      key={st.text}
+                      role="button"
+                      accessibilityHint="Sends this question"
+                      disabled={busy || offline || capped}
+                      onPress={() => void send(st.text)}
+                      style={(state) => [
+                        styles.starter,
+                        {
+                          backgroundColor: (state as { hovered?: boolean }).hovered ? theme.backgroundSelected : theme.backgroundElement,
+                          borderColor: theme.border,
+                          opacity: offline || capped ? 0.5 : 1,
+                          transform: [{ scale: state.pressed ? 0.98 : 1 }],
+                        },
+                        webOnly<ViewStyle>({ cursor: 'pointer', transition: 'background-color 120ms ease, transform 120ms ease' }),
+                      ]}>
+                      <Icon name={st.icon} size={16} color={theme.accent} />
+                      <ThemedText type="small" style={styles.grow}>
+                        {st.text}
+                      </ThemedText>
+                      <Icon name="arrowUp" size={14} color={theme.textTertiary} />
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
             ) : null}
             {messages.map((m) => (
               <ChatMessageView
@@ -204,21 +253,34 @@ export default function ChatScreen() {
             ))}
             {busy ? <ChatWorking status={status} /> : null}
             {notice ? (
-              <ThemedText type="small" themeColor="textSecondary" role="alert">
-                {notice}
-              </ThemedText>
+              <View style={[styles.notice, { backgroundColor: theme.warningSoft }]}>
+                <Icon name="alert" size={15} color={theme.warning} />
+                <ThemedText type="small" role="alert" style={[styles.grow, { color: theme.warning }]}>
+                  {notice}
+                </ThemedText>
+              </View>
             ) : null}
           </ScrollView>
 
-          <View style={styles.inputRow}>
+          {offline ? <Pill label={OFFLINE_TEXT} icon="offline" tone="warning" mono={false} style={styles.offline} /> : null}
+          <View
+            style={[
+              styles.composer,
+              { backgroundColor: theme.backgroundElement, borderColor: focused ? theme.accent : theme.border },
+              webOnly<ViewStyle>({ boxShadow: focused ? shadows.focus : shadows.raised, transition: 'border-color 140ms ease, box-shadow 140ms ease' }),
+            ]}>
             <ThemedTextInput
-              style={styles.input}
+              bare
+              style={[styles.input, { height: Math.min(140, Math.max(38, inputHeight)) }]}
+              onContentSizeChange={(e) => setInputHeight(e.nativeEvent.contentSize.height)}
               multiline
               value={text}
               onChangeText={setText}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
               maxLength={MAX_MESSAGE}
               editable={!busy && !offline && !capped}
-              placeholder={offline ? OFFLINE_TEXT : capped ? CAP_TEXT : 'Message'}
+              placeholder={offline ? OFFLINE_TEXT : capped ? CAP_TEXT : task ? 'Ask about this task…' : 'Ask Kairos anything…'}
               accessibilityLabel="Message"
               onKeyPress={(e) => {
                 // Web: Enter sends, Shift+Enter starts a new line.
@@ -229,17 +291,14 @@ export default function ChatScreen() {
                 }
               }}
             />
-            <Pressable role="button" accessibilityLabel="Send" accessibilityState={{ disabled: !canSend }} disabled={!canSend} onPress={() => void send(text)} style={styles.send}>
-              <ThemedText type="smallBold" themeColor={canSend ? undefined : 'textSecondary'} style={accent(canSend)}>
-                Send
-              </ThemedText>
-            </Pressable>
+            <IconButton
+              icon="arrowUp"
+              variant={canSend ? 'primary' : 'soft'}
+              accessibilityLabel="Send"
+              disabled={!canSend}
+              onPress={() => void send(text)}
+            />
           </View>
-          {offline ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              {OFFLINE_TEXT}
-            </ThemedText>
-          ) : null}
         </KeyboardAvoidingView>
         <UndoToast />
       </SafeAreaView>
@@ -247,14 +306,52 @@ export default function ChatScreen() {
   );
 }
 
+const STARTERS: { icon: IconName; text: string }[] = [
+  { icon: 'sun', text: 'What should I focus on today?' },
+  { icon: 'calendar', text: "What's due this week?" },
+  { icon: 'hourglass', text: 'Who am I waiting on, and since when?' },
+  { icon: 'alert', text: 'Which tasks keep slipping?' },
+];
+
+const TASK_STARTERS: { icon: IconName; text: string }[] = [
+  { icon: 'arrowRight', text: "What's the next step?" },
+  { icon: 'subtask', text: 'Split this into smaller steps' },
+  { icon: 'globe', text: 'Summarise the research' },
+];
+
 const styles = StyleSheet.create({
   container: { flex: 1, flexDirection: 'row', justifyContent: 'center' },
-  safeArea: { flex: 1, maxWidth: MaxContentWidth, paddingHorizontal: Spacing.three, paddingTop: Spacing.four, paddingBottom: Spacing.two },
+  safeArea: { flex: 1, maxWidth: MaxContentWidth, paddingHorizontal: Spacing.three + Spacing.one, paddingTop: Spacing.three, paddingBottom: Spacing.three },
   flex: { flex: 1 },
-  header: { gap: Spacing.half, paddingBottom: Spacing.two },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  content: { gap: Spacing.three, paddingVertical: Spacing.two },
-  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two, paddingTop: Spacing.two },
-  input: { flex: 1, maxHeight: 140 },
-  send: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.one },
+  grow: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 4, paddingBottom: Spacing.two },
+  titles: { flex: 1, gap: 2 },
+  content: { gap: Spacing.three, paddingVertical: Spacing.three, flexGrow: 1 },
+  welcome: { flex: 1, justifyContent: 'center', gap: Spacing.three - 4, paddingVertical: Spacing.four },
+  mark: { width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.one },
+  welcomeTitle: { fontSize: 32, lineHeight: 38 },
+  welcomeHint: { maxWidth: 480 },
+  starters: { gap: Spacing.two, paddingTop: Spacing.three - 4 },
+  starter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three - 4,
+    minHeight: 48,
+    paddingHorizontal: Spacing.three,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+  },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two, padding: Spacing.three - 4, borderRadius: Radius.md },
+  offline: { alignSelf: 'center', marginBottom: Spacing.two },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: Spacing.two,
+    paddingLeft: Spacing.three + 2,
+    paddingRight: 6,
+    paddingVertical: 5,
+    borderRadius: 26,
+    borderWidth: 1,
+  },
+  input: { flex: 1, fontSize: 16, lineHeight: 22, paddingVertical: 8 },
 });

@@ -2,11 +2,14 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
-import { Choice, choiceStyles } from '@/components/choice';
 import { type BarColumn, ReportBars } from '@/components/report-bars';
 import { NeedsConnection, ReportSection } from '@/components/report-section';
 import { TaskScreen } from '@/components/task-screen';
 import { ThemedText } from '@/components/themed-text';
+import { BackButton, ScreenTitle } from '@/components/screen-header';
+import { Button, IconButton } from '@/components/button';
+import { Icon } from '@/components/icon';
+import { Segmented } from '@/components/segmented';
 import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
@@ -114,11 +117,7 @@ function Takeaway({
       <ThemedText type="small" themeColor="textSecondary">
         {text}
       </ThemedText>
-      <Pressable role="button" onPress={onWrite} hitSlop={6}>
-        <ThemedText type="small" style={{ color: theme.accent }}>
-          {label}
-        </ThemedText>
-      </Pressable>
+      <Button label={label} size="sm" variant="ghost" onPress={onWrite} />
     </View>
   );
   if (writing) {
@@ -131,7 +130,13 @@ function Takeaway({
   if (!stored) return failed ? action('Takeaway unavailable ·', 'Retry') : null;
   const stale = current !== undefined && isStale(stored, current);
   return (
-    <View style={[styles.takeaway, { borderLeftColor: theme.accent }]} accessibilityLabel={`AI takeaway: ${stored.text}`}>
+    <View style={[styles.takeaway, { backgroundColor: theme.accentSoft }]} accessibilityLabel={`AI takeaway: ${stored.text}`}>
+      <View style={styles.takeawayHead}>
+        <Icon name="sparkles" size={13} color="accent" />
+        <ThemedText type="kicker" themeColor="accent">
+          Takeaway
+        </ThemedText>
+      </View>
       <ThemedText type="small">{stored.text}</ThemedText>
       {failed ? (
         <ThemedText type="small" themeColor="textSecondary">
@@ -248,7 +253,9 @@ export default function ReportsScreen() {
       const v = value(i);
       return { label: columnLabel(range, p), value: v, text: text(v), current: p.current, accessibilityLabel: `${name(i)}: ${what(v)}` };
     });
-  const bars = (cols: BarColumn[]) => <ReportBars columns={cols} selected={at} onSelect={setSelected} />;
+  const bars = (cols: BarColumn[], tone: 'accent' | 'warning' | 'q2' = 'accent') => (
+    <ReportBars columns={cols} selected={at} onSelect={setSelected} tone={tone} />
+  );
   const serverAt: SummaryPeriod | null = server?.[at] ?? null;
   const serverMissing = !server ? <NeedsConnection loading={load === 'loading'} onRetry={() => void refresh()} /> : null;
 
@@ -323,49 +330,57 @@ export default function ReportsScreen() {
       refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} />}
       header={
         <View style={styles.header}>
-          <Pressable role="link" onPress={goBack}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              ‹ Lists
-            </ThemedText>
-          </Pressable>
-          <ThemedText type="subtitle">Reports</ThemedText>
+          <BackButton label="Back to Lists" onPress={goBack} />
+          <ScreenTitle kicker="Reports" title="Your progress, in numbers." marked="in numbers." />
           <View style={styles.switchRow}>
-            <View style={choiceStyles.choices} role="radiogroup" accessibilityLabel="Period">
-              <Choice label="Weeks" selected={range === 'week'} onPress={() => setRange('week')} />
-              <Choice label="Months" selected={range === 'month'} onPress={() => setRange('month')} />
-            </View>
-            <Pressable role="button" onPress={() => void refresh()} hitSlop={6} disabled={load === 'loading'}>
-              <ThemedText type="small" style={{ color: load === 'loading' ? theme.textSecondary : theme.accent }}>
-                {load === 'loading' ? 'Refreshing…' : 'Refresh'}
-              </ThemedText>
-            </Pressable>
+            <Segmented
+              size="sm"
+              fit
+              accessibilityLabel="Period"
+              segments={[
+                { value: 'week', label: 'Weeks' },
+                { value: 'month', label: 'Months' },
+              ]}
+              value={range}
+              onChange={setRange}
+            />
+            <IconButton
+              icon={load === 'loading' ? 'clock' : 'redo'}
+              size="sm"
+              variant="outline"
+              accessibilityLabel={load === 'loading' ? 'Refreshing' : 'Refresh'}
+              disabled={load === 'loading'}
+              onPress={() => void refresh()}
+            />
           </View>
           <ThemedText type="small" themeColor="textSecondary">
             {name(at)}
             {chosen.current ? ' (so far)' : ''} · tap a column to choose another {noun}
           </ThemedText>
           {reviewsLine ? (
-            <Pressable role="link" onPress={() => router.push('/weekly-review')} accessibilityHint="Opens the weekly review">
-              <ThemedText type="small" themeColor="textSecondary">
-                {reviewsLine} · <ThemedText type="small" style={{ color: theme.accent }}>Weekly review ›</ThemedText>
+            <View style={styles.reviewRow}>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.grow}>
+                {reviewsLine}
               </ThemedText>
-            </Pressable>
+              <Button label="Weekly review" iconRight="chevronRight" size="sm" variant="ghost" role="link" accessibilityHint="Opens the weekly review" onPress={() => router.push('/weekly-review')} />
+            </View>
           ) : null}
-          <Pressable
-            role="button"
-            onPress={() => void write(withData)}
+          <Button
+            label={anyWriting ? 'Writing takeaways…' : anyStored ? 'Update takeaways' : 'Write takeaways'}
+            icon="sparkles"
+            variant="soft"
+            busy={anyWriting}
             disabled={anyWriting || withData.length === 0}
             accessibilityHint="One line per section, written by AI from the numbers shown"
-            style={[styles.writeButton, { borderColor: anyWriting || withData.length === 0 ? theme.backgroundSelected : theme.accent }]}>
-            <ThemedText type="small" style={{ color: anyWriting || withData.length === 0 ? theme.textSecondary : theme.accent }}>
-              {anyWriting ? 'Writing takeaways…' : anyStored ? 'Update takeaways' : 'Write takeaways'}
-            </ThemedText>
-          </Pressable>
+            onPress={() => void write(withData)}
+            style={styles.writeButton}
+          />
         </View>
       }>
       <View style={styles.sections}>
         <ReportSection
           title="Completion"
+          icon="checkCircle"
           takeaway={takeaway('completion')}
           summary={server ? completionLine(range, server.map((p) => p?.completed ?? 0), at, chosen.current) : null}
           note={server && completedTotal === 0 ? 'Nothing completed yet' : null}>
@@ -376,6 +391,7 @@ export default function ReportsScreen() {
 
         <ReportSection
           title="Planned vs done"
+          icon="target"
           takeaway={takeaway('planned')}
           summary={closedDays > 0 ? plannedLine(planned[at]) : null}
           note={loaded && planDays.length === 0 ? 'No closed days yet: each day is closed just after midnight.' : null}>
@@ -392,6 +408,7 @@ export default function ReportsScreen() {
 
         <ReportSection
           title="Postpones"
+          icon="redo"
           takeaway={takeaway('postpones')}
           summary={serverAt ? postponesLine(serverAt.postpones) : null}
           note={server && postponedTotal === 0 ? 'No postpones yet' : null}>
@@ -403,6 +420,7 @@ export default function ReportsScreen() {
                   (v) => String(v ?? 0),
                   (v) => `${v ?? 0} postponed`,
                 ),
+                'warning',
               )}
               {serverAt && serverAt.postpones.top.length > 0 ? (
                 <View style={styles.top}>
@@ -412,10 +430,12 @@ export default function ReportsScreen() {
                   {serverAt.postpones.top.map((t) => {
                     const label = `${t.title} · ${t.count}× · ${t.days} ${t.days === 1 ? 'day' : 'days'}`;
                     return taskIds.has(t.taskId) ? (
-                      <Pressable key={t.taskId} role="link" onPress={() => router.push(`/task/${t.taskId}`)}>
-                        <ThemedText type="small" style={{ color: theme.accent }} numberOfLines={1}>
+                      <Pressable key={t.taskId} role="link" onPress={() => router.push(`/task/${t.taskId}`)} style={styles.topRow}>
+                        <Icon name="redo" size={13} color={theme.warning} />
+                        <ThemedText type="small" numberOfLines={1} style={styles.grow}>
                           {label}
                         </ThemedText>
+                        <Icon name="chevronRight" size={14} color={theme.textTertiary} />
                       </Pressable>
                     ) : (
                       <ThemedText key={t.taskId} type="small" numberOfLines={1}>
@@ -433,6 +453,7 @@ export default function ReportsScreen() {
 
         <ReportSection
           title="Estimates"
+          icon="timer"
           takeaway={takeaway('estimates')}
           summary={accuracy.total.enough ? estimatesLine(accuracy.periods[at], range) : null}
           note={estimatesNote(accuracy.total)}>
@@ -444,6 +465,7 @@ export default function ReportsScreen() {
                   pct,
                   (v) => (v === null ? 'no timed tasks' : `${pct(v)} within 25% of the estimate`),
                 ),
+                'q2',
               )}
               <ThemedText type="small" themeColor="textSecondary">
                 {sourceSplit(accuracy.total.bySource)}
@@ -453,7 +475,8 @@ export default function ReportsScreen() {
           {serverAt ? <ThemedText type="small">{promisesLine(serverAt.promises)}</ThemedText> : serverMissing}
         </ReportSection>
 
-        <ReportSection title="By list and project" takeaway={takeaway('breakdown')} summary={serverAt ? `${name(at)}${chosen.current ? ' so far' : ''}` : null}>
+        <ReportSection title="By list and project"
+          icon="layers" takeaway={takeaway('breakdown')} summary={serverAt ? `${name(at)}${chosen.current ? ' so far' : ''}` : null}>
           {serverAt ? (
             <>
               <Breakdown key={`l-${range}-${at}`} title="Lists" rows={serverAt.lists} empty={`Nothing done or postponed this ${noun}`} />
@@ -469,6 +492,17 @@ export default function ReportsScreen() {
 }
 
 const styles = StyleSheet.create({
+  reviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingVertical: 4,
+  },
   header: {
     gap: Spacing.two,
   },
@@ -497,9 +531,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   takeaway: {
-    gap: Spacing.half,
-    paddingLeft: Spacing.two,
-    borderLeftWidth: 2,
+    gap: Spacing.one,
+    padding: Spacing.three,
+    borderRadius: 14,
+  },
+  takeawayHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
   },
   takeawayRow: {
     flexDirection: 'row',
@@ -508,10 +547,6 @@ const styles = StyleSheet.create({
   },
   writeButton: {
     alignSelf: 'flex-start',
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
-    borderWidth: 1,
-    borderRadius: 999,
   },
   num: {
     width: 48,

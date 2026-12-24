@@ -2,8 +2,11 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useState } from 'react';
 import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
+import type { IconName } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { showUndo } from '@/components/undo-toast';
+import { FieldGroup } from '@/components/field-group';
 import { Spacing } from '@/constants/theme';
 import { useAttachments } from '@/hooks/use-attachments';
 import { useTasks } from '@/hooks/use-tasks';
@@ -24,15 +27,10 @@ import { pickPhoto } from '@/lib/pick-photo';
 
 const OPEN_OFFLINE = 'Opening a file needs a connection.';
 
+const LINK_ICON: Record<string, IconName> = { 'Add photo': 'camera', 'Add file': 'paperclip', 'Read a photo': 'sparkles', Remove: 'trash', Open: 'external', Retry: 'redo' };
+
 function Link({ label, onPress, disabled = false, a11y }: { label: string; onPress: () => void; disabled?: boolean; a11y?: string }) {
-  const theme = useTheme();
-  return (
-    <Pressable role="button" hitSlop={6} accessibilityLabel={a11y ?? label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}>
-      <ThemedText type="small" themeColor={disabled ? 'textSecondary' : undefined} style={disabled ? undefined : { color: theme.accent }}>
-        {label}
-      </ThemedText>
-    </Pressable>
-  );
+  return <Button label={label} size="sm" variant="ghost" icon={LINK_ICON[label]} accessibilityLabel={a11y ?? label} disabled={disabled} onPress={onPress} />;
 }
 
 /** A full-size photo inside the app, from its short-lived link. */
@@ -45,11 +43,7 @@ function PhotoViewer({ photo, onClose }: { photo: { url: string; name: string } 
           <ThemedText type="small" style={styles.viewerText} numberOfLines={1}>
             {photo?.name}
           </ThemedText>
-          <Pressable role="button" hitSlop={8} onPress={onClose} accessibilityLabel="Close photo">
-            <ThemedText type="smallBold" style={{ color: theme.accent }}>
-              Close
-            </ThemedText>
-          </Pressable>
+          <Button label="Close" size="sm" variant="ghost" icon="x" accessibilityLabel="Close photo" onPress={onClose} />
         </View>
         {photo ? <Image source={{ uri: photo.url }} style={styles.photo} resizeMode="contain" accessibilityLabel={photo.name} /> : null}
         {photo ? (
@@ -131,9 +125,8 @@ export function TaskAttachments({ taskId }: { taskId: string }) {
   }
 
   return (
-    <View style={styles.section} role="region" accessibilityLabel="Attachments">
+    <FieldGroup title="Attachments" icon="paperclip" count={attachments.length > 0 ? String(attachments.length) : undefined}>
       <View style={styles.head}>
-        <ThemedText type="smallBold">Attachments</ThemedText>
         <View style={styles.actions}>
           <Link label="Add photo" disabled={busy || full} onPress={() => void add(pickPhoto)} />
           <Link label="Add file" disabled={busy || full} onPress={() => void add(pickFile)} />
@@ -196,13 +189,13 @@ export function TaskAttachments({ taskId }: { taskId: string }) {
         </ThemedText>
       ) : null}
       {message ? (
-        <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+        <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
           {message}
         </ThemedText>
       ) : null}
 
       <PhotoViewer photo={photo} onClose={() => setPhoto(null)} />
-    </View>
+    </FieldGroup>
   );
 }
 
@@ -220,8 +213,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     flexShrink: 1,
-    justifyContent: 'flex-end',
-    gap: Spacing.three,
+    gap: Spacing.one,
+    marginLeft: -12,
     alignItems: 'center',
   },
   item: {

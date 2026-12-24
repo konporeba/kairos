@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Choice } from '@/components/choice';
+import { Button } from '@/components/button';
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
@@ -34,7 +35,7 @@ export function OlderResultRow({ hit, now }: { hit: OlderHit; now: Date }) {
 
   if (status === 'reopened') {
     return (
-      <View style={[styles.row, { borderBottomColor: theme.backgroundSelected }]}>
+      <View style={[styles.row, { borderBottomColor: theme.border }]}>
         <ThemedText type="small" themeColor="textSecondary" role="status">
           Reopened “{hit.title}” — it shows under Open once synced.
         </ThemedText>
@@ -43,7 +44,7 @@ export function OlderResultRow({ hit, now }: { hit: OlderHit; now: Date }) {
   }
 
   return (
-    <View style={[styles.row, { borderBottomColor: theme.backgroundSelected }]}>
+    <View style={[styles.row, { borderBottomColor: theme.border }]}>
       <Pressable
         role="button"
         aria-expanded={expanded}
@@ -58,9 +59,12 @@ export function OlderResultRow({ hit, now }: { hit: OlderHit; now: Date }) {
         ) : null}
         <ThemedText style={[styles.done, { color: theme.textSecondary }]}>{hit.title}</ThemedText>
         <View style={styles.meta}>
-          <ThemedText type="small" themeColor="textSecondary">
-            ✓ Completed {completed}
-          </ThemedText>
+          <View style={styles.metaItem}>
+            <Icon name="checkCircle" size={13} color="accent" />
+            <ThemedText type="small" themeColor="textSecondary">
+              Completed {completed}
+            </ThemedText>
+          </View>
           {hit.listName ? (
             <ThemedText type="small" themeColor="textSecondary">
               {hit.listName}
@@ -75,15 +79,18 @@ export function OlderResultRow({ hit, now }: { hit: OlderHit; now: Date }) {
       </Pressable>
       {expanded ? (
         <View style={styles.actions}>
-          <Choice
+          <Button
             label={status === 'reopening' ? 'Reopening…' : 'Reopen'}
-            selected
+            icon="undo"
+            size="sm"
+            variant="soft"
+            busy={status === 'reopening'}
             onPress={() => {
               if (status !== 'reopening') void reopen();
             }}
           />
           {status === 'failed' ? (
-            <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+            <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
               Couldn’t reopen on this device. Try again.
             </ThemedText>
           ) : null}
@@ -97,7 +104,8 @@ const styles = StyleSheet.create({
   row: {
     gap: Spacing.two,
     paddingVertical: Spacing.three,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 2,
+    borderBottomWidth: 1,
   },
   main: {
     gap: Spacing.one,
@@ -108,7 +116,13 @@ const styles = StyleSheet.create({
   meta: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'center',
     gap: Spacing.two,
+  },
+  metaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   actions: {
     flexDirection: 'row',

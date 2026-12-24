@@ -1,7 +1,7 @@
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ActionButton } from '@/components/action-button';
 import { RereadSheet } from '@/components/reread-sheet';
@@ -9,6 +9,8 @@ import { TaskRow } from '@/components/task-row';
 import { TaskScreen } from '@/components/task-screen';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { BackButton, ScreenTitle } from '@/components/screen-header';
+import { TaskGroup } from '@/components/task-group';
 import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
@@ -46,12 +48,8 @@ export default function MeetingNoteScreen() {
     <TaskScreen
       header={
         <View style={styles.header}>
-          <Pressable role="link" onPress={goBack}>
-            <ThemedText type="small" style={{ color: theme.accent }}>
-              ‹ Meetings
-            </ThemedText>
-          </Pressable>
-          <ThemedText type="subtitle">{note?.title ?? (loaded ? 'Meeting not found' : '')}</ThemedText>
+          <BackButton label="Back to Meetings" onPress={goBack} />
+          <ScreenTitle kicker="Meeting" title={note?.title ?? (loaded ? 'Meeting not found' : '')} />
           {note ? (
             <ThemedText type="small" themeColor="textSecondary">
               {noteDay(note, now)} · {note.origin === 'paste' ? 'Pasted notes' : 'Wispr Flow'} · {NOTE_STATUS_LABEL[note.status]}
@@ -72,9 +70,13 @@ export default function MeetingNoteScreen() {
               Tasks from this meeting
               <ThemedText type="small" themeColor="textSecondary">{` · ${made.length}`}</ThemedText>
             </ThemedText>
-            {made.map((task) => (
-              <TaskRow key={task.id} task={task} now={now} />
-            ))}
+            {made.length > 0 ? (
+              <TaskGroup>
+                {made.map((task) => (
+                  <TaskRow key={task.id} task={task} now={now} />
+                ))}
+              </TaskGroup>
+            ) : null}
             {made.length === 0 ? (
               <ThemedText type="small" themeColor="textSecondary">
                 {note.status === 'pending'
@@ -97,7 +99,7 @@ export default function MeetingNoteScreen() {
             <View style={styles.section}>
               <ActionButton label="Open in Wispr" variant="secondary" onPress={() => void openInWispr(note.shareLink as string)} />
               {linkError ? (
-                <ThemedText type="small" role="alert" style={{ color: theme.accent }}>
+                <ThemedText type="small" role="alert" style={{ color: theme.danger }}>
                   {linkError}
                 </ThemedText>
               ) : null}

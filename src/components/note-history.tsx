@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/button';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 import { fetchNoteVersions, type NoteVersion, VERSION_SOURCE_LABEL } from '@/lib/note-history-api';
 import { formatDay, localDay } from '@/lib/tasks';
 
@@ -21,14 +21,7 @@ function when(iso: string, now: Date): string {
 }
 
 function Link({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
-  const theme = useTheme();
-  return (
-    <Pressable role="button" hitSlop={6} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}>
-      <ThemedText type="small" themeColor={disabled ? 'textSecondary' : undefined} style={disabled ? undefined : { color: theme.accent }}>
-        {label}
-      </ThemedText>
-    </Pressable>
-  );
+  return <Button label={label} size="sm" variant="ghost" icon={label === 'Earlier versions' ? 'clock' : undefined} disabled={disabled} onPress={onPress} style={styles.link} />;
 }
 
 /**
@@ -130,6 +123,10 @@ export function NoteHistory({
 }
 
 const styles = StyleSheet.create({
+  link: {
+    alignSelf: 'flex-start',
+    marginLeft: -12,
+  },
   section: {
     gap: Spacing.two,
   },
