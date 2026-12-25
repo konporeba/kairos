@@ -32,11 +32,16 @@ Source of truth in code: `src/constants/theme.ts`. The launch page (`public/inde
 
 Source: `horizon/icon.svg` (opaque background, mark optically centred so iOS's rounded-square mask never clips it). Exported PNGs:
 
-- `public/icon-180.png` — Apple touch icon (Home Screen)
+- `public/apple-touch-icon.png` — Apple touch icon (Home Screen), 180 px. iOS keeps the icon it saw when the app was added: a new design shows after the icon is removed and added again.
 - `public/icon-512.png` — manifest, `purpose: any`
 - `public/icon-maskable-512.png` — manifest, `purpose: maskable` (mark scaled to 78% for the safe zone)
-- `public/favicon.png`, `assets/images/favicon.png` — 192 px favicon
 - `assets/images/icon.png` — 1024 px app icon; `assets/images/splash-icon.png` — transparent mark
 - `assets/images/android-icon-*.png` — adaptive icon layers (native build, deferred)
 
-Re-export after editing the SVG by rasterising each size from `horizon/icon.svg` (e.g. with `sharp`); keep the maskable variant's padding.
+Favicon (browser tab), from `horizon/favicon.svg`: the same mark on a rounded ink tile, redrawn on a 32-unit grid so it stays legible at 16 px (2026-12-25).
+
+- `public/favicon.svg` — a copy of `horizon/favicon.svg`; what Chrome, Edge and Firefox show
+- `public/favicon.ico` — 16, 32 and 48 px PNG entries, for Safari and anything that asks for `/favicon.ico`. Because the file exists, `expo export` neither generates one from `web.favicon` nor adds its own icon link.
+- `assets/images/favicon.png` — 192 px, `app.json` → `web.favicon` (the dev server's favicon)
+
+Re-export after editing an SVG by rasterising each size from it (e.g. with `sharp`); keep the maskable variant's padding, and render the favicon's sizes from `horizon/favicon.svg`, not by shrinking the app icon.

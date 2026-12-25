@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Horizon at tab size: icon.svg's mark on a rounded ink tile, redrawn on a 32-unit grid so the sun and
+       bars stay legible at 16 and 32 px (same proportions; the lower bar is a touch lighter for contrast). -->
+  <defs>
+    <linearGradient id="sun" x1="7.5" y1="7.5" x2="24.5" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7DF0D8"/>
+      <stop offset="1" stop-color="#B7A6FF"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="7.5" fill="#151A2D"/>
+  <path d="M7.5 16 A8.5 8.5 0 0 1 24.5 16 Z" fill="url(#sun)"/>
+  <rect x="4" y="17.5" width="24" height="3" rx="1.5" fill="#F4F5FA"/>
+  <rect x="8" y="22.5" width="16" height="2" rx="1" fill="#5B6587"/>
+</svg>

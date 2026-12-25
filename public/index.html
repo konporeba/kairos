@@ -3,8 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <!-- viewport-fit=cover paints into the iPhone safe areas; no pinch-zoom keeps the
-         Home Screen app feeling native. -->
+    <!-- viewport-fit=cover lets the page reach behind the iPhone's home indicator (the tab bar
+         pads itself by env(safe-area-inset-bottom)); no pinch-zoom keeps the Home Screen app
+         feeling native. -->
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, shrink-to-fit=no, viewport-fit=cover"
@@ -17,10 +18,18 @@
     <meta name="theme-color" content="#F4F5FA" media="(prefers-color-scheme: light)" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- No apple-mobile-web-app-status-bar-style on purpose. Its black-translucent value (draw
+         under the status bar) is deprecated, and on iOS 26 and later it gives a Home Screen app a
+         viewport one status bar too short: the top bar sat under the status bar with a blank
+         strip below the tab bar. Without the tag iOS gives the status bar the page's colour and
+         starts the app below it. iOS reads these tags only when the icon is added, so a change
+         here reaches the Home Screen app after it is removed and added again. -->
     <meta name="apple-mobile-web-app-title" content="Kairos" />
-    <link rel="apple-touch-icon" href="/icon-180.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
+    <!-- Icons: design/identity/horizon (README). favicon.ico is ours, so the export adds no
+         second icon link; sizes="32x32" keeps Chrome on the SVG. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 
     <!-- Single-owner app: nothing to index. -->
     <meta name="robots" content="noindex, nofollow" />
