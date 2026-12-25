@@ -14,7 +14,7 @@ import { BackButton, ScreenTitle } from '@/components/screen-header';
 import { Button } from '@/components/button';
 import { Pill } from '@/components/pill';
 import { Backdrop } from '@/components/backdrop';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
@@ -122,7 +122,7 @@ export default function WeeklyReviewScreen() {
     <ThemedView style={styles.container}>
       <Backdrop />
       <SafeAreaView style={styles.safeArea}>
-        <BackButton label="Back" onPress={goBack} />
+        <BackButton label="Back" onPress={goBack} rail />
         <View style={styles.header}>
           <ScreenTitle kicker="Weekly review" title="Look back, plan ahead." marked="plan ahead." />
           <ThemedText type="small" themeColor="textSecondary">
@@ -272,7 +272,6 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    maxWidth: MaxContentWidth,
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.four,
     gap: Spacing.three,

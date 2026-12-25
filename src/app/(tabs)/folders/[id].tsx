@@ -7,22 +7,23 @@ import { ActionButton } from '@/components/action-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { ThemedView } from '@/components/themed-view';
-import { TAG_SWATCH } from '@/components/tag-chip';
 import { showUndo } from '@/components/undo-toast';
 import { BackButton, ScreenTitle } from '@/components/screen-header';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
+import { ItemIcon } from '@/components/item-icon';
 import { EmptyState, SectionHeader } from '@/components/section-header';
 import { Backdrop } from '@/components/backdrop';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
+import { displayName } from '@/lib/list-icons';
 import type { Folder } from '@/lib/lists';
 
 function goBack() {
   if (router.canGoBack()) router.back();
-  else router.replace('/list');
+  else router.replace('/');
 }
 
 /** Rename a folder, add a list to it, or delete it (its lists stay, outside any folder). */
@@ -115,9 +116,9 @@ function FolderEditor({ folder }: { folder: Folder }) {
                   { borderBottomColor: theme.border },
                   (state as { hovered?: boolean }).hovered ? { backgroundColor: theme.backgroundSelected } : null,
                 ]}>
-                <View style={[styles.dot, { backgroundColor: (l.colour && TAG_SWATCH[l.colour]) || theme.textTertiary }]} />
+                <ItemIcon item={l} kind="list" size={18} />
                 <ThemedText style={styles.grow} numberOfLines={1}>
-                  {l.name}
+                  {displayName(l.name)}
                 </ThemedText>
                 <Icon name="chevronRight" size={16} color="textSecondary" />
               </Pressable>
@@ -158,7 +159,6 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    maxWidth: MaxContentWidth,
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.four,
     gap: Spacing.three,
@@ -181,11 +181,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.three,
     borderBottomWidth: 1,
-  },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
   },
   addRow: {
     flexDirection: 'row',

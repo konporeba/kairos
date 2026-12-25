@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { openTask } from '@/components/open-task';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { showActions, showUndo } from '@/components/undo-toast';
@@ -147,7 +147,7 @@ export function MergeSuggestion({ change, onMerged }: { change: AiChange; onMerg
     }
     await sync();
     const kept = currentTask(result.keptId)?.title ?? target!.title;
-    (onMerged ?? ((id: string) => router.push(`/task/${id}`)))(result.keptId);
+    (onMerged ?? ((id: string) => openTask(id)))(result.keptId);
     showUndo(`Merged into “${kept}”`, () => void undo(result.mergeId));
   }
 
@@ -167,7 +167,7 @@ export function MergeSuggestion({ change, onMerged }: { change: AiChange; onMerg
           role="link"
           accessibilityLabel={`Open ${target.title}`}
           style={{ color: theme.accent }}
-          onPress={() => router.push(`/task/${target.into}`)}>
+          onPress={() => openTask(target.into)}>
           “{target.title}”
         </ThemedText>
         ?

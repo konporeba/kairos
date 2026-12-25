@@ -2,10 +2,12 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
+import { openTask } from '@/components/open-task';
 import { type BarColumn, ReportBars } from '@/components/report-bars';
 import { NeedsConnection, ReportSection } from '@/components/report-section';
 import { TaskScreen } from '@/components/task-screen';
 import { ThemedText } from '@/components/themed-text';
+import { TwoColumns } from '@/components/two-columns';
 import { BackButton, ScreenTitle } from '@/components/screen-header';
 import { Button, IconButton } from '@/components/button';
 import { Icon } from '@/components/icon';
@@ -16,14 +18,7 @@ import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { dayLabel } from '@/lib/calendar-import';
 import { cachedReportSummary, fetchReportSummary, writeReportTakeaways } from '@/lib/report-api';
-import {
-  isStale,
-  type ReportTakeaway,
-  TAKEAWAY_SECTIONS,
-  takeawayFor,
-  takeawayInputs,
-  type TakeawaySection,
-} from '@/lib/report-takeaways';
+import { isStale, type ReportTakeaway, TAKEAWAY_SECTIONS, takeawayFor, takeawayInputs, type TakeawaySection } from '@/lib/report-takeaways';
 import {
   type BreakdownRow,
   columnLabel,
@@ -53,7 +48,7 @@ let lastRange: ReportRange = 'week';
 
 function goBack() {
   if (router.canGoBack()) router.back();
-  else router.replace('/list');
+  else router.replace('/');
 }
 
 type Load = 'loading' | 'ok' | 'failed';
@@ -80,8 +75,7 @@ function useSummary(range: ReportRange, today: string) {
     };
   }, [range, today]);
   const cached = cachedReportSummary(range, today);
-  const current =
-    state?.range === range && state.today === today ? state : { summary: cached, load: (cached ? 'ok' : 'loading') as Load };
+  const current = state?.range === range && state.today === today ? state : { summary: cached, load: (cached ? 'ok' : 'loading') as Load };
   const key = `${range}:${today}`;
   const refresh = useCallback(async () => {
     setRefreshing(key);
@@ -253,9 +247,7 @@ export default function ReportsScreen() {
       const v = value(i);
       return { label: columnLabel(range, p), value: v, text: text(v), current: p.current, accessibilityLabel: `${name(i)}: ${what(v)}` };
     });
-  const bars = (cols: BarColumn[], tone: 'accent' | 'warning' | 'q2' = 'accent') => (
-    <ReportBars columns={cols} selected={at} onSelect={setSelected} tone={tone} />
-  );
+  const bars = (cols: BarColumn[], tone: 'accent' | 'warning' | 'q2' = 'accent') => <ReportBars columns={cols} selected={at} onSelect={setSelected} tone={tone} />;
   const serverAt: SummaryPeriod | null = server?.[at] ?? null;
   const serverMissing = !server ? <NeedsConnection loading={load === 'loading'} onRetry={() => void refresh()} /> : null;
 
@@ -272,10 +264,7 @@ export default function ReportsScreen() {
 
   // AI takeaways: the figures each section shows, written on tap; lines come back in the reply
   // (shown at once) and through sync (every device, offline).
-  const inputs = useMemo(
-    () => takeawayInputs({ range, periods, at, server, planned, accuracy }),
-    [range, periods, at, server, planned, accuracy],
-  );
+  const inputs = useMemo(() => takeawayInputs({ range, periods, at, server, planned, accuracy }), [range, periods, at, server, planned, accuracy]);
   const [replies, setReplies] = useState<ReportTakeaway[]>([]);
   const [writing, setWriting] = useState<Set<string>>(new Set());
   const [failed, setFailed] = useState<Set<string>>(new Set());
@@ -316,13 +305,7 @@ export default function ReportsScreen() {
   }
 
   const takeaway = (section: TakeawaySection) => (
-    <Takeaway
-      stored={stored(section)}
-      current={inputs[section]}
-      writing={writing.has(keyOf(section))}
-      failed={failed.has(keyOf(section))}
-      onWrite={() => void write([section])}
-    />
+    <Takeaway stored={stored(section)} current={inputs[section]} writing={writing.has(keyOf(section))} failed={failed.has(keyOf(section))} onWrite={() => void write([section])} />
   );
 
   return (
@@ -330,7 +313,7 @@ export default function ReportsScreen() {
       refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} />}
       header={
         <View style={styles.header}>
-          <BackButton label="Back to Lists" onPress={goBack} />
+          <BackButton label="Back" onPress={goBack} rail />
           <ScreenTitle kicker="Reports" title="Your progress, in numbers." marked="in numbers." />
           <View style={styles.switchRow}>
             <Segmented
@@ -378,114 +361,137 @@ export default function ReportsScreen() {
         </View>
       }>
       <View style={styles.sections}>
-        <ReportSection
-          title="Completion"
-          icon="checkCircle"
-          takeaway={takeaway('completion')}
-          summary={server ? completionLine(range, server.map((p) => p?.completed ?? 0), at, chosen.current) : null}
-          note={server && completedTotal === 0 ? 'Nothing completed yet' : null}>
-          {server
-            ? bars(columns((i) => server[i]?.completed ?? 0, (v) => String(v ?? 0), (v) => `${v ?? 0} completed`))
-            : serverMissing}
-        </ReportSection>
-
-        <ReportSection
-          title="Planned vs done"
-          icon="target"
-          takeaway={takeaway('planned')}
-          summary={closedDays > 0 ? plannedLine(planned[at]) : null}
-          note={loaded && planDays.length === 0 ? 'No closed days yet: each day is closed just after midnight.' : null}>
-          {closedDays > 0
-            ? bars(
-                columns(
-                  (i) => planned[i].share,
-                  pct,
-                  (v) => (v === null ? 'no approved plan' : `${pct(v)} of planned done`),
-                ),
-              )
-            : null}
-        </ReportSection>
-
-        <ReportSection
-          title="Postpones"
-          icon="redo"
-          takeaway={takeaway('postpones')}
-          summary={serverAt ? postponesLine(serverAt.postpones) : null}
-          note={server && postponedTotal === 0 ? 'No postpones yet' : null}>
-          {server ? (
+        <TwoColumns
+          left={
             <>
-              {bars(
-                columns(
-                  (i) => server[i]?.postpones.count ?? 0,
-                  (v) => String(v ?? 0),
-                  (v) => `${v ?? 0} postponed`,
-                ),
-                'warning',
-              )}
-              {serverAt && serverAt.postpones.top.length > 0 ? (
-                <View style={styles.top}>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    Most postponed this {noun}
-                  </ThemedText>
-                  {serverAt.postpones.top.map((t) => {
-                    const label = `${t.title} · ${t.count}× · ${t.days} ${t.days === 1 ? 'day' : 'days'}`;
-                    return taskIds.has(t.taskId) ? (
-                      <Pressable key={t.taskId} role="link" onPress={() => router.push(`/task/${t.taskId}`)} style={styles.topRow}>
-                        <Icon name="redo" size={13} color={theme.warning} />
-                        <ThemedText type="small" numberOfLines={1} style={styles.grow}>
-                          {label}
+              <ReportSection
+                title="Completion"
+                icon="checkCircle"
+                takeaway={takeaway('completion')}
+                summary={
+                  server
+                    ? completionLine(
+                        range,
+                        server.map((p) => p?.completed ?? 0),
+                        at,
+                        chosen.current,
+                      )
+                    : null
+                }
+                note={server && completedTotal === 0 ? 'Nothing completed yet' : null}>
+                {server
+                  ? bars(
+                      columns(
+                        (i) => server[i]?.completed ?? 0,
+                        (v) => String(v ?? 0),
+                        (v) => `${v ?? 0} completed`,
+                      ),
+                    )
+                  : serverMissing}
+              </ReportSection>
+
+              <ReportSection
+                title="Planned vs done"
+                icon="target"
+                takeaway={takeaway('planned')}
+                summary={closedDays > 0 ? plannedLine(planned[at]) : null}
+                note={loaded && planDays.length === 0 ? 'No closed days yet: each day is closed just after midnight.' : null}>
+                {closedDays > 0
+                  ? bars(
+                      columns(
+                        (i) => planned[i].share,
+                        pct,
+                        (v) => (v === null ? 'no approved plan' : `${pct(v)} of planned done`),
+                      ),
+                    )
+                  : null}
+              </ReportSection>
+
+              <ReportSection
+                title="Postpones"
+                icon="redo"
+                takeaway={takeaway('postpones')}
+                summary={serverAt ? postponesLine(serverAt.postpones) : null}
+                note={server && postponedTotal === 0 ? 'No postpones yet' : null}>
+                {server ? (
+                  <>
+                    {bars(
+                      columns(
+                        (i) => server[i]?.postpones.count ?? 0,
+                        (v) => String(v ?? 0),
+                        (v) => `${v ?? 0} postponed`,
+                      ),
+                      'warning',
+                    )}
+                    {serverAt && serverAt.postpones.top.length > 0 ? (
+                      <View style={styles.top}>
+                        <ThemedText type="small" themeColor="textSecondary">
+                          Most postponed this {noun}
                         </ThemedText>
-                        <Icon name="chevronRight" size={14} color={theme.textTertiary} />
-                      </Pressable>
-                    ) : (
-                      <ThemedText key={t.taskId} type="small" numberOfLines={1}>
-                        {label}
-                      </ThemedText>
-                    );
-                  })}
-                </View>
-              ) : null}
+                        {serverAt.postpones.top.map((t) => {
+                          const label = `${t.title} · ${t.count}× · ${t.days} ${t.days === 1 ? 'day' : 'days'}`;
+                          return taskIds.has(t.taskId) ? (
+                            <Pressable key={t.taskId} role="link" onPress={() => openTask(t.taskId)} style={styles.topRow}>
+                              <Icon name="redo" size={13} color={theme.warning} />
+                              <ThemedText type="small" numberOfLines={1} style={styles.grow}>
+                                {label}
+                              </ThemedText>
+                              <Icon name="chevronRight" size={14} color={theme.textTertiary} />
+                            </Pressable>
+                          ) : (
+                            <ThemedText key={t.taskId} type="small" numberOfLines={1}>
+                              {label}
+                            </ThemedText>
+                          );
+                        })}
+                      </View>
+                    ) : null}
+                  </>
+                ) : (
+                  serverMissing
+                )}
+              </ReportSection>
             </>
-          ) : (
-            serverMissing
-          )}
-        </ReportSection>
-
-        <ReportSection
-          title="Estimates"
-          icon="timer"
-          takeaway={takeaway('estimates')}
-          summary={accuracy.total.enough ? estimatesLine(accuracy.periods[at], range) : null}
-          note={estimatesNote(accuracy.total)}>
-          {accuracy.total.enough ? (
+          }
+          right={
             <>
-              {bars(
-                columns(
-                  (i) => (accuracy.periods[i].samples > 0 ? accuracy.periods[i].within / accuracy.periods[i].samples : null),
-                  pct,
-                  (v) => (v === null ? 'no timed tasks' : `${pct(v)} within 25% of the estimate`),
-                ),
-                'q2',
-              )}
-              <ThemedText type="small" themeColor="textSecondary">
-                {sourceSplit(accuracy.total.bySource)}
-              </ThemedText>
-            </>
-          ) : null}
-          {serverAt ? <ThemedText type="small">{promisesLine(serverAt.promises)}</ThemedText> : serverMissing}
-        </ReportSection>
+              <ReportSection
+                title="Estimates"
+                icon="timer"
+                takeaway={takeaway('estimates')}
+                summary={accuracy.total.enough ? estimatesLine(accuracy.periods[at], range) : null}
+                note={estimatesNote(accuracy.total)}>
+                {accuracy.total.enough ? (
+                  <>
+                    {bars(
+                      columns(
+                        (i) => (accuracy.periods[i].samples > 0 ? accuracy.periods[i].within / accuracy.periods[i].samples : null),
+                        pct,
+                        (v) => (v === null ? 'no timed tasks' : `${pct(v)} within 25% of the estimate`),
+                      ),
+                      'q2',
+                    )}
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {sourceSplit(accuracy.total.bySource)}
+                    </ThemedText>
+                  </>
+                ) : null}
+                {serverAt ? <ThemedText type="small">{promisesLine(serverAt.promises)}</ThemedText> : serverMissing}
+              </ReportSection>
 
-        <ReportSection title="By list and project"
-          icon="layers" takeaway={takeaway('breakdown')} summary={serverAt ? `${name(at)}${chosen.current ? ' so far' : ''}` : null}>
-          {serverAt ? (
-            <>
-              <Breakdown key={`l-${range}-${at}`} title="Lists" rows={serverAt.lists} empty={`Nothing done or postponed this ${noun}`} />
-              <Breakdown key={`p-${range}-${at}`} title="Projects" rows={serverAt.projects} empty={`No project work this ${noun}`} />
+              <ReportSection title="By list and project" icon="layers" takeaway={takeaway('breakdown')} summary={serverAt ? `${name(at)}${chosen.current ? ' so far' : ''}` : null}>
+                {serverAt ? (
+                  <>
+                    <Breakdown key={`l-${range}-${at}`} title="Lists" rows={serverAt.lists} empty={`Nothing done or postponed this ${noun}`} />
+                    <Breakdown key={`p-${range}-${at}`} title="Projects" rows={serverAt.projects} empty={`No project work this ${noun}`} />
+                  </>
+                ) : (
+                  serverMissing
+                )}
+              </ReportSection>
             </>
-          ) : (
-            serverMissing
-          )}
-        </ReportSection>
+          }
+        />
       </View>
     </TaskScreen>
   );

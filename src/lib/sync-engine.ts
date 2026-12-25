@@ -217,9 +217,18 @@ export type CaptureInto = {
   projectId?: string | null;
   /** Fields the owner chose by removing AI preview chips (S-04): saved as theirs, so the AI leaves them. */
   declined?: Declined;
+  /**
+   * Dates, reminders and repeat the owner picked in the date picker (due_date, due_time, start,
+   * duration, reminders, repeat_rule, repeat_from): theirs like typed words. A date written in
+   * the text wins over the whole pick.
+   */
+  picked?: Record<string, unknown>;
 };
 
 type VisibleRows = { [E in EntityName]: Pending<EntityRows[E][number]>[] };
+
+/** What a capture's date picker may set. */
+const PICKED_FIELDS = new Set(['due_date', 'due_time', 'start_date', 'start_time', 'duration_minutes', 'reminders', 'repeat_rule', 'repeat_from']);
 
 /** Every entity's rows with the queued changes applied. */
 function overlayAll(rows: EntityRows, outbox: Change[]): VisibleRows {
@@ -821,7 +830,7 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
     async capture(
       text: string,
       ignored: Ignore[] = [],
-      { listId = null, tagIds = [], parentId = null, projectId = null, declined = {} }: CaptureInto = {},
+      { listId = null, tagIds = [], parentId = null, projectId = null, declined = {}, picked }: CaptureInto = {},
     ): Promise<string | null> {
       if (!text.trim()) return null;
       await ready;
@@ -856,6 +865,11 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
         if (allTags.length > 0) fields.tag_ids = allTags;
         if (parentId !== null) fields.parent_id = parentId;
         if (projectId !== null) fields.project_id = projectId;
+        if (picked && parsed.dueDate === null) {
+          for (const [field, value] of Object.entries(picked)) {
+            if (PICKED_FIELDS.has(field) && !(field in fields)) (fields as Record<string, unknown>)[field] = value;
+          }
+        }
         // What the text sets wins over a removed preview chip.
         for (const [field, value] of Object.entries(declined) as [keyof Declined, Declined[keyof Declined]][]) {
           if (!(field in fields)) (fields as Record<string, unknown>)[field] = value;
@@ -1255,6 +1269,33 @@ export function createSyncEngine({ ownerId, store, api, now = () => new Date(), 
       return id;
     },
     updateTag: (id: string, fields: TagFields) => tag(id, fields),
+
+    /**
+     * Saves an import from TickTick (S-03, see ticktick-import.ts): new folders, lists, tags and
+     * tasks, in the plan's order (parents before subtasks), as the owner's own edits, so the AI
+     * leaves every field the import set. A task keeps the capture time the import gives it (when it
+     * was made in TickTick), else it is captured now; an `update` row only edits a task already
+     * there (a repeat or reminders an earlier import missed). Stored on the
+     * device in steps of SEND_BATCH before anything syncs, like any capture.
+     */
+    async importRows(rows: { entity: 'folder' | 'list' | 'tag' | 'task'; id: string; fields: Record<string, unknown>; update?: unknown }[]): Promise<void> {
+      for (let i = 0; i < rows.length; i += SEND_BATCH) {
+        await enqueueMany(
+          rows.slice(i, i + SEND_BATCH).map((row) =>
+            // An edit to a task an earlier import added: only its fields, as an ordinary edit.
+            row.entity === 'task' && !row.update
+              ? {
+                entity: 'task',
+                rowId: row.id,
+                // An imported task keeps the time it was made elsewhere; without one it is captured now.
+                fields: (editedAt: string) => ({ ...row.fields, captured_at: row.fields.captured_at ?? editedAt }),
+                names: [...new Set([...Object.keys(row.fields), 'captured_at'])],
+              }
+              : { entity: row.entity, rowId: row.id, fields: row.fields },
+          ),
+        );
+      }
+    },
     /** Deletes a tag: it stops showing on every task (their tag sets are left as they are), so Undo is one change. */
     removeTag: (id: string) => tag(id, (editedAt) => ({ deleted_at: editedAt }), ['deleted_at']),
     restoreTag: (id: string) => tag(id, { deleted_at: null }),

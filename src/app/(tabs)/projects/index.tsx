@@ -22,7 +22,7 @@ import { formatDay } from '@/lib/tasks';
 
 function goBack() {
   if (router.canGoBack()) router.back();
-  else router.replace('/list');
+  else router.replace('/');
 }
 
 function GoalLink({ goal, children }: { goal: Goal; children?: React.ReactNode }) {
@@ -62,7 +62,7 @@ export default function ProjectsScreen() {
     <TaskScreen
       header={
         <View style={styles.header}>
-          <BackButton label="Back to Lists" onPress={goBack} />
+          <BackButton label="Back" onPress={goBack} rail />
           <ScreenTitle kicker="Projects" title="Projects, on track." marked="on track." />
         </View>
       }>

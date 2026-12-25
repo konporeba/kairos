@@ -4,6 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { BuildVersion } from '@/components/build-version';
 import { Button, IconButton } from '@/components/button';
+import { BackButton } from '@/components/screen-header';
 import { CalendarImportButtons, useCalendarImport } from '@/components/calendar-import';
 import { DayCard } from '@/components/day-card';
 import { DueNow } from '@/components/due-now';
@@ -28,19 +29,18 @@ import { TaskGroup } from '@/components/task-group';
 import { TaskRow } from '@/components/task-row';
 import { TaskScreen } from '@/components/task-screen';
 import { TimeZonePrompt } from '@/components/time-zone-prompt';
+import { TWO_COLUMNS } from '@/components/two-columns';
 import { WeeklyReviewBanner } from '@/components/weekly-review-banner';
 import { WrapUpCard } from '@/components/wrap-up-card';
 import { ThemedText } from '@/components/themed-text';
 import { SkeletonCard, SkeletonRows } from '@/components/skeleton';
-import { Spacing, WideBreakpoint } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { Spacing } from '@/constants/theme';
 import { useEstimates } from '@/hooks/use-estimates';
 import { useNow } from '@/hooks/use-now';
 import { useStreak } from '@/hooks/use-streak';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { useWeekPlan } from '@/hooks/use-week-plan';
-import { toggleScheme } from '@/lib/appearance-store';
 import { OFFLINE_TEXT } from '@/lib/chat';
 import { buildDayPlan, canMove, dayIsOver, movedOrder, needsApproval, pinFits, plannedOrder } from '@/lib/day-plan';
 import { minutesOf } from '@/lib/settings';
@@ -62,17 +62,21 @@ function freeLabel(minutes: number): string {
   return `${h > 0 ? `${h}h` : ''}${h > 0 && m > 0 ? ' ' : ''}${m > 0 ? `${m}m` : ''} free`;
 }
 
+function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
+
 /**
- * Today's plan (S-05): a greeting with the day in one highlighted line, the day card (progress,
+ * Today's plan (S-05), opened from Today and the Calendar: the day in one highlighted line, the day card (progress,
  * free time, meetings, streak, a map of the work day), what's on now, then the plan as a
  * timeline — meetings as busy blocks and today's tasks in time slots between them, inside the
  * work day, by priority. It re-flows on every change and every minute. Tasks that fit nowhere
  * are listed under "Doesn't fit today"; tasks done today are listed below.
  */
-export default function TodayScreen() {
+export default function PlanScreen() {
   const theme = useTheme();
-  const scheme = useColorScheme();
-  const wide = useWindowDimensions().width >= WideBreakpoint;
+  const { width } = useWindowDimensions();
   const { tasks, meetings, dayPlans, settings, weekPlan, loaded, saveDayPlan, syncState } = useTasks();
   const now = useNow();
   const estimates = useEstimates();
@@ -84,14 +88,8 @@ export default function TodayScreen() {
     const moving = new Set(stored?.wrapMoves ?? []);
     return moving.size > 0 ? tasks.filter((t) => !moving.has(t.id)) : tasks;
   }, [tasks, stored]);
-  const plan = useMemo(
-    () => buildDayPlan({ tasks: planTasks, meetings, settings, plan: stored, now, estimates }),
-    [planTasks, meetings, settings, stored, now, estimates],
-  );
-  const overload = useMemo(
-    () => overloadOf({ tasks: planTasks, meetings, settings, plan: stored, now, estimates }, plan),
-    [planTasks, meetings, settings, stored, now, estimates, plan],
-  );
+  const plan = useMemo(() => buildDayPlan({ tasks: planTasks, meetings, settings, plan: stored, now, estimates }), [planTasks, meetings, settings, stored, now, estimates]);
+  const overload = useMemo(() => overloadOf({ tasks: planTasks, meetings, settings, plan: stored, now, estimates }, plan), [planTasks, meetings, settings, stored, now, estimates, plan]);
   const streak = useStreak(now);
   const [streakOpen, setStreakOpen] = useState(false);
   // The wrap-up shows by itself from an hour before work end; the link or its push (?wrapup=1)
@@ -143,45 +141,8 @@ export default function TodayScreen() {
     meetings: meetingsLeft,
   });
 
-  return (
-    <TaskScreen
-      header={
-        <>
-          <View style={styles.topRow}>
-            <Kicker>{dateLabel.format(now)}</Kicker>
-            <View style={styles.links}>
-              {syncState === 'offline' ? <Pill label="Offline" icon="offline" tone="warning" accessibilityLabel={OFFLINE_TEXT} /> : null}
-              {wide ? null : (
-                <>
-                  <IconButton
-                    icon={scheme === 'dark' ? 'sun' : 'moon'}
-                    accessibilityLabel={scheme === 'dark' ? 'Switch to light' : 'Switch to dark'}
-                    accessibilityHint="Until the next scheduled switch"
-                    onPress={toggleScheme}
-                  />
-                  <IconButton icon="user" variant="outline" role="link" accessibilityLabel="Account" onPress={() => router.push('/account')} />
-                </>
-              )}
-            </View>
-          </View>
-          <View style={styles.hero}>
-            <ThemedText type="display" role="heading" aria-level={1} style={styles.heroText}>
-              {greeting(now)}
-              {'\n'}
-              {summary.lead}
-              <Marked key={summary.marked}>{summary.marked}</Marked>
-            </ThemedText>
-          </View>
-          {loaded ? (
-            <DayCard plan={plan} now={now} streak={streak} streakOpen={streakOpen} onToggleStreak={() => setStreakOpen((o) => !o)} />
-          ) : (
-            <SkeletonCard />
-          )}
-          {streakOpen ? <StreakSheet streak={streak} now={now} /> : null}
-          <RunningTimerBar />
-          {over ? null : <NowCard plan={plan} now={now} />}
-        </>
-      }>
+  const approveBar = (
+    <>
       {hasTasks && unapproved ? (
         <Button
           label={stored?.approvedAt ? 'Approve again' : 'Approve plan'}
@@ -216,7 +177,10 @@ export default function TodayScreen() {
           />
         )}
       </View>
-
+    </>
+  );
+  const cards = (
+    <>
       {/* The cards scroll with the plan: pinned, several of them would push the capture field off a phone's screen. */}
       <View style={styles.cards}>
         <JobWarning />
@@ -224,21 +188,16 @@ export default function TodayScreen() {
         <TimeZonePrompt />
         <DueNow now={now} />
         <FollowUps now={now} />
-        {wrapShown ? (
-          <WrapUpCard
-            now={now}
-            streak={streak}
-            stored={stored}
-            onClose={wrapForced ? closeWrap : undefined}
-            onApproved={closeWrap}
-          />
-        ) : null}
+        {wrapShown ? <WrapUpCard now={now} streak={streak} stored={stored} onClose={wrapForced ? closeWrap : undefined} onApproved={closeWrap} /> : null}
         <PromiseCard now={now} plan={plan} />
         <ProjectCard now={now} plan={plan} />
         <OverloadBanner day={overload.day} week={overload.week} />
         <HabitStrip now={now} />
       </View>
-
+    </>
+  );
+  const planSections = (
+    <>
       {loaded ? (
         <View style={styles.section}>
           <SectionHeader
@@ -249,9 +208,7 @@ export default function TodayScreen() {
             right={
               <View style={styles.links}>
                 <CalendarImportButtons state={calendar} />
-                {editing === null ? (
-                  <IconButton icon="plus" size="sm" variant="outline" accessibilityLabel="Add meeting" onPress={() => setEditing('new')} />
-                ) : null}
+                {editing === null ? <IconButton icon="plus" size="sm" variant="outline" accessibilityLabel="Add meeting" onPress={() => setEditing('new')} /> : null}
               </View>
             }
           />
@@ -280,14 +237,8 @@ export default function TodayScreen() {
                     actions={
                       slot.kind === 'task'
                         ? {
-                            moveUp:
-                              canMove(slot) && movedOrder(plan, slot.task.id, 'up')
-                                ? () => approve(movedOrder(plan, slot.task.id, 'up') ?? undefined)
-                                : undefined,
-                            moveDown:
-                              canMove(slot) && movedOrder(plan, slot.task.id, 'down')
-                                ? () => approve(movedOrder(plan, slot.task.id, 'down') ?? undefined)
-                                : undefined,
+                            moveUp: canMove(slot) && movedOrder(plan, slot.task.id, 'up') ? () => approve(movedOrder(plan, slot.task.id, 'up') ?? undefined) : undefined,
+                            moveDown: canMove(slot) && movedOrder(plan, slot.task.id, 'down') ? () => approve(movedOrder(plan, slot.task.id, 'down') ?? undefined) : undefined,
                             pin: (at) => setPin(slot.task.id, at),
                             pinProblem: (at) => {
                               const minutes = slot.minutes;
@@ -348,37 +299,65 @@ export default function TodayScreen() {
           </TaskGroup>
         </View>
       ) : null}
+    </>
+  );
+  // A wide window: the plan on the left, its cards beside it (a phone keeps them above the plan).
+  const sideBySide = width >= TWO_COLUMNS;
 
-      {loaded && nothing ? (
-        <EmptyState icon="sunrise" title="Nothing for today" hint="Type below to capture — dates, priority and lists in plain words." />
-      ) : null}
+  return (
+    <TaskScreen
+      header={
+        <>
+          <View style={styles.topRow}>
+            <View style={styles.links}>
+              <BackButton label="Back" onPress={goBack} rail />
+              <Kicker>{`Day plan · ${dateLabel.format(now)}`}</Kicker>
+            </View>
+            <View style={styles.links}>{syncState === 'offline' ? <Pill label="Offline" icon="offline" tone="warning" accessibilityLabel={OFFLINE_TEXT} /> : null}</View>
+          </View>
+          <View style={styles.hero}>
+            <ThemedText type="display" role="heading" aria-level={1} style={styles.heroText}>
+              {summary.lead}
+              <Marked key={summary.marked}>{summary.marked}</Marked>
+            </ThemedText>
+          </View>
+          {loaded ? <DayCard plan={plan} now={now} streak={streak} streakOpen={streakOpen} onToggleStreak={() => setStreakOpen((o) => !o)} /> : <SkeletonCard />}
+          {streakOpen ? <StreakSheet streak={streak} now={now} /> : null}
+          <RunningTimerBar />
+          {over ? null : <NowCard plan={plan} now={now} />}
+        </>
+      }>
+      {sideBySide ? (
+        <View style={styles.columns}>
+          <View style={styles.column}>
+            {approveBar}
+            {planSections}
+          </View>
+          <View style={styles.column}>{cards}</View>
+        </View>
+      ) : (
+        <>
+          {approveBar}
+          {cards}
+          {planSections}
+        </>
+      )}
+
+      {loaded && nothing ? <EmptyState icon="sunrise" title="Nothing for today" hint="Type below to capture — dates, priority and lists in plain words." /> : null}
 
       <BuildVersion style={styles.version} />
     </TaskScreen>
   );
 }
 
-/** Morning, afternoon or evening, by the device clock. */
-function greeting(now: Date): string {
-  const h = now.getHours();
-  return h < 5 ? 'Good night.' : h < 12 ? 'Good morning.' : h < 18 ? 'Good afternoon.' : 'Good evening.';
-}
-
 /**
  * The hero line under the greeting: a plain lead and the part the marker highlights,
  * e.g. "Your day is " + "ready to approve.".
  */
-function headlineOf(d: {
-  loaded: boolean;
-  nothing: boolean;
-  dayOff: boolean;
-  over: boolean;
-  wrapped: boolean;
-  unapproved: boolean;
-  remaining: number;
-  done: number;
-  meetings: number;
-}): { lead: string; marked: string } {
+function headlineOf(d: { loaded: boolean; nothing: boolean; dayOff: boolean; over: boolean; wrapped: boolean; unapproved: boolean; remaining: number; done: number; meetings: number }): {
+  lead: string;
+  marked: string;
+} {
   if (!d.loaded) return { lead: 'Getting your ', marked: 'day ready…' };
   if (d.dayOff) return { lead: 'A day off. ', marked: 'Rest well.' };
   if (d.nothing) return { lead: 'A clear day. ', marked: 'Capture anything below.' };
@@ -390,6 +369,16 @@ function headlineOf(d: {
 }
 
 const styles = StyleSheet.create({
+  columns: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.four,
+  },
+  column: {
+    flex: 1,
+    minWidth: 0,
+    gap: Spacing.three,
+  },
   links: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -407,8 +396,8 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.one,
   },
   heroText: {
-    fontSize: 32,
-    lineHeight: 38,
+    fontSize: 28,
+    lineHeight: 34,
   },
   approve: {
     marginBottom: Spacing.two + 2,

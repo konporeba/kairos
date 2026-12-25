@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { openTask } from '@/components/open-task';
 import { useStopControl } from '@/components/long-run-prompt';
 import { ThemedText } from '@/components/themed-text';
 import { IconButton } from '@/components/button';
@@ -33,7 +33,7 @@ export function RunningTimerBar() {
           role="link"
           style={styles.main}
           accessibilityLabel={`Timer running on ${title}, ${elapsedMinutes(open, now)} minutes. Open the task`}
-          onPress={() => router.push({ pathname: '/task/[id]', params: { id: open.taskId } })}>
+          onPress={() => openTask(open.taskId)}>
           <ThemedText type="caption" numberOfLines={1} style={{ color: theme.onInk, opacity: 0.7 }}>
             Timer running
           </ThemedText>

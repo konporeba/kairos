@@ -18,7 +18,7 @@ import { NOTE_STATUS_LABEL, noteDay, notesByDate, tasksFromNote } from '@/lib/me
 
 function goBack() {
   if (router.canGoBack()) router.back();
-  else router.replace('/list');
+  else router.replace('/');
 }
 
 /** Every meeting read from Wispr Flow or pasted (S-12), newest first, with what came from it. */
@@ -32,7 +32,7 @@ export default function MeetingNotesScreen() {
     <TaskScreen
       header={
         <View style={styles.header}>
-          <BackButton label="Back" onPress={goBack} />
+          <BackButton label="Back" onPress={goBack} rail />
           <ScreenTitle kicker="Meetings" title="From talk to tasks." marked="to tasks." />
           <Button label="Paste notes" size="sm" variant="soft" icon="notes" role="link" onPress={() => router.push('/meeting-notes/new')} style={styles.paste} />
         </View>

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { openTask } from '@/components/open-task';
 import { MeetingSuggestion } from '@/components/ai-suggestions';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -13,7 +14,7 @@ import { Backdrop } from '@/components/backdrop';
 import { SectionHeader } from '@/components/section-header';
 import { Pill } from '@/components/pill';
 import { Icon, type IconName } from '@/components/icon';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -161,7 +162,7 @@ export default function AiActivityScreen() {
     <ThemedView style={styles.container}>
       <Backdrop />
       <SafeAreaView style={styles.safeArea}>
-        <BackButton label="Back" onPress={goBack} />
+        <BackButton label="Back" onPress={goBack} rail />
         <View style={styles.header}>
           <ScreenTitle kicker="AI activity" title="Every AI change, undoable." marked="undoable." />
           <ThemedText type="small" themeColor="textSecondary">
@@ -182,7 +183,7 @@ export default function AiActivityScreen() {
           ) : (
             suggestions.map((c) => (
               <View key={c.id} style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-                <Pressable role="link" onPress={() => router.push(`/task/${c.rowId}`)}>
+                <Pressable role="link" onPress={() => openTask(c.rowId)}>
                   <ThemedText type="smallBold">{titleOf(c)}</ThemedText>
                 </Pressable>
                 {isMeetingSuggestion(c) ? (
@@ -209,7 +210,7 @@ export default function AiActivityScreen() {
               {merges.map((m) => (
                 <View key={m.id} style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
                   <View style={styles.row}>
-                    <Pressable role="link" style={styles.grow} onPress={() => router.push(`/task/${m.undoneAt ? m.mergedId : m.keptId}`)}>
+                    <Pressable role="link" style={styles.grow} onPress={() => openTask(m.undoneAt ? m.mergedId : m.keptId)}>
                       <ThemedText type="small">
                         Merged “{historyTitle(m.mergedId)}” into “{historyTitle(m.keptId)}”
                       </ThemedText>
@@ -260,7 +261,7 @@ export default function AiActivityScreen() {
               return (
                 <View key={group[0].batchId ?? group[0].id} style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
                   <View style={styles.row}>
-                    <Pressable role="link" style={styles.grow} onPress={() => router.push(`/task/${group[0].rowId}`)}>
+                    <Pressable role="link" style={styles.grow} onPress={() => openTask(group[0].rowId)}>
                       <ThemedText type="smallBold">{headingOf(group)}</ThemedText>
                     </Pressable>
                     <ThemedText type="small" themeColor="textSecondary">
@@ -342,7 +343,6 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    maxWidth: MaxContentWidth,
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.four,
     gap: Spacing.three,

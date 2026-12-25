@@ -16,7 +16,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { ThemedView } from '@/components/themed-view';
 import { showActions, showUndo, UndoToast } from '@/components/undo-toast';
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useShadows, useTheme } from '@/hooks/use-theme';
 import { undoNote } from '@/lib/ai-changes';
@@ -169,7 +169,7 @@ export default function ChatScreen() {
       <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.safeArea}>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.header}>
-            <BackButton onPress={goBack} />
+            <BackButton onPress={goBack} rail />
             <View style={styles.titles}>
               <Kicker>{task ? 'About this task' : 'Ask Kairos'}</Kicker>
               <ThemedText type="headline" numberOfLines={1}>
@@ -322,7 +322,7 @@ const TASK_STARTERS: { icon: IconName; text: string }[] = [
 
 const styles = StyleSheet.create({
   container: { flex: 1, flexDirection: 'row', justifyContent: 'center' },
-  safeArea: { flex: 1, maxWidth: MaxContentWidth, paddingHorizontal: Spacing.three + Spacing.one, paddingTop: Spacing.three, paddingBottom: Spacing.three },
+  safeArea: { flex: 1, paddingHorizontal: Spacing.three + Spacing.one, paddingTop: Spacing.three, paddingBottom: Spacing.three },
   flex: { flex: 1 },
   grow: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 4, paddingBottom: Spacing.two },

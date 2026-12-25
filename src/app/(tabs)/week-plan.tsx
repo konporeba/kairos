@@ -8,7 +8,7 @@ import { UndoToast } from '@/components/undo-toast';
 import { WeekPlanView } from '@/components/week-plan-view';
 import { BackButton, ScreenTitle } from '@/components/screen-header';
 import { Backdrop } from '@/components/backdrop';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 
 function goBack() {
@@ -49,7 +49,6 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    maxWidth: MaxContentWidth,
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.four,
     gap: Spacing.three,

@@ -106,6 +106,7 @@ export function useTasks() {
     updateTag: engine.updateTag,
     removeTag: engine.removeTag,
     restoreTag: engine.restoreTag,
+    importRows: engine.importRows,
     createProject: engine.createProject,
     updateProject: engine.updateProject,
     completeProject: engine.completeProject,

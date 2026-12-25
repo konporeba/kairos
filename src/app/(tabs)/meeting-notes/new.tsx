@@ -10,7 +10,7 @@ import { ThemedTextInput } from '@/components/themed-text-input';
 import { ThemedView } from '@/components/themed-view';
 import { BackButton, ScreenTitle } from '@/components/screen-header';
 import { Backdrop } from '@/components/backdrop';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
 import { DEFAULT_NOTE_TITLE, MAX_NOTE_BYTES, noteBytes } from '@/lib/meeting-notes';
@@ -126,7 +126,6 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    maxWidth: MaxContentWidth,
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.four,
     gap: Spacing.three,

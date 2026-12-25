@@ -4,6 +4,7 @@ import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { displayName, iconFor } from '@/lib/list-icons';
 
 /** Swatch per tag colour name: pastel mid tones that read on Day and Night backgrounds. */
 export const TAG_SWATCH: Record<string, string> = {
@@ -17,28 +18,31 @@ export const TAG_SWATCH: Record<string, string> = {
   grey: '#98A0B3',
 };
 
-/** A tag: colour dot and name. With `onPress`, a toggle (selected = mint with a tick). */
+/** A tag: its interface icon and name (without emoji). With `onPress`, a toggle (selected = mint with a tick). */
 export function TagChip({
   name,
   colour,
+  icon,
   selected,
   onPress,
 }: {
   name: string;
   colour: string | null;
+  icon?: string | null;
   selected?: boolean;
   onPress?: () => void;
 }) {
   const theme = useTheme();
+  const shown = displayName(name);
   const body = (
     <>
       {selected ? (
         <Icon name="check" size={12} color={theme.accent} strokeWidth={3} />
       ) : (
-        <View style={[styles.dot, { backgroundColor: (colour && TAG_SWATCH[colour]) || theme.textTertiary }]} />
+        <Icon name={iconFor({ name, icon }, 'tag')} size={12} color={(colour && TAG_SWATCH[colour]) || theme.textTertiary} strokeWidth={2.2} />
       )}
       <ThemedText type="caption" style={{ color: selected ? theme.accent : theme.textSecondary }}>
-        {name}
+        {shown}
       </ThemedText>
     </>
   );
@@ -48,13 +52,13 @@ export function TagChip({
   ];
   if (!onPress) {
     return (
-      <View style={style} accessibilityLabel={`Tag ${name}`}>
+      <View style={style} accessibilityLabel={`Tag ${shown}`}>
         {body}
       </View>
     );
   }
   return (
-    <Pressable role="checkbox" aria-checked={!!selected} accessibilityLabel={`Tag ${name}`} onPress={onPress} style={style}>
+    <Pressable role="checkbox" aria-checked={!!selected} accessibilityLabel={`Tag ${shown}`} onPress={onPress} style={style}>
       {body}
     </Pressable>
   );

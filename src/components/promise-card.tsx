@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { openTask } from '@/components/open-task';
 import { CopyReadyBy } from '@/components/copy-ready-by';
 import { noRangeText } from '@/components/ready-by';
 import { NoticeCard } from '@/components/notice-card';
@@ -56,7 +56,7 @@ export function PromiseCard({ now, plan }: { now: Date; plan: DayPlanResult<Pend
           <Pressable
             role="link"
             accessibilityHint="Opens the task"
-            onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}>
+            onPress={() => openTask(task.id)}>
             <ThemedText type="smallBold" numberOfLines={2}>
               {task.title}
             </ThemedText>

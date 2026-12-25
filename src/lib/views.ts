@@ -102,3 +102,40 @@ export function boardColumns<T extends Task>(tasks: T[], lists: List[], filter: 
     done,
   };
 }
+
+/**
+ * The matrix's day filter: every task, those for today (overdue ones too, as TickTick shows
+ * them), tomorrow, the next 7 days (with overdue), undated ones, or one day (`YYYY-MM-DD`).
+ */
+export type DayFilter = 'all' | 'today' | 'tomorrow' | 'week' | 'none' | (string & {});
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Whether a day filter is one this app reads (a known key or a calendar day). */
+export function isDayFilter(value: unknown): value is DayFilter {
+  return typeof value === 'string' && (['all', 'today', 'tomorrow', 'week', 'none'].includes(value) || DAY.test(value));
+}
+
+function plusDays(day: string, n: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const at = new Date(Date.UTC(y, m - 1, d + n));
+  return at.toISOString().slice(0, 10);
+}
+
+/**
+ * Whether a task falls on the filter's days. A task's days run from its start (or due) date to
+ * its due (or start) date, so a task over several days counts on each of them; one is overdue
+ * when its last day is before today.
+ */
+export function onDays(task: Pick<Task, 'startDate' | 'dueDate'>, filter: DayFilter, today: string): boolean {
+  if (filter === 'all') return true;
+  const first = task.startDate ?? task.dueDate;
+  const last = task.dueDate ?? task.startDate;
+  if (filter === 'none') return first === null;
+  if (first === null || last === null) return false;
+  const span = (from: string, to: string) => first <= to && last >= from;
+  if (filter === 'today') return first <= today;
+  if (filter === 'week') return first <= plusDays(today, 6);
+  if (filter === 'tomorrow') return span(plusDays(today, 1), plusDays(today, 1));
+  return span(filter, filter);
+}

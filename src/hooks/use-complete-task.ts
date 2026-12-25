@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
 
+import { openTask } from '@/components/open-task';
 import { PICK_MS, showActions, showUndo, type ToastAction } from '@/components/undo-toast';
 import { useTasks } from '@/hooks/use-tasks';
 import { dayLabel } from '@/lib/calendar-import';
@@ -27,7 +27,7 @@ export function timePicks(
   return picksFor(
     result,
     (minutes) => void logTime(taskId, minutes),
-    () => router.push({ pathname: '/task/[id]', params: { id: taskId, focus: 'time' } }),
+    () => openTask(taskId, { focus: 'time' }),
   );
 }
 

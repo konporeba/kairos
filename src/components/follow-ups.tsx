@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { openTask } from '@/components/open-task';
 import { Button } from '@/components/button';
 import { NoticeCard } from '@/components/notice-card';
 import { Pill } from '@/components/pill';
@@ -89,7 +89,7 @@ export function FollowUpRow({ task, daysLate, now }: { task: PendingTask; daysLa
       <Pressable
         role="link"
         accessibilityHint="Opens the task, to pick another follow-up date"
-        onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}
+        onPress={() => openTask(task.id)}
         style={styles.head}>
         <View style={[styles.avatar, { backgroundColor: theme.q3Soft }]}>
           <ThemedText type="smallBold" style={{ color: theme.q3 }}>

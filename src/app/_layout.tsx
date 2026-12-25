@@ -4,6 +4,8 @@ import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { CommandPalette } from '@/components/command-palette';
+import { TaskMenuHost } from '@/components/task-menu';
+import { TaskPeekHost } from '@/components/task-peek';
 import { LockGate } from '@/components/lock-gate';
 import { OwnerSignIn } from '@/components/owner-sign-in';
 import { ThemedView } from '@/components/themed-view';
@@ -65,6 +67,10 @@ export default function RootLayout() {
                 <Stack screenOptions={{ headerShown: false }} />
                 {/* ⌘K / Ctrl K and the single-key shortcuts (web). */}
                 <CommandPalette />
+                {/* TickTick's row menu (long-press or right-click a task). */}
+                <TaskMenuHost />
+                {/* A task opened on a wide window floats over the screen (TickTick's popover). */}
+                <TaskPeekHost />
               </SignedIn>
             </OwnerIdContext.Provider>
           </LockGate>

@@ -18,18 +18,20 @@ import { ScheduledJobs } from '@/components/scheduled-jobs';
 import { StorageUsage } from '@/components/storage-usage';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { OwnerNames } from '@/components/owner-names';
+import { TickTickImport } from '@/components/ticktick-import';
+import { TwoColumns } from '@/components/two-columns';
 import { WisprConnection } from '@/components/wispr-connection';
 import { WorkHours } from '@/components/work-hours';
 import { ScreenHeader } from '@/components/screen-header';
 import { SettingsGroup } from '@/components/settings-group';
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { hasPending } from '@/hooks/use-tasks';
 import { signOutEverywhere, signOutThisDevice, useOwnerId, useOwnerSession } from '@/lib/session';
 import { webOnly } from '@/lib/web-style';
 
-const EVERYWHERE_PROMPT =
-  'This signs Kairos out on every device, including this one. You will need your password on each device again.';
+const EVERYWHERE_PROMPT = 'This signs Kairos out on every device, including this one. You will need your password on each device again.';
 
 function confirmEverywhere(): Promise<boolean> {
   if (Platform.OS === 'web') {
@@ -79,7 +81,7 @@ export default function AccountScreen() {
   const ownerId = useOwnerId();
   const { canLock, lockNow, turnOff } = useLockGate();
   const [pending, setPending] = useState(false);
-  const { wispr } = useLocalSearchParams<{ wispr?: string }>();
+  const { wispr, import: importParam } = useLocalSearchParams<{ wispr?: string; import?: string }>();
   const clearWisprResult = useCallback(() => router.setParams({ wispr: undefined }), []);
 
   async function handleSignOut() {
@@ -116,70 +118,85 @@ export default function AccountScreen() {
       <Backdrop />
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <ScreenHeader
-            back
-            onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-            kicker="Account"
-            title="Your Kairos, your way."
-            marked="your way."
+          <ScreenHeader back rail onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} kicker="Settings" title="Your Kairos, your way." marked="your way." />
+
+          {importParam === '1' ? (
+            <SettingsGroup title="Bring your tasks over" icon="download">
+              <TickTickImport startOpen />
+            </SettingsGroup>
+          ) : null}
+
+          <TwoColumns
+            gap={Spacing.four}
+            left={
+              <>
+                <Card style={styles.profile}>
+                  <View style={[styles.avatar, { backgroundColor: theme.ink }]}>
+                    <ThemedText type="headline" style={{ color: theme.onInk }}>
+                      {email.slice(0, 1).toUpperCase()}
+                    </ThemedText>
+                  </View>
+                  <View style={styles.flex}>
+                    <ThemedText type="caption" themeColor="textSecondary">
+                      Signed in as
+                    </ThemedText>
+                    <ThemedText type="smallBold" numberOfLines={1}>
+                      {email}
+                    </ThemedText>
+                  </View>
+                  <Icon name="lock" size={16} color={theme.textTertiary} />
+                </Card>
+
+                <SettingsGroup title="Appearance" icon="sun">
+                  <AppearanceSettings />
+                </SettingsGroup>
+
+                <SettingsGroup title="Notifications" icon="bell">
+                  <ReminderDevices />
+                  <FollowUpTime />
+                  <ReviewTime />
+                </SettingsGroup>
+
+                <SettingsGroup title="Planning" icon="calendar">
+                  <WorkHours />
+                  <ResearchArea />
+                </SettingsGroup>
+              </>
+            }
+            right={
+              <>
+                <SettingsGroup title="Connections" icon="link">
+                  <WisprConnection result={wispr} onResultShown={clearWisprResult} />
+                  <OwnerNames />
+                  <ConnectedTools />
+                </SettingsGroup>
+
+                {importParam === '1' ? null : (
+                  <SettingsGroup title="Bring your tasks over · for now" icon="download">
+                    <TickTickImport />
+                  </SettingsGroup>
+                )}
+
+                <SettingsGroup title="Kairos" icon="layers">
+                  <LinkRow icon="sprout" title="Habits" hint="Check-ins, streaks and reminders" onPress={() => router.navigate('/habits')} />
+                  <LinkRow icon="users" title="Meetings" hint="Read from Wispr Flow, and the tasks made from them" onPress={() => router.push('/meeting-notes')} />
+                  <LinkRow icon="sparkles" title="AI activity" hint="What the AI and your tools changed, with Undo" onPress={() => router.push('/ai-activity')} />
+                </SettingsGroup>
+
+                <SettingsGroup title="System" icon="activity">
+                  <ScheduledJobs />
+                  <StorageUsage />
+                </SettingsGroup>
+
+                <SettingsGroup title="Security" icon="lock">
+                  {canLock ? <LinkRow icon="lock" title="Lock now" hint="Face ID unlocks it again" disabled={pending} onPress={lockNow} /> : null}
+                  {canLock ? <LinkRow icon="x" title="Turn off Face ID lock" hint="This device; Kairos offers it again next time you open it" disabled={pending} onPress={turnOff} /> : null}
+                  <LinkRow icon="logout" title="Sign out" hint="This device only" disabled={pending} onPress={handleSignOut} />
+                  <LinkRow icon="alert" title="Sign out everywhere" hint="Every device, e.g. if a phone is lost" tone="danger" disabled={pending} onPress={handleSignOutEverywhere} />
+                </SettingsGroup>
+              </>
+            }
           />
-
-          <Card style={styles.profile}>
-            <View style={[styles.avatar, { backgroundColor: theme.ink }]}>
-              <ThemedText type="headline" style={{ color: theme.onInk }}>
-                {email.slice(0, 1).toUpperCase()}
-              </ThemedText>
-            </View>
-            <View style={styles.flex}>
-              <ThemedText type="caption" themeColor="textSecondary">
-                Signed in as
-              </ThemedText>
-              <ThemedText type="smallBold" numberOfLines={1}>
-                {email}
-              </ThemedText>
-            </View>
-            <Icon name="lock" size={16} color={theme.textTertiary} />
-          </Card>
-
-          <SettingsGroup title="Appearance" icon="sun">
-            <AppearanceSettings />
-          </SettingsGroup>
-
-          <SettingsGroup title="Notifications" icon="bell">
-            <ReminderDevices />
-            <FollowUpTime />
-            <ReviewTime />
-          </SettingsGroup>
-
-          <SettingsGroup title="Planning" icon="calendar">
-            <WorkHours />
-            <ResearchArea />
-          </SettingsGroup>
-
-          <SettingsGroup title="Connections" icon="link">
-            <WisprConnection result={wispr} onResultShown={clearWisprResult} />
-            <ConnectedTools />
-          </SettingsGroup>
-
-          <SettingsGroup title="Kairos" icon="layers">
-            <LinkRow icon="sprout" title="Habits" hint="Check-ins, streaks and reminders" onPress={() => router.push('/habits' as never)} />
-            <LinkRow icon="users" title="Meetings" hint="Read from Wispr Flow, and the tasks made from them" onPress={() => router.push('/meeting-notes')} />
-            <LinkRow icon="sparkles" title="AI activity" hint="What the AI and your tools changed, with Undo" onPress={() => router.push('/ai-activity')} />
-          </SettingsGroup>
-
-          <SettingsGroup title="System" icon="activity">
-            <ScheduledJobs />
-            <StorageUsage />
-          </SettingsGroup>
-
-          <SettingsGroup title="Security" icon="lock">
-            {canLock ? <LinkRow icon="lock" title="Lock now" hint="Face ID unlocks it again" disabled={pending} onPress={lockNow} /> : null}
-            {canLock ? (
-              <LinkRow icon="x" title="Turn off Face ID lock" hint="This device; Kairos offers it again next time you open it" disabled={pending} onPress={turnOff} />
-            ) : null}
-            <LinkRow icon="logout" title="Sign out" hint="This device only" disabled={pending} onPress={handleSignOut} />
-            <LinkRow icon="alert" title="Sign out everywhere" hint="Every device, e.g. if a phone is lost" tone="danger" disabled={pending} onPress={handleSignOutEverywhere} />
-          </SettingsGroup>
 
           <BuildVersion style={styles.version} />
         </ScrollView>
@@ -189,21 +206,7 @@ export default function AccountScreen() {
 }
 
 /** A settings row that opens a screen or runs an action. */
-function LinkRow({
-  icon,
-  title,
-  hint,
-  onPress,
-  disabled = false,
-  tone,
-}: {
-  icon: IconName;
-  title: string;
-  hint: string;
-  onPress: () => void;
-  disabled?: boolean;
-  tone?: 'danger';
-}) {
+function LinkRow({ icon, title, hint, onPress, disabled = false, tone }: { icon: IconName; title: string; hint: string; onPress: () => void; disabled?: boolean; tone?: 'danger' }) {
   const theme = useTheme();
   const fg = tone === 'danger' ? theme.danger : theme.text;
   return (
@@ -241,7 +244,6 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    maxWidth: MaxContentWidth,
   },
   content: {
     paddingHorizontal: Spacing.three + Spacing.one,

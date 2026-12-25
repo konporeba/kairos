@@ -186,6 +186,17 @@ describe('task sync', () => {
     expect((await store.loadState(OWNER)).rows.task).toHaveLength(1);
   });
 
+  it('saves what the date picker picked, unless the text names a date', async () => {
+    const { sync } = setup();
+    const picked = { due_date: '2026-12-20', due_time: '09:30', reminders: [{ minutes: 15 }], repeat_rule: 'DTSTART:20261220\nRRULE:FREQ=WEEKLY;INTERVAL=1', title: 'not this' };
+    const a = await sync.capture('water plants', [], { picked });
+    const b = await sync.capture('call Anna tomorrow', [], { picked });
+    const byId = new Map(sync.getState().tasks.map((t) => [t.id, t]));
+    expect(byId.get(a as string)).toMatchObject({ title: 'water plants', dueDate: '2026-12-20', dueTime: '09:30', reminders: [{ minutes: 15 }] });
+    expect(byId.get(a as string)?.repeatRule).toContain('FREQ=WEEKLY');
+    expect(byId.get(b as string)).toMatchObject({ title: 'call Anna', dueDate: '2026-12-15', dueTime: null, reminders: [] });
+  });
+
   it('keeps a synced capture visible when the refetch fails, and retries the refetch', async () => {
     jest.useFakeTimers();
     const { store, server, sync } = setup();
@@ -886,6 +897,30 @@ describe('tags', () => {
     const t = sync.getState().tasks.find((x) => x.id === id);
     expect(t).toMatchObject({ title: 'draft offer', tagIds: [client, newTag] });
     expect(sync.getState().tags.map((x) => x.name).sort()).toEqual(['Client', 'urgent-ish']);
+    sync.stop();
+  });
+
+  it('saves an import in its order, as the owner, each task captured when it was made', async () => {
+    const { store, server, sync } = setup();
+    server.setSession(false);
+    await sync.importRows([
+      { entity: 'list', id: 'l-1', fields: { name: 'Clients' } },
+      { entity: 'tag', id: 'g-1', fields: { name: 'client' } },
+      { entity: 'task', id: 't-1', fields: { title: 'Send offer', raw_input: 'Send offer', list_id: 'l-1', tag_ids: ['g-1'], important: true } },
+      { entity: 'task', id: 't-2', fields: { title: 'Ask for PO', raw_input: 'Ask for PO', parent_id: 't-1', captured_at: '2026-11-02T08:00:00.000Z' } },
+    ]);
+    const outbox = (await store.loadState(OWNER)).outbox;
+    expect(outbox.map((c) => [c.entity, c.row_id, c.source])).toEqual([
+      ['list', 'l-1', 'owner'],
+      ['tag', 'g-1', 'owner'],
+      ['task', 't-1', 'owner'],
+      ['task', 't-2', 'owner'],
+    ]);
+    expect(outbox[2].fields.captured_at).toBe(outbox[2].edited_at);
+    expect(outbox[3].fields.captured_at).toBe('2026-11-02T08:00:00.000Z');
+    expect(outbox[3].edited_at).not.toBe('2026-11-02T08:00:00.000Z');
+    expect(sync.getState().tasks.find((t) => t.id === 't-2')).toMatchObject({ title: 'Ask for PO', parentId: 't-1' });
+    expect(sync.getState().lists.map((l) => l.name)).toEqual(['Clients']);
     sync.stop();
   });
 

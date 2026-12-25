@@ -6,18 +6,13 @@ import { HabitRow } from '@/components/habit-row';
 import { TaskScreen } from '@/components/task-screen';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/button';
-import { BackButton, ScreenTitle } from '@/components/screen-header';
+import { ScreenTitle } from '@/components/screen-header';
 import { EmptyState } from '@/components/section-header';
 import { Spacing } from '@/constants/theme';
 import { useHabits } from '@/hooks/use-habits';
 import { useNow } from '@/hooks/use-now';
 import { useTasks } from '@/hooks/use-tasks';
 import { scheduleLabel, streakLabel } from '@/lib/habits';
-
-function goBack() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/');
-}
 
 /** Every habit (S-24) with its streak and the last 7 days to check in or fill in, then archived ones. */
 export default function HabitsScreen() {
@@ -31,7 +26,6 @@ export default function HabitsScreen() {
     <TaskScreen
       header={
         <View style={styles.header}>
-          <BackButton label="Back" onPress={goBack} />
           <ScreenTitle kicker="Habits" title="Small steps, every day." marked="every day." />
           {habits.dayOff ? (
             <ThemedText type="small" themeColor="textSecondary">

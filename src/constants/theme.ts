@@ -174,6 +174,8 @@ export const Radius = {
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-export const MaxContentWidth = 760;
+// Pages use the window's full width (owner's choice, 2026-12-25): no content cap.
 /** Window width from which the web app shows a sidebar instead of the floating tab bar. */
 export const WideBreakpoint = 960;
+/** From this width the Tasks tab shows an open task in a third column (TickTick on the web). */
+export const DetailBreakpoint = 1180;

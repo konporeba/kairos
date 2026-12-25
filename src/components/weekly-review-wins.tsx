@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { openTask } from '@/components/open-task';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
@@ -103,7 +103,7 @@ function WinRow({ win, last }: { win: WinFigure; last: boolean }) {
     <Pressable
       role="link"
       style={[styles.win, { borderBottomColor: last ? 'transparent' : theme.border }]}
-      onPress={() => router.push({ pathname: '/task/[id]', params: { id: win.taskId } })}>
+      onPress={() => openTask(win.taskId)}>
       {body}
     </Pressable>
   ) : (

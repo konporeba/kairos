@@ -13,15 +13,22 @@ import { NOTES_MAX } from '@/lib/tasks';
 /** The counter shows from here on. */
 const COUNT_FROM = NOTES_MAX - 2_000;
 
+/** The field's least height: two lines when empty, one when it holds text. */
+const EMPTY_HEIGHT = 64;
+const TEXT_HEIGHT = 44;
+
 /**
  * Notes on the task screen (S-15): plain text, edited in a multi-line field and saved with the
- * form. When not being edited, links in the text open in the browser; tapping elsewhere edits.
+ * form. The field is as tall as its text (TickTick's way: the whole note in view, no inner
+ * scroll; the task panel scrolls instead). When not being edited, links in the text open in the
+ * browser; tapping elsewhere edits.
  */
 export function TaskNotes({ value, onChange, footer }: { value: string; onChange: (value: string) => void; footer?: React.ReactNode }) {
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
   // Set when a change (usually a paste) went past the limit and its end was left out.
   const [cut, setCut] = useState(false);
+  const [height, setHeight] = useState(0);
   const parts = splitLinks(value);
   const hasLinks = parts.some((p) => p.url);
 
@@ -42,7 +49,8 @@ export function TaskNotes({ value, onChange, footer }: { value: string; onChange
           placeholder="Anything worth keeping with the task — links open in the browser"
           accessibilityLabel="Notes"
           autoCapitalize="sentences"
-          style={styles.input}
+          onContentSizeChange={(e) => setHeight(e.nativeEvent.contentSize.height)}
+          style={[styles.input, { height: Math.max(value ? TEXT_HEIGHT : EMPTY_HEIGHT, height + 2) }]}
         />
       ) : (
         <Pressable
@@ -85,11 +93,9 @@ export function TaskNotes({ value, onChange, footer }: { value: string; onChange
 
 const styles = StyleSheet.create({
   input: {
-    minHeight: 88,
     textAlignVertical: 'top',
   },
   shown: {
-    minHeight: 88,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + Spacing.one,
     borderRadius: Spacing.two,
