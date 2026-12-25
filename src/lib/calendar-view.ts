@@ -1,15 +1,16 @@
 // The in-app calendar (S-08): blocks per day as a time grid. Today shows the day plan's slots
 // exactly as the Today screen does (the same `buildDayPlan` result is passed in); other days
-// show only what is known about them, meetings and tasks fixed at a time, plus an all-day row
-// of tasks due that day. A day after today also shows the tasks planned for it (S-09: start
-// date that day, no time) as planned blocks in its free time, placed by `placeGiven`, the same
+// show only what is known about them, meetings and tasks fixed at a time (a start time, or a
+// due time as TickTick means it: `fixedTimeOn`), plus an all-day row of tasks due that day.
+// A day after today also shows the tasks planned for it (S-09: start date that day, no time)
+// as planned blocks in its free time, placed by `placeGiven`, the same
 // function the week plan uses, in the day plan's order; their times are a preview. A task
 // already on Today (e.g. overdue) is in today's plan, so a future day leaves it out.
 // S-10: a future day also shows the upcoming occurrences of repeating tasks (rules that repeat
 // from the due date, up to 60 days ahead), read-only; they never feed a plan or the overload
 // check. Pure.
 import { dayGaps } from '@/lib/day-gaps';
-import { type DayPlanResult, type EstimateLookup, lengthOf, taskMinutes, usableHours } from '@/lib/day-plan';
+import { type DayPlanResult, type EstimateLookup, fixedTimeOn, lengthOf, taskMinutes, usableHours } from '@/lib/day-plan';
 import { type Meeting, meetingsOn } from '@/lib/meetings';
 import { occurrences, parseRepeat } from '@/lib/recurrence';
 import { hhmm, minutesOf, type Settings } from '@/lib/settings';
@@ -131,7 +132,7 @@ export function calendarDay<T extends Task>(
   for (const t of tasks) {
     if (t.deletedAt || t.completedAt) continue;
     if (onToday.has(t.id) && t.startDate === date) continue;
-    const at = t.startDate === date ? hhmm(t.startTime) : null;
+    const at = fixedTimeOn(t, date);
     if (at) {
       const start = minutesOf(at);
       blocks.push({

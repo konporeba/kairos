@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Choice, choiceStyles } from '@/components/choice';
+import { ItemIcon } from '@/components/item-icon';
 import { TAG_SWATCH } from '@/components/tag-chip';
 import { TaskRow } from '@/components/task-row';
 import { TaskScreen } from '@/components/task-screen';
@@ -16,11 +17,12 @@ import { TaskGroup } from '@/components/task-group';
 import { Spacing } from '@/constants/theme';
 import { useTasks } from '@/hooks/use-tasks';
 import { useTheme } from '@/hooks/use-theme';
+import { displayName } from '@/lib/list-icons';
 import { TAG_COLOURS, type Tag, tasksWithTag } from '@/lib/tags';
 
 function goBack() {
   if (router.canGoBack()) router.back();
-  else router.replace('/list');
+  else router.replace('/');
 }
 
 /** Rename, recolour, or delete (it stops showing on every task; Undo brings it back). */
@@ -110,8 +112,8 @@ export default function TagScreen() {
             ) : null}
           </View>
           <View style={styles.titleRow}>
-            {tag?.colour ? <View style={[styles.dot, { backgroundColor: TAG_SWATCH[tag.colour] }]} /> : null}
-            <ScreenTitle kicker="Tag" title={tag ? `#${tag.name}` : 'Tag'} />
+            {tag ? <ItemIcon item={tag} kind="tag" size={22} /> : null}
+            <ScreenTitle kicker="Tag" title={tag ? displayName(tag.name) : 'Tag'} />
           </View>
           {tag && editing ? <TagEditor key={tag.id} tag={tag} onDone={() => setEditing(false)} /> : null}
         </View>
@@ -171,11 +173,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-  },
-  dot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
   },
   editor: {
     gap: Spacing.two,

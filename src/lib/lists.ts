@@ -18,13 +18,15 @@ export type List = {
   /** null, unknown or deleted = not in a folder. */
   folderId: string | null;
   colour: string | null;
+  /** The interface icon the owner picked (round three); null = guessed from the name. */
+  icon?: string | null;
   deletedAt: string | null;
   fieldEditedAt: Record<string, string>;
   fieldSource: Record<string, Source>;
 };
 
 export type FolderFields = Partial<{ name: string; deleted_at: string | null }>;
-export type ListFields = Partial<{ name: string; folder_id: string | null; colour: string | null; deleted_at: string | null }>;
+export type ListFields = Partial<{ name: string; folder_id: string | null; colour: string | null; icon: string | null; deleted_at: string | null }>;
 
 /** Deleted folders and lists stay on the device this long, so Undo still finds them. */
 const DELETED_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
@@ -72,26 +74,29 @@ export const folderEntity: EntityDef<Folder> = {
 export const listEntity: EntityDef<List> = {
   name: 'list',
   table: 'lists',
-  columns: `id, name, folder_id, colour, ${syncColumns}`,
+  columns: `id, name, folder_id, colour, icon, ${syncColumns}`,
   fromRow: (row: ServerRow) => ({
     id: row.id as string,
     name: row.name as string,
     folderId: (row.folder_id as string | null) ?? null,
     colour: (row.colour as string | null) ?? null,
+    icon: (row.icon as string | null | undefined) ?? null,
     deletedAt: (row.deleted_at as string | null) ?? null,
     fieldEditedAt: (row.field_edited_at as Record<string, string> | null) ?? {},
     fieldSource: (row.field_source as Record<string, Source> | null) ?? {},
   }),
-  fieldToKey: { name: 'name', folder_id: 'folderId', colour: 'colour', deleted_at: 'deletedAt' },
+  fieldToKey: { name: 'name', folder_id: 'folderId', colour: 'colour', icon: 'icon', deleted_at: 'deletedAt' },
   create: (id, fields) => ({
     id,
     name: (fields.name as string | undefined) ?? 'Untitled',
     folderId: (fields.folder_id as string | null | undefined) ?? null,
     colour: (fields.colour as string | null | undefined) ?? null,
+    icon: (fields.icon as string | null | undefined) ?? null,
     deletedAt: (fields.deleted_at as string | null | undefined) ?? null,
   }),
   expand: expandName,
-  normalise: (row) => row,
+  // Rows stored on a device before round three have no icon.
+  normalise: (row) => ({ ...row, icon: row.icon ?? null }),
   keep: keepUnlessLongDeleted,
   fullFetchFilters: deletedWindow,
 };

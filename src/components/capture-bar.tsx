@@ -4,7 +4,9 @@ import { Platform, Pressable, StyleSheet, TextInput, View, type ViewStyle } from
 
 import { IconButton } from '@/components/button';
 import { CapturePreview } from '@/components/capture-preview';
+import { DatePicker } from '@/components/date-picker';
 import { Icon, type IconName } from '@/components/icon';
+import { type MenuItem, MenuSheet } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
 import { Radius, Spacing } from '@/constants/theme';
@@ -16,6 +18,10 @@ import { declinedFields, previewChips, previewRequest } from '@/lib/ai-preview';
 import type { PickedAsset } from '@/lib/attachment-prepare';
 import { type Ignore, parseCapture, type TokenKind } from '@/lib/capture-parser';
 import { subscribeCapture } from '@/lib/command-bus';
+import { EMPTY_WHEN, type WhenValue, whenEdit, whenLabel, whenOf } from '@/lib/date-picker';
+import { liveTags } from '@/lib/tags';
+import { displayName, iconFor } from '@/lib/list-icons';
+import { localDay } from '@/lib/tasks';
 import { CameraDeniedError, pickPhoto, takePhoto } from '@/lib/pick-photo';
 import { webOnly } from '@/lib/web-style';
 
@@ -32,19 +38,33 @@ const keepFocusOnSubmit = (Platform.OS === 'web' ? { blurOnSubmit: false } : { s
  * Saving never waits for the AI. While the field is empty, "From meeting notes" offers pasting a
  * meeting's notes instead (S-12). "Add photo" (S-14) captures a photo with what was typed as its
  * note: the task is saved at once with the photo attached, and the AI reads the photo later.
+ * While the field is in use, a TickTick-style toolbar sets priority, list and tags by writing
+ * the same words a capture understands ("!!", "~Work", "#client"), so what is tapped and what is
+ * typed are saved the same way. Its date button opens the date picker (day, time, duration,
+ * reminders, repeat): the picked value replaces the date words in the text and is saved as the
+ * owner's, unless a date is typed again after it.
  */
 export function CaptureBar({
   listId = null,
   tagIds = [],
   projectId = null,
+  placeholder = 'Add a task — dentist tomorrow 3pm !!!',
+  dueTomorrow = false,
 }: {
   listId?: string | null;
   tagIds?: string[];
   projectId?: string | null;
+  placeholder?: string;
+  /** Captured in Tomorrow: due tomorrow unless the text names a date. */
+  dueTomorrow?: boolean;
 }) {
   const theme = useTheme();
   const shadows = useShadows();
   const [focused, setFocused] = useState(false);
+  // The toolbar stays a moment after the field loses focus, so a tap on it still lands.
+  const [toolsShown, setToolsShown] = useState(false);
+  const hideTools = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [picker, setPicker] = useState<'date' | 'priority' | 'list' | 'tag' | null>(null);
   const { capture, lists, tags, syncState } = useTasks();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [text, setText] = useState('');
@@ -54,6 +74,9 @@ export function CaptureBar({
   const [removed, setRemoved] = useState<string[]>([]);
   const capturePhoto = usePhotoCapture();
   const [notice, setNotice] = useState<string | null>(null);
+  // Dates, reminders and repeat picked in the date picker (TickTick's calendar button). Words in
+  // the text still win: typing "fri" after picking uses Friday.
+  const [when, setWhen] = useState<WhenValue | null>(null);
 
   const preview = useMemo(
     () => (text.trim() ? parseCapture(text, new Date(), ignored, lists, tags) : null),
@@ -87,7 +110,9 @@ export function CaptureBar({
     setSaving(true);
     try {
       const declined = declinedFields(ai.preview, removed, request);
-      await capture(text, ignored, { listId, tagIds, projectId, declined }); // resolves once stored on the device
+      const dated = dueTomorrow && !preview?.dueDate && !when?.dueDate ? `${text.trimEnd()} tomorrow` : text;
+      const picked = when ? whenEdit(whenOf({ dueDate: null, dueTime: null }), when) : undefined;
+      await capture(dated, ignored, { listId, tagIds, projectId, declined, picked }); // resolves once stored on the device
       clear();
       setNotice(null);
     } catch {
@@ -101,6 +126,7 @@ export function CaptureBar({
 
   function clear() {
     setText('');
+    setWhen(null);
     setIgnored([]);
     setRemoved([]);
     ai.reset();
@@ -131,6 +157,89 @@ export function CaptureBar({
   }
 
   const hasText = text.trim().length > 0;
+
+  /** Writes a toolbar choice into the text, replacing words of the same kind already there. */
+  function applyToken(kind: TokenKind, token: string | null) {
+    let next = text;
+    for (const t of [...(preview?.tokens ?? [])].filter((x) => x.kind === kind).sort((a, b) => b.start - a.start)) {
+      next = next.slice(0, t.start) + next.slice(t.end);
+    }
+    next = next.replace(/\s{2,}/g, ' ').trimEnd();
+    if (token) next = `${next}${next ? ' ' : ''}${token}`;
+    setText(`${next} `);
+    setIgnored((was) => was.filter((i) => i !== kind));
+    setTimeout(() => input.current?.focus(), 30);
+  }
+
+  const listWord = (name: string) => `~${name.replace(/\s+/g, '')}`;
+  const tagWord = (name: string) => `#${name.replace(/\s+/g, '')}`;
+  const menus: Record<'priority' | 'list' | 'tag', { title: string; items: MenuItem[] }> = {
+    priority: {
+      title: 'Priority',
+      items: [
+        { key: 'high', label: 'High', hint: 'Urgent and important', icon: 'flag', iconColour: theme.q1, onPress: () => applyToken('priority', '!!!') },
+        { key: 'medium', label: 'Medium', hint: 'Important; urgent as the due date nears', icon: 'flag', iconColour: theme.q2, onPress: () => applyToken('priority', '!!') },
+        { key: 'low', label: 'Low', hint: 'Not important', icon: 'flag', iconColour: theme.q4, onPress: () => applyToken('priority', '!') },
+        { key: 'none', label: 'None', hint: 'Kairos decides', icon: 'sparkles', onPress: () => applyToken('priority', null) },
+      ],
+    },
+    list: {
+      title: 'Move to list',
+      items: [
+        ...lists
+          .filter((l) => !l.deletedAt)
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((l) => ({ key: l.id, label: displayName(l.name), icon: iconFor(l, 'list'), onPress: () => applyToken('list', listWord(l.name)) })),
+        { key: 'none', label: listId ? 'This list' : 'Inbox', icon: 'inbox', onPress: () => applyToken('list', null) },
+      ],
+    },
+    tag: {
+      title: 'Add a tag',
+      items: liveTags(tags)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((t) => ({
+          key: t.id,
+          label: displayName(t.name),
+          icon: iconFor(t, 'tag'),
+          selected: preview?.tags.some((x) => x.id === t.id),
+          onPress: () => {
+            setText(`${text.trimEnd()}${text.trim() ? ' ' : ''}${tagWord(t.name)} `);
+            setTimeout(() => input.current?.focus(), 30);
+          },
+        })),
+    },
+  };
+  const tokenOf = (kind: TokenKind) => preview?.tokens.find((t) => t.kind === kind)?.label;
+  const today = localDay(new Date());
+  const typedDate = !!preview?.dueDate;
+  const dateLabel = tokenOf('date') ?? (when?.dueDate && !typedDate ? whenLabel(when, today) : null);
+
+  /** What the picker opens on: the picked value, or what the text says. */
+  const pickerValue = (): WhenValue =>
+    when && !typedDate
+      ? when
+      : {
+          ...EMPTY_WHEN,
+          dueDate: preview?.dueDate ?? null,
+          dueTime: preview?.dueTime ?? null,
+          reminders: preview?.reminders ?? [],
+          repeat: preview?.dueDate ? whenOf({ dueDate: preview.dueDate, dueTime: null, repeatRule: preview.repeatRule }).repeat : null,
+        };
+
+  /** OK in the picker: the date words leave the text, the picked value takes their place. */
+  function applyPicked(next: WhenValue) {
+    let rest = text;
+    const dateKinds: TokenKind[] = ['date', 'time', 'repeat', 'reminder'];
+    for (const t of [...(preview?.tokens ?? [])].filter((x) => dateKinds.includes(x.kind)).sort((a, b) => b.start - a.start)) {
+      rest = rest.slice(0, t.start) + rest.slice(t.end);
+    }
+    rest = rest.replace(/\s{2,}/g, ' ').trimEnd();
+    setText(rest ? `${rest} ` : '');
+    setIgnored((was) => was.filter((i) => !dateKinds.includes(i as TokenKind)));
+    setWhen(next.dueDate ? next : null);
+    setPicker(null);
+    setTimeout(() => input.current?.focus(), 30);
+  }
 
   return (
     <View style={styles.wrap}>
@@ -192,8 +301,15 @@ export function CaptureBar({
           bare
           style={styles.input}
           value={text}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onFocus={() => {
+            setFocused(true);
+            if (hideTools.current) clearTimeout(hideTools.current);
+            setToolsShown(true);
+          }}
+          onBlur={() => {
+            setFocused(false);
+            hideTools.current = setTimeout(() => setToolsShown(false), 250);
+          }}
           onChangeText={(next) => {
             setText(next);
             setNotice(null);
@@ -203,7 +319,7 @@ export function CaptureBar({
             }
           }}
           onSubmitEditing={submit}
-          placeholder="Add a task — dentist tomorrow 3pm !!!"
+          placeholder={placeholder}
           accessibilityLabel="Capture a task"
           returnKeyType="done"
           enterKeyHint="done"
@@ -243,7 +359,59 @@ export function CaptureBar({
           <IconButton icon="arrowUp" size="sm" variant="primary" disabled={saving} accessibilityLabel="Save task" onPress={() => void submit()} />
         ) : null}
       </View>
+      {toolsShown || hasText || picker ? (
+        <View style={styles.tools} role="toolbar" accessibilityLabel="Task details">
+          <ToolButton icon="calendar" label={dateLabel ?? 'Date'} active={!!dateLabel} onPress={() => setPicker('date')} />
+          <ToolButton icon="flag" label={tokenOf('priority') ?? 'Priority'} active={!!tokenOf('priority')} onPress={() => setPicker('priority')} />
+          <ToolButton icon="list" label={tokenOf('list') ?? 'List'} active={!!tokenOf('list')} onPress={() => setPicker('list')} />
+          {liveTags(tags).length > 0 ? <ToolButton icon="hash" label="Tag" active={!!tokenOf('tag')} onPress={() => setPicker('tag')} /> : null}
+        </View>
+      ) : null}
+      {picker === 'date' ? (
+        <DatePicker
+          visible
+          now={new Date()}
+          value={pickerValue()}
+          onDone={applyPicked}
+          onClose={() => {
+            setPicker(null);
+            setTimeout(() => input.current?.focus(), 30);
+          }}
+        />
+      ) : picker ? (
+        <MenuSheet
+          visible
+          title={menus[picker].title}
+          items={menus[picker].items}
+          onClose={() => {
+            setPicker(null);
+            setTimeout(() => input.current?.focus(), 30);
+          }}
+        />
+      ) : null}
     </View>
+  );
+}
+
+/** A toolbar chip: icon and what is set (or the field's name). */
+function ToolButton({ icon, label, active, onPress }: { icon: IconName; label: string; active: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      role="button"
+      accessibilityLabel={active ? `${label}, change` : `Set ${label.toLowerCase()}`}
+      onPress={onPress}
+      style={(state) => [
+        styles.tool,
+        { backgroundColor: active ? theme.accentSoft : theme.backgroundElement, borderColor: active ? 'transparent' : theme.border },
+        state.pressed ? { opacity: 0.8 } : null,
+        webOnly<ViewStyle>({ cursor: 'pointer' }),
+      ]}>
+      <Icon name={icon} size={14} color={active ? theme.accent : theme.textSecondary} />
+      <ThemedText type="caption" numberOfLines={1} style={{ color: active ? theme.accent : theme.textSecondary }}>
+        {label}
+      </ThemedText>
+    </Pressable>
   );
 }
 
@@ -294,5 +462,20 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: Spacing.two + 2,
     borderRadius: Radius.pill,
+  },
+  tools: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  tool: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 30,
+    maxWidth: 180,
+    paddingHorizontal: Spacing.two + 2,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
   },
 });

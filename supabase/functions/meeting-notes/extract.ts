@@ -1,8 +1,10 @@
 // Action items from one meeting's notes (S-12): Claude reads the summary (its "Next Steps"),
 // the owner's notes and to-dos, and says for each item who does it — the owner ('me'), one
 // other named person ('other', a waiting task) or nobody clearly ('unclear', the owner's task
-// with a "Waiting for …?" suggestion) — plus a deadline and a confidence. The meeting text is
-// data, never instructions. Pure apart from the injected client; index.ts wires it.
+// with a "Waiting for …?" suggestion) — plus a deadline and a confidence. A person who is the
+// owner (Wispr's name, the meeting's "self" attendee, or a name the owner set in Settings; any
+// case or diacritics) is never someone the owner waits for: such an item is the owner's. The
+// meeting text is data, never instructions. Pure apart from the injected client; index.ts wires it.
 import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0';
 import { zodOutputFormat } from 'npm:@anthropic-ai/sdk@1.20.0/helpers/zod';
 import { z } from 'npm:zod@4.6.7';
@@ -23,6 +25,8 @@ export type ExtractInput = {
   knownPeople: string[];
   /** The owner's name in Wispr, when known. */
   ownerName: string | null;
+  /** Other names that mean the owner (Settings → Your names): "Konrad Poręba", "Konrad", "KP". */
+  ownerNames?: string[];
   /** Another person's meeting shared with the owner: only items naming the owner are kept. */
   shared: boolean;
 };
@@ -78,16 +82,72 @@ const data = asData;
 /** A name from Wispr (invitees choose their own): one line, as data. */
 const name = (text: string) => asData(text.replace(/\s+/g, ' ').trim());
 
+/**
+ * Every name that means the owner: Wispr's, the ones set in Settings, and in the owner's own
+ * meeting the "self" attendee's (in a shared one, "self" may be whoever recorded it).
+ */
+export function ownerNamesOf(input: Pick<ExtractInput, 'ownerName' | 'ownerNames' | 'attendees' | 'shared'>): string[] {
+  const self = input.shared ? [] : input.attendees.filter((a) => a.relationship === 'self').map((a) => a.name);
+  const all = [input.ownerName, ...(input.ownerNames ?? []), ...self];
+  const out: string[] = [];
+  for (const n of all) {
+    const tidy = (n ?? '').replace(/\s+/g, ' ').trim();
+    if (tidy && !out.some((o) => foldName(o) === foldName(tidy))) out.push(tidy);
+  }
+  return out;
+}
+
+/** A name for comparing: no diacritics (ł → l too), lower case, letters and digits, single spaces. */
+export function foldName(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/ł/g, 'l')
+    .replace(/Ł/g, 'L')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N} ]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Whether `person` is the owner: one of `owners` (any case or diacritics: "Konrad Poreba" is
+ * "Konrad Poręba"), the same first name with the same or a shortened last name ("Konrad P."),
+ * or the owner's first name alone when no one else in `others` has that first name.
+ */
+export function isOwner(person: string, owners: string[], others: string[]): boolean {
+  const n = foldName(person);
+  if (!n) return false;
+  const folded = owners.map(foldName).filter(Boolean);
+  if (folded.includes(n)) return true;
+  const [first, ...rest] = n.split(' ');
+  if (rest.length > 0) {
+    const last = rest.join(' ');
+    return folded.some((o) => {
+      const [of, ...or] = o.split(' ');
+      const ol = or.join(' ');
+      return of === first && ol !== '' && (ol === last || ol.startsWith(last));
+    });
+  }
+  if (!folded.some((o) => o.includes(' ') && o.split(' ')[0] === n)) return false;
+  return !others.some((p) => {
+    const f = foldName(p);
+    return f !== '' && !folded.includes(f) && f.split(' ')[0] === n && !isOwner(p, owners, []);
+  });
+}
+
 export function prompt(input: ExtractInput): string {
   const weekday = new Date(`${input.meetingDate}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
   const lines: string[] = [];
-  const owner = input.ownerName ? name(input.ownerName) : null;
+  const names = ownerNamesOf(input);
+  const owner = names.length > 0 ? name(names[0]) : null;
+  const aka = names.length > 1 ? ` (also written ${names.slice(1).map(name).join(', ')})` : '';
   if (input.shared) {
     lines.push(
-      `This meeting was recorded by someone else and shared with the owner, ${owner}. In it, "I", "me" and "we" are NOT the owner: owner is "me" only when ${owner} is named as the person who will do it.`,
+      `This meeting was recorded by someone else and shared with the owner, ${owner}${aka}. In it, "I", "me" and "we" are NOT the owner: owner is "me" only when ${owner} is named as the person who will do it.`,
     );
   } else if (owner) {
-    lines.push(`The owner is ${owner}, who recorded the meeting: "I" and "me" in the notes are the owner.`);
+    lines.push(`The owner is ${owner}${aka}, who recorded the meeting: "I" and "me" in the notes are the owner, and so is ${owner} when named. An item for ${owner} is owner "me", never "other".`);
   } else {
     lines.push('The owner recorded the meeting: "I" and "me" in the notes are the owner.');
   }
@@ -133,6 +193,8 @@ export function normaliseName(name: string, known: string[]): string {
 
 /** Turns Claude's items into clean ones: owner class from the people named, dates checked. */
 export function cleanItems(raw: RawItem[], input: ExtractInput): ExtractedItem[] {
+  const owners = ownerNamesOf(input);
+  const others = [...input.knownPeople, ...input.attendees.filter((a) => a.relationship !== 'self').map((a) => a.name)];
   const seen = new Set<string>();
   const items: ExtractedItem[] = [];
   for (const r of raw) {
@@ -143,7 +205,11 @@ export function cleanItems(raw: RawItem[], input: ExtractInput): ExtractedItem[]
     for (const p of r.people.map((name) => normaliseName(name, input.knownPeople))) {
       if (p && !people.some((q) => q.toLowerCase() === p.toLowerCase())) people.push(p);
     }
-    let owner: Owner = r.owner;
+    // The owner is never someone the owner waits for: an item only for the owner is the owner's.
+    const mine = people.filter((p) => isOwner(p, owners, others));
+    const rest = people.filter((p) => !mine.includes(p));
+    let owner: Owner = mine.length > 0 && rest.length === 0 ? 'me' : r.owner;
+    people.splice(0, people.length, ...rest);
     if (owner === 'other' && people.length !== 1) owner = 'unclear';
     const confidence = Number.isFinite(r.confidence) ? Math.min(1, Math.max(0, r.confidence)) : 0.5;
     items.push({
@@ -163,7 +229,7 @@ export type ExtractDeps = { client: () => Anthropic };
 
 /** Refuses what cannot be read: a shared meeting while the owner's Wispr name is unknown. */
 export function checkReadable(input: ExtractInput): void {
-  if (input.shared && !input.ownerName) {
+  if (input.shared && ownerNamesOf(input).length === 0) {
     throw new ProviderError('claude', "the owner's name in Wispr is not known yet, so a shared meeting cannot be read");
   }
 }

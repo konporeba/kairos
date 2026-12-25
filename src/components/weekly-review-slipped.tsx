@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { openTask } from '@/components/open-task';
 import { FollowUpRow } from '@/components/follow-ups';
 import { MoveTo } from '@/components/move-to';
 import { StuckDecisions } from '@/components/stuck-decisions';
@@ -83,13 +83,13 @@ export function WeeklyReviewSlipped({ weekStart, now, followUps }: { weekStart: 
               {stuck.has(task.id) ? (
                 <View style={styles.stuck}>
                   <StuckDecisions task={task} variant="card" onDone={() => setMoved((m) => new Set(m).add(task.id))} />
-                  {link('Open', () => router.push({ pathname: '/task/[id]', params: { id: task.id } }), `Open: ${task.title}`, 'arrowRight')}
+                  {link('Open', () => openTask(task.id), `Open: ${task.title}`, 'arrowRight')}
                 </View>
               ) : (
                 <View style={styles.actions}>
                   <MoveTo task={task} onMoved={() => setMoved((m) => new Set(m).add(task.id))} />
                   {link('Delete', () => void del(task), `Delete: ${task.title}`, 'trash')}
-                  {link('Open', () => router.push({ pathname: '/task/[id]', params: { id: task.id } }), `Open: ${task.title}`, 'arrowRight')}
+                  {link('Open', () => openTask(task.id), `Open: ${task.title}`, 'arrowRight')}
                 </View>
               )}
             </Card>

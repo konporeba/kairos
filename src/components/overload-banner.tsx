@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { openTask } from '@/components/open-task';
 import { Button } from '@/components/button';
 import { NoticeCard } from '@/components/notice-card';
 import { QuadrantBadge } from '@/components/pill';
@@ -85,7 +85,7 @@ export function OverloadBanner({ day, week }: Overload<PendingTask>) {
                 size="sm"
                 variant="ghost"
                 accessibilityLabel={`Open "${s.task.title}" to delete it`}
-                onPress={() => router.push({ pathname: '/task/[id]', params: { id: s.task.id } })}
+                onPress={() => openTask(s.task.id)}
               />
             ) : null}
           </View>

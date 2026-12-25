@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
+import { openTask } from '@/components/open-task';
 import { DragArea, DraggableCard, useDropTarget, useJustDragged } from '@/components/draggable-card';
 import { Icon, type IconName } from '@/components/icon';
 import { WIDE } from '@/components/matrix-view';
@@ -58,7 +58,7 @@ function BoardCard({ card, column, now }: { card: Card<PendingTask>; column: Col
           <Pressable
             role="link"
             accessibilityHint="Opens the task to edit it"
-            onPress={() => !justDragged() && router.push({ pathname: '/task/[id]', params: { id: task.id } })}
+            onPress={() => !justDragged() && openTask(task.id)}
             style={webOnly<ViewStyle>({ cursor: 'pointer' })}>
             <ThemedText style={[styles.title, done ? { color: theme.textSecondary, textDecorationLine: 'line-through' } : null]}>
               {task.title}

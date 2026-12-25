@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { openTask } from '@/components/open-task';
 import { Button, type ButtonVariant } from '@/components/button';
 import { Choice } from '@/components/choice';
 import { Icon, type IconName } from '@/components/icon';
@@ -163,7 +163,7 @@ export function StuckDecisions({
         <View style={styles.row}>
           {link(
             offline ? 'Break down needs a connection' : 'Break down',
-            () => (onBreakdown ? onBreakdown() : router.push({ pathname: '/task/[id]', params: { id: task.id, breakdown: '1' } })),
+            () => (onBreakdown ? onBreakdown() : openTask(task.id, { breakdown: true })),
             offline ? 'Break down needs a connection' : `Break down with AI: ${task.title}`,
             offline,
             'sparkles',

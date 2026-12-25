@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { openTask } from '@/components/open-task';
 import { Button } from '@/components/button';
 import { NoticeCard } from '@/components/notice-card';
 import { ThemedText } from '@/components/themed-text';
@@ -51,7 +52,7 @@ export function DueNow({ now }: { now: Date }) {
           <Pressable
             role="link"
             style={styles.main}
-            onPress={() => router.push({ pathname: '/task/[id]', params: { id: item.task.id } })}>
+            onPress={() => openTask(item.task.id)}>
             <ThemedText type="smallBold" numberOfLines={2}>
               {item.task.title}
             </ThemedText>

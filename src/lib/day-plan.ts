@@ -4,12 +4,15 @@
 // the owner's choices (approved order, pinned times) come from the stored day plan.
 //
 // Placement (PRD Business Logic):
-//   1. Busy: meetings, and tasks with a start time today (fixed; kept at their time even when
-//      they overlap a meeting, marked as a conflict).
+//   1. Busy: meetings, and tasks at a time today (fixed; kept at their time even when they
+//      overlap a meeting, marked as a conflict). A task's time is its start time, or, as in
+//      TickTick, its due time on a day it does not start before (`fixedTimeOn`): "dentist 3pm"
+//      happens at 3pm, it is not a deadline.
 //   2. Pinned tasks at their pinned time (a pin in the past or outside the day is ignored).
 //   3. If the plan was approved: the approved order, for tasks still in it.
-//   4. The rest by rule: tasks due at a time today (earliest first, ending by that time when
-//      possible), then Q1, Q2 (best hours first), Q3, Q4; ties keep the Today list's order.
+//   4. The rest by rule: tasks due at a time today that started earlier (earliest first, ending
+//      by that time when possible), then Q1, Q2 (best hours first), Q3, Q4; ties keep the Today
+//      list's order.
 //   5. Time left in the best hours is filled with open, undated important-not-urgent tasks
 //      (oldest capture first).
 // Each task takes one free gap from now on (it is not split); a task that fits nowhere is
@@ -26,6 +29,18 @@ import { isWaiting } from '@/lib/waiting';
 
 /** Minutes a task without a duration is planned for. */
 export const DEFAULT_TASK_MINUTES = 30;
+
+/**
+ * The time a task is fixed at on `date`, or null: its start time on its start day; else its due
+ * time on its due day when it does not start on an earlier day (TickTick's meaning of a task's
+ * time). A task over several days with a due time keeps that time as its deadline.
+ */
+export function fixedTimeOn(task: Pick<Task, 'startDate' | 'startTime' | 'dueDate' | 'dueTime'>, date: string): string | null {
+  const start = task.startDate === date ? hhmm(task.startTime) : null;
+  if (start) return start;
+  if (task.dueDate === date && (task.startDate == null || task.startDate >= date)) return hhmm(task.dueTime);
+  return null;
+}
 
 export type MeetingSlot = { kind: 'meeting'; meeting: Meeting; start: string; end: string };
 export type TaskSlot<T extends Task = Task> = {
@@ -196,7 +211,7 @@ export function buildDayPlan<T extends Task>({ tasks, meetings, settings, plan, 
   const fixedRanges: Range[] = [];
   const placed = new Set<string>();
   for (const task of open) {
-    const at = task.startDate === date ? hhmm(task.startTime) : null;
+    const at = fixedTimeOn(task, date);
     if (!at) continue;
     const range = { start: minutesOf(at), end: minutesOf(at) + length(task).minutes };
     const conflict = meetingRanges.some((r) => overlaps(r, range)) || fixedRanges.some((r) => overlaps(r, range));

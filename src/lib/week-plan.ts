@@ -8,7 +8,8 @@
 // already chosen), and either due inside the window or undated and Q1/Q2 (undated: top-level
 // only, like the day plan's fillers).
 //
-// Each work day starts from its work window minus meetings and tasks fixed at a time. Then:
+// Each work day starts from its work window minus meetings and tasks fixed at a time (a start
+// time, or a due time: `fixedTimeOn`; such a task is never proposed for another day). Then:
 //   1. Tasks already given that day (start date, no time; `placeGiven`, shared with the calendar,
 //      in the day plan's order), and on the first work day only, today's overflow ("Left from
 //      today").
@@ -21,7 +22,7 @@
 //   5. Undated Q2, best hours only, oldest capture first; one that doesn't fit is not planned.
 // Non-work days get no proposed or carried tasks; tasks already given to them still show.
 import { dayGaps, type DayGaps, type Range } from '@/lib/day-gaps';
-import { type DayPlanResult, endOf, type EstimateLookup, hhmmOf, lengthOf, type MeetingSlot, usableHours } from '@/lib/day-plan';
+import { type DayPlanResult, endOf, type EstimateLookup, fixedTimeOn, hhmmOf, lengthOf, type MeetingSlot, usableHours } from '@/lib/day-plan';
 import { type Meeting, meetingsOn } from '@/lib/meetings';
 import { addDays } from '@/lib/postponements';
 import { type Quadrant, quadrantOf } from '@/lib/priority';
@@ -230,7 +231,7 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
       day.slots.push({ kind: 'meeting', meeting: m, start: m.startsAt, end: m.endsAt });
     }
     for (const t of open) {
-      const at = t.startDate === date ? hhmm(t.startTime) : null;
+      const at = fixedTimeOn(t, date);
       if (!at) continue;
       const { minutes, estimated } = length(t);
       const start = minutesOf(at);
@@ -298,7 +299,7 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
   // 1. Tasks already given a day (placed as the calendar and the morning plan place them), then
   // today's overflow on the first work day.
   for (const day of days) {
-    const kept = open.filter((t) => t.startDate === day.date && !hhmm(t.startTime));
+    const kept = open.filter((t) => t.startDate === day.date && !fixedTimeOn(t, day.date));
     const { placed, unplaced } = placeGiven(day.date, kept, day.gaps, now, quadrant, length);
     for (const p of placed) put(day, p.task, 'kept', 'Your day', p.start, false, true);
     for (const t of unplaced) put(day, t, 'kept', 'Your day', null);
@@ -312,9 +313,11 @@ export function buildWeekPlan<T extends Task>(input: WeekPlanInput<T>): WeekPlan
 
   // Candidates.
   const window = { first: dates[0], last: dates[dates.length - 1] };
+  // A task due at a time is fixed then (`fixedTimeOn`): kept, never proposed for another day.
   const candidates = open.filter(
     (t) =>
       t.startDate == null &&
+      !hhmm(t.dueTime) &&
       (t.dueDate != null
         ? t.dueDate >= window.first && t.dueDate <= window.last
         : t.parentId == null && quadrant(t) <= 2),

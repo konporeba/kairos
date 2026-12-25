@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { openTask } from '@/components/open-task';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
@@ -63,7 +63,7 @@ export function NowCard({ plan, now }: { plan: DayPlanResult<PendingTask>; now: 
         role="link"
         disabled={isMeeting}
         accessibilityHint={isMeeting ? undefined : 'Opens the task'}
-        onPress={() => focus.kind === 'task' && router.push({ pathname: '/task/[id]', params: { id: focus.task.id } })}>
+        onPress={() => focus.kind === 'task' && openTask(focus.task.id)}>
         <ThemedText type="headline" style={styles.title} numberOfLines={3}>
           {isMeeting ? <Icon name="users" size={18} color={theme.q2} /> : null}
           {isMeeting ? ' ' : ''}
@@ -73,7 +73,7 @@ export function NowCard({ plan, now }: { plan: DayPlanResult<PendingTask>; now: 
       {focus.kind === 'task' ? (
         <View style={styles.actions}>
           {timing ? (
-            <Button label="Timer running" icon="timer" size="sm" variant="secondary" role="link" onPress={() => router.push({ pathname: '/task/[id]', params: { id: focus.task.id } })} />
+            <Button label="Timer running" icon="timer" size="sm" variant="secondary" role="link" onPress={() => openTask(focus.task.id)} />
           ) : (
             <Button label="Start timer" icon="play" size="sm" variant="primary" onPress={() => void start(focus.task)} />
           )}

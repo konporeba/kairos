@@ -5,6 +5,7 @@ import {
   DEFAULT_TASK_MINUTES,
   type DayPlanResult,
   estimateInForce,
+  fixedTimeOn,
   movedOrder,
   needsApproval,
   plannedOrder,
@@ -173,10 +174,19 @@ describe('buildDayPlan', () => {
     expect(when(r)).toContain('a 08:00-08:30');
   });
 
-  it('places a task due at a time first, ending by that time', () => {
+  it('keeps a task due at a time at that time, as TickTick does (not as a deadline)', () => {
     const r = plan([
       q1({ title: 'q1', durationMinutes: 60 }),
-      q4({ title: 'report', dueTime: '09:00', durationMinutes: 60 }),
+      q4({ title: 'dentist', dueTime: '09:00', durationMinutes: 60 }),
+    ]);
+    expect(when(r)).toEqual(['q1 08:00-09:00', 'dentist 09:00-10:00']);
+    expect(r.slots.find((s) => s.kind === 'task' && s.task.title === 'dentist')).toMatchObject({ fixed: true });
+  });
+
+  it('ends a task that started on an earlier day by its due time', () => {
+    const r = plan([
+      q1({ title: 'q1', durationMinutes: 60 }),
+      q4({ title: 'report', startDate: '2026-12-13', dueTime: '09:00', durationMinutes: 60 }),
     ]);
     expect(when(r)).toEqual(['report 08:00-09:00', 'q1 09:00-10:00']);
   });
@@ -389,5 +399,23 @@ describe('approving and adjusting the plan', () => {
     expect(movedOrder(r, tasks[0].id, 'up')).toBeNull();
     expect(movedOrder(r, tasks[3].id, 'down')).toBeNull();
     expect(movedOrder(r, fixed.id, 'up')).toBeNull();
+  });
+});
+
+describe('fixedTimeOn', () => {
+  const at = (fields: Partial<Record<'startDate' | 'startTime' | 'dueDate' | 'dueTime', string | null>>) => ({
+    startDate: null,
+    startTime: null,
+    dueDate: null,
+    dueTime: null,
+    ...fields,
+  });
+  it('is the start time on the start day, else the due time on a due day it does not start before', () => {
+    expect(fixedTimeOn(at({ startDate: TODAY, startTime: '09:00', dueDate: TODAY, dueTime: '17:00' }), TODAY)).toBe('09:00');
+    expect(fixedTimeOn(at({ dueDate: TODAY, dueTime: '15:00' }), TODAY)).toBe('15:00');
+    expect(fixedTimeOn(at({ startDate: TODAY, dueDate: TODAY, dueTime: '15:00' }), TODAY)).toBe('15:00');
+    expect(fixedTimeOn(at({ startDate: '2026-12-15', dueDate: TODAY, dueTime: '15:00' }), TODAY)).toBeNull();
+    expect(fixedTimeOn(at({ dueDate: TODAY }), TODAY)).toBeNull();
+    expect(fixedTimeOn(at({ dueDate: '2026-12-19', dueTime: '15:00' }), TODAY)).toBeNull();
   });
 });

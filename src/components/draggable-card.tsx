@@ -113,6 +113,10 @@ export function DraggableCard({ id, children, style }: { id: string; children: R
 
 function Draggable({ id, ctx, children, style }: { id: string; ctx: DragContext; children: ReactNode; style?: ViewStyle }) {
   const [offset, setOffset] = useState<{ x: number; y: number } | null>(null);
+  // On the web a lifted card floats above the page from where it was, so a scrolling column or
+  // quadrant does not clip it; its place keeps its height meanwhile.
+  const [from, setFrom] = useState<Rect | null>(null);
+  const ref = useRef<HostInstance | null>(null);
   const gesture = usePanGesture({
     runOnJS: true,
     // No spread here: the worklets Babel plugin rewrites this object and refuses one.
@@ -120,6 +124,7 @@ function Draggable({ id, ctx, children, style }: { id: string; ctx: DragContext;
     activateAfterLongPress: finePointer ? undefined : LONG_PRESS_MS,
     onActivate: () => {
       ctx.start();
+      if (Platform.OS === 'web') ref.current?.measureInWindow((x, y, width, height) => setFrom({ x, y, width, height }));
       setOffset({ x: 0, y: 0 });
     },
     onUpdate: (e) => {
@@ -129,17 +134,24 @@ function Draggable({ id, ctx, children, style }: { id: string; ctx: DragContext;
     onDeactivate: (e) => {
       if (!e.canceled) ctx.drop(id, e.absoluteX, e.absoluteY);
     },
-    onFinalize: () => setOffset(null),
+    onFinalize: () => {
+      setOffset(null);
+      setFrom(null);
+    },
   });
+  const floating = offset && from;
   return (
     <GestureDetector gesture={gesture} userSelect="none">
-      <View
-        style={[
-          style,
-          offset && styles.lifted,
-          offset && { transform: [{ translateX: offset.x }, { translateY: offset.y }] },
-        ]}>
-        {children}
+      <View ref={ref} style={[style, floating && { height: from.height }]}>
+        <View
+          style={[
+            offset && styles.lifted,
+            floating
+              ? ({ position: 'fixed', left: from.x + offset.x, top: from.y + offset.y, width: from.width, zIndex: 1000 } as unknown as ViewStyle)
+              : offset && { transform: [{ translateX: offset.x }, { translateY: offset.y }] },
+          ]}>
+          {children}
+        </View>
       </View>
     </GestureDetector>
   );

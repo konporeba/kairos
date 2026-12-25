@@ -26,11 +26,13 @@ export type Settings = {
   homeArea: string | null;
   /** How far nearby research looks from the home area, in km (S-28). */
   researchRadiusKm: ResearchRadius;
+  /** Names that mean the owner in meeting notes, besides Wispr's (round three). */
+  ownerNames: string[];
   fieldEditedAt: Record<string, string>;
   fieldSource: Record<string, Source>;
 };
 
-export type SettingFields = Partial<{ work_start: string; work_end: string; best_start: string; best_end: string; work_days: number[]; time_zone: string; follow_up_time: string; review_day: number; review_time: string; home_area: string | null; research_radius_km: ResearchRadius }>;
+export type SettingFields = Partial<{ work_start: string; work_end: string; best_start: string; best_end: string; work_days: number[]; time_zone: string; follow_up_time: string; review_day: number; review_time: string; home_area: string | null; research_radius_km: ResearchRadius; owner_names: string[] }>;
 
 /** The radii nearby research can use, in km (owner_settings.research_radius_km). */
 export const RESEARCH_RADII = [10, 25, 50] as const;
@@ -38,6 +40,35 @@ export type ResearchRadius = (typeof RESEARCH_RADII)[number];
 
 /** The server's default radius. */
 export const DEFAULT_RESEARCH_RADIUS: ResearchRadius = 25;
+
+/** At most this many names that mean the owner, each at most 80 characters (owner_settings.owner_names). */
+export const OWNER_NAMES_MAX = 8;
+export const OWNER_NAME_LENGTH = 80;
+
+/** Names as the server keeps them: tidied, blanks and repeats (any case) dropped. */
+export function ownerNamesOf(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const v of value) {
+    if (typeof v !== 'string') continue;
+    const n = v.replace(/\s+/g, ' ').trim();
+    if (n && !out.some((o) => o.toLowerCase() === n.toLowerCase())) out.push(n);
+  }
+  return out;
+}
+
+/** Names typed as "Konrad Poręba, Konrad, KP": split on commas and new lines. */
+export function parseOwnerNames(text: string): string[] {
+  return ownerNamesOf(text.split(/[,\n;]/));
+}
+
+/** Why typed names can't be saved, or null when they can. */
+export function ownerNamesProblem(text: string): string | null {
+  const names = parseOwnerNames(text);
+  if (names.length > OWNER_NAMES_MAX) return `At most ${OWNER_NAMES_MAX} names.`;
+  if (names.some((n) => n.length > OWNER_NAME_LENGTH)) return `Keep each name under ${OWNER_NAME_LENGTH} characters.`;
+  return null;
+}
 
 /** The longest home area the server keeps. */
 export const HOME_AREA_MAX = 120;
@@ -160,7 +191,7 @@ const timeOr = (value: unknown, fallback: string) => hhmm(value) ?? fallback;
 export const settingEntity: EntityDef<Settings> = {
   name: 'setting',
   table: 'owner_settings',
-  columns: 'id, work_start, work_end, best_start, best_end, work_days, time_zone, follow_up_time, review_day, review_time, home_area, research_radius_km, field_edited_at, field_source, updated_at',
+  columns: 'id, work_start, work_end, best_start, best_end, work_days, time_zone, follow_up_time, review_day, review_time, home_area, research_radius_km, owner_names, field_edited_at, field_source, updated_at',
   fromRow: (row: ServerRow) => ({
     id: row.id as string,
     workStart: timeOr(row.work_start, DEFAULT_HOURS.workStart),
@@ -174,10 +205,11 @@ export const settingEntity: EntityDef<Settings> = {
     reviewTime: timeOr(row.review_time, DEFAULT_REVIEW_TIME),
     homeArea: homeAreaOf(row.home_area),
     researchRadiusKm: researchRadiusOf(row.research_radius_km),
+    ownerNames: ownerNamesOf(row.owner_names),
     fieldEditedAt: (row.field_edited_at as Record<string, string> | null) ?? {},
     fieldSource: (row.field_source as Record<string, Source> | null) ?? {},
   }),
-  fieldToKey: { work_start: 'workStart', work_end: 'workEnd', best_start: 'bestStart', best_end: 'bestEnd', work_days: 'workDays', time_zone: 'timeZone', follow_up_time: 'followUpTime', review_day: 'reviewDay', review_time: 'reviewTime', home_area: 'homeArea', research_radius_km: 'researchRadiusKm' },
+  fieldToKey: { work_start: 'workStart', work_end: 'workEnd', best_start: 'bestStart', best_end: 'bestEnd', work_days: 'workDays', time_zone: 'timeZone', follow_up_time: 'followUpTime', review_day: 'reviewDay', review_time: 'reviewTime', home_area: 'homeArea', research_radius_km: 'researchRadiusKm', owner_names: 'ownerNames' },
   create: (id, fields) => ({
     id,
     workStart: timeOr(fields.work_start, DEFAULT_HOURS.workStart),
@@ -191,6 +223,7 @@ export const settingEntity: EntityDef<Settings> = {
     reviewTime: timeOr(fields.review_time, DEFAULT_REVIEW_TIME),
     homeArea: homeAreaOf(fields.home_area),
     researchRadiusKm: researchRadiusOf(fields.research_radius_km),
+    ownerNames: ownerNamesOf(fields.owner_names),
   }),
   // A merged change may carry the server's unsorted or invalid form: store the clean set.
   // Rows stored on a device before S-10 have no time zone, before S-11 no follow-up time: the
@@ -204,6 +237,7 @@ export const settingEntity: EntityDef<Settings> = {
     reviewTime: timeOr(row.reviewTime, DEFAULT_REVIEW_TIME),
     homeArea: homeAreaOf(row.homeArea),
     researchRadiusKm: researchRadiusOf(row.researchRadiusKm),
+    ownerNames: ownerNamesOf(row.ownerNames),
   }),
   keep: () => true,
   fullFetchFilters: () => [],
@@ -212,7 +246,7 @@ export const settingEntity: EntityDef<Settings> = {
 /** The owner's settings, or the defaults before any are stored. */
 export function settingsOf(rows: Settings[], ownerId: string): Settings {
   return (
-    rows.find((r) => r.id === ownerId) ?? { id: ownerId, ...DEFAULT_HOURS, workDays: [...DEFAULT_WORK_DAYS], timeZone: DEFAULT_TIME_ZONE, followUpTime: DEFAULT_FOLLOW_UP_TIME, reviewDay: DEFAULT_REVIEW_DAY, reviewTime: DEFAULT_REVIEW_TIME, homeArea: null, researchRadiusKm: DEFAULT_RESEARCH_RADIUS, fieldEditedAt: {}, fieldSource: {} }
+    rows.find((r) => r.id === ownerId) ?? { id: ownerId, ...DEFAULT_HOURS, workDays: [...DEFAULT_WORK_DAYS], timeZone: DEFAULT_TIME_ZONE, followUpTime: DEFAULT_FOLLOW_UP_TIME, reviewDay: DEFAULT_REVIEW_DAY, reviewTime: DEFAULT_REVIEW_TIME, homeArea: null, researchRadiusKm: DEFAULT_RESEARCH_RADIUS, ownerNames: [], fieldEditedAt: {}, fieldSource: {} }
   );
 }
 

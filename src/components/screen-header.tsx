@@ -1,20 +1,25 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { IconButton } from '@/components/button';
 import { Kicker } from '@/components/kicker';
 import { Marked } from '@/components/marked';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Spacing, WideBreakpoint } from '@/constants/theme';
 
-export function goBack(fallback: '/' | '/list' | '/views' | '/account' = '/') {
+export function goBack(fallback: '/' | '/calendar' | '/matrix' | '/account' = '/') {
   if (router.canGoBack()) router.back();
   else router.replace(fallback);
 }
 
-/** The round back button at the top left of a pushed screen. */
-export function BackButton({ onPress, label = 'Back' }: { onPress?: () => void; label?: string }) {
+/**
+ * The round back button at the top left of a pushed screen. With `rail`, it shows only on a
+ * phone: on a wide window the place is in the icon rail, so the button would be noise.
+ */
+export function BackButton({ onPress, label = 'Back', rail = false }: { onPress?: () => void; label?: string; rail?: boolean }) {
+  const wide = useWindowDimensions().width >= WideBreakpoint;
+  if (rail && wide) return null;
   return <IconButton icon="chevronLeft" variant="outline" accessibilityLabel={label} role="link" onPress={onPress ?? (() => goBack())} />;
 }
 
@@ -29,6 +34,7 @@ export function ScreenHeader({
   subtitle,
   back = false,
   onBack,
+  rail = false,
   right,
   children,
   style,
@@ -40,6 +46,8 @@ export function ScreenHeader({
   subtitle?: ReactNode;
   back?: boolean;
   onBack?: () => void;
+  /** The back button shows only on a phone (the place is in the rail). */
+  rail?: boolean;
   right?: ReactNode;
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -49,7 +57,7 @@ export function ScreenHeader({
     <View style={[styles.wrap, style]}>
       {back || right ? (
         <View style={styles.bar}>
-          {back ? <BackButton onPress={onBack} /> : <View />}
+          {back ? <BackButton onPress={onBack} rail={rail} /> : <View />}
           {right ? <View style={styles.right}>{right}</View> : null}
         </View>
       ) : null}

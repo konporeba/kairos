@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 
+import { openTask } from '@/components/open-task';
 import { Icon, type IconName } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedTextInput } from '@/components/themed-text-input';
@@ -36,24 +37,28 @@ type Item = {
 const go = (href: string) => () => router.navigate(href as never);
 
 const PLACES: Omit<Item, 'section'>[] = [
-  { id: 'go-today', label: 'Today', icon: 'sun', keywords: 'home plan day', run: go('/') },
-  { id: 'go-lists', label: 'Lists', icon: 'list', keywords: 'all tasks inbox folders', run: go('/list') },
-  { id: 'go-calendar', label: 'Calendar', icon: 'calendar', keywords: 'views week day', run: go('/views?view=calendar') },
-  { id: 'go-board', label: 'Board', icon: 'board', keywords: 'views kanban', run: go('/views?view=board') },
-  { id: 'go-matrix', label: 'Eisenhower matrix', icon: 'matrix', keywords: 'views priority quadrants', run: go('/views?view=matrix') },
-  { id: 'go-chat', label: 'Ask Kairos', icon: 'sparkles', tone: 'accent', keywords: 'chat ai', run: go('/chat') },
-  { id: 'go-waiting', label: 'Waiting for', icon: 'hourglass', keywords: 'delegated follow up', run: go('/waiting') },
-  { id: 'go-projects', label: 'Projects and goals', icon: 'briefcase', run: go('/projects') },
+  { id: 'go-today', label: 'Today', icon: 'sun', keywords: 'home tasks', run: go('/?list=today') },
+  { id: 'go-plan', label: 'Day plan', icon: 'sparkles', keywords: 'plan approve timeline wrap up', run: go('/plan') },
+  { id: 'go-week', label: 'Next 7 days', icon: 'calendar', keywords: 'week upcoming', run: go('/?list=week') },
+  { id: 'go-inbox', label: 'Inbox', icon: 'inbox', run: go('/?list=inbox') },
+  { id: 'go-all', label: 'All tasks', icon: 'layers', keywords: 'lists', run: go('/?list=all') },
+  { id: 'go-calendar', label: 'Calendar', icon: 'calendar', keywords: 'day week blocks', run: go('/calendar') },
+  { id: 'go-week-plan', label: 'Plan next 7 days', icon: 'calendar', keywords: 'week plan approve', run: go('/week-plan') },
+  { id: 'go-matrix', label: 'Eisenhower matrix', icon: 'matrix', keywords: 'priority quadrants', run: go('/matrix') },
   { id: 'go-habits', label: 'Habits', icon: 'sprout', keywords: 'streaks', run: go('/habits') },
+  { id: 'go-chat', label: 'Ask Kairos', icon: 'sparkles', tone: 'accent', keywords: 'chat ai', run: go('/chat') },
+  { id: 'go-waiting', label: 'Waiting for', icon: 'hourglass', keywords: 'delegated follow up', run: go('/?list=waiting') },
+  { id: 'go-projects', label: 'Projects and goals', icon: 'briefcase', run: go('/projects') },
   { id: 'go-meetings', label: 'Meeting notes', icon: 'notes', keywords: 'wispr', run: go('/meeting-notes') },
   { id: 'go-reports', label: 'Reports', icon: 'chart', keywords: 'stats numbers', run: go('/reports') },
   { id: 'go-review', label: 'Weekly review', icon: 'undo', run: go('/weekly-review') },
   { id: 'go-ai', label: 'AI activity', icon: 'activity', keywords: 'undo changes log', run: go('/ai-activity') },
-  { id: 'go-account', label: 'Account and settings', icon: 'user', keywords: 'appearance theme notifications work hours', run: go('/account') },
+  { id: 'go-import', label: 'Import from TickTick', icon: 'download', keywords: 'backup csv transfer', run: go('/account?import=1') },
+  { id: 'go-account', label: 'Settings', icon: 'sliders', keywords: 'account appearance theme notifications work hours', run: go('/account') },
 ];
 
 function newTask(text: string | null) {
-  // The capture bar in front takes it; otherwise Today opens and its capture bar does.
+  // The capture bar in front takes it; otherwise the Tasks tab opens and its capture bar does.
   if (!requestCapture(text)) router.navigate('/');
 }
 
@@ -121,7 +126,7 @@ function Palette({ onClose }: { onClose: () => void }) {
           hint: t.completedAt ? 'Done' : t.dueDate ? formatDay(t.dueDate, t.dueTime ?? null, now) : undefined,
           icon: t.completedAt ? 'checkCircle' : 'circle',
           tone: t.completedAt ? 'accent' : undefined,
-          run: () => router.push({ pathname: '/task/[id]', params: { id: t.id } }),
+          run: () => openTask(t.id),
         });
       }
     }
@@ -133,13 +138,13 @@ function Palette({ onClose }: { onClose: () => void }) {
       const named: Item[] = [
         ...lists
           .filter((l) => l.deletedAt === null && matchesQuery(l.name, q))
-          .map((l) => ({ id: `list-${l.id}`, section: 'Lists, projects and tags' as const, label: l.name, hint: 'List', icon: 'list' as const, run: go(`/lists/${l.id}`) })),
+          .map((l) => ({ id: `list-${l.id}`, section: 'Lists, projects and tags' as const, label: l.name, hint: 'List', icon: 'list' as const, run: go(`/?list=list:${l.id}`) })),
         ...projects
           .filter((p) => p.deletedAt === null && matchesQuery(p.name, q))
           .map((p) => ({ id: `project-${p.id}`, section: 'Lists, projects and tags' as const, label: p.name, hint: 'Project', icon: 'briefcase' as const, run: go(`/projects/${p.id}`) })),
         ...tags
           .filter((t) => t.deletedAt === null && matchesQuery(t.name, q))
-          .map((t) => ({ id: `tag-${t.id}`, section: 'Lists, projects and tags' as const, label: `#${t.name}`, hint: 'Tag', icon: 'hash' as const, run: go(`/tags/${t.id}`) })),
+          .map((t) => ({ id: `tag-${t.id}`, section: 'Lists, projects and tags' as const, label: `#${t.name}`, hint: 'Tag', icon: 'hash' as const, run: go(`/?list=tag:${t.id}`) })),
       ];
       out.push(...named.slice(0, 5));
       out.push(
