@@ -1,5 +1,6 @@
 // Repeating tasks: our own subset of iCalendar RRULE, stored on a task as
-//   DTSTART:YYYYMMDD\nRRULE:FREQ=…;INTERVAL=n[;BYDAY=MO,WE][;BYMONTHDAY=15|-1][;UNTIL=YYYYMMDD]
+//   DTSTART:YYYYMMDD\nRRULE:FREQ=…;INTERVAL=n[;BYDAY=MO,WE|2WE|-1MO][;BYMONTHDAY=15|-1][;UNTIL=YYYYMMDD]
+// (BYDAY with a number, monthly only: "the 2nd Wednesday", "the last Monday".)
 // All arithmetic is on calendar days ("YYYY-MM-DD"), in UTC, so the device's zone never shifts a day.
 
 export type Freq = 'daily' | 'weekly' | 'monthly' | 'yearly';
@@ -15,6 +16,8 @@ export type RepeatRule = {
   byDay?: number[];
   /** Monthly only: day of the month 1–31, or -1 for the last day. */
   byMonthDay?: number;
+  /** Monthly only, instead of byMonthDay: the nth weekday (n 1–4, or -1 for the last; ISO day). */
+  byNth?: { n: number; day: number };
   /** Last day the series may land on ("YYYY-MM-DD"), inclusive. */
   until?: string;
 };
@@ -117,6 +120,12 @@ export function parseRepeat(text: string | null | undefined): RepeatRule | null 
         break;
       }
       case 'BYDAY': {
+        if (freq === 'monthly') {
+          const nth = /^(-1|[1-4])(MO|TU|WE|TH|FR|SA|SU)$/.exec(value);
+          if (!nth) return null;
+          rule.byNth = { n: Number(nth[1]), day: BYDAY_CODES.indexOf(nth[2]) + 1 };
+          break;
+        }
         if (freq !== 'weekly') return null;
         const days = value.split(',').map((code) => BYDAY_CODES.indexOf(code) + 1);
         if (days.some((d) => d === 0) || new Set(days).size !== days.length) return null;
@@ -140,6 +149,7 @@ export function parseRepeat(text: string | null | undefined): RepeatRule | null 
         return null;
     }
   }
+  if (rule.byNth && rule.byMonthDay !== undefined) return null;
   return rule;
 }
 
@@ -149,14 +159,15 @@ export function formatRepeat(rule: RepeatRule): string {
   if (rule.freq === 'weekly' && rule.byDay?.length) {
     parts.push(`BYDAY=${[...rule.byDay].sort((a, b) => a - b).map((d) => BYDAY_CODES[d - 1]).join(',')}`);
   }
-  if (rule.freq === 'monthly' && rule.byMonthDay !== undefined) parts.push(`BYMONTHDAY=${rule.byMonthDay}`);
+  if (rule.freq === 'monthly' && rule.byNth) parts.push(`BYDAY=${rule.byNth.n}${BYDAY_CODES[rule.byNth.day - 1]}`);
+  else if (rule.freq === 'monthly' && rule.byMonthDay !== undefined) parts.push(`BYMONTHDAY=${rule.byMonthDay}`);
   if (rule.until) parts.push(`UNTIL=${compact(rule.until)}`);
   return `DTSTART:${compact(rule.start)}\nRRULE:${parts.join(';')}`;
 }
 
 /** A plain rule: every N days / weeks / months / years, with no weekdays or month day. Only these can repeat from completion. */
 export function isPlain(rule: RepeatRule): boolean {
-  return !rule.byDay?.length && rule.byMonthDay === undefined;
+  return !rule.byDay?.length && rule.byMonthDay === undefined && !rule.byNth;
 }
 
 /** The same rule anchored on another day (the owner moved the due date). */
@@ -167,6 +178,11 @@ export function withStart(rule: RepeatRule, start: string): RepeatRule {
 }
 
 // --- Description ----------------------------------------------------------------------------------
+
+/** "1st", "2nd", "3rd", "4th", "last". */
+export function nthLabel(n: number): string {
+  return n === -1 ? 'last' : n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`;
+}
 
 function isEveryWeekday(rule: RepeatRule): boolean {
   return (
@@ -202,7 +218,8 @@ export function describeRepeat(rule: RepeatRule, from: RepeatFrom = 'due'): stri
     if (rule.byDay?.length) text += ` on ${rule.byDay.map((d) => DAY_SHORT[d - 1]).join(', ')}`;
   } else if (rule.freq === 'monthly') {
     const base = rule.interval === 1 ? 'Monthly' : `Every ${rule.interval} months`;
-    if (rule.byMonthDay === -1) text = `${base} on the last day`;
+    if (rule.byNth) text = `${base} on the ${nthLabel(rule.byNth.n)} ${DAY_SHORT[rule.byNth.day - 1]}`;
+    else if (rule.byMonthDay === -1) text = `${base} on the last day`;
     else if (rule.byMonthDay !== undefined) text = `${base} on day ${rule.byMonthDay}`;
     else text = rule.interval === 1 ? 'Every month' : base;
   } else {
@@ -258,7 +275,8 @@ function firstAfter(rule: RepeatRule, after: string): string | null {
     let k = Math.max(0, Math.floor(monthsIn / interval) * interval);
     for (let guard = 0; guard < 4; guard++, k += interval) {
       const total = s.m + k;
-      const day = dayInMonth(s.y + Math.floor(total / 12), total % 12, wanted);
+      const y = s.y + Math.floor(total / 12);
+      const day = rule.byNth ? nthWeekday(y, total % 12, rule.byNth.n, rule.byNth.day) : dayInMonth(y, total % 12, wanted);
       if (day >= start && day > after) return day;
     }
     return null;
@@ -276,11 +294,34 @@ function firstAfter(rule: RepeatRule, after: string): string | null {
 /** Whether the anchor day is itself an occurrence (weekly rules may start on a day not in BYDAY). */
 function matchesStart(rule: RepeatRule): boolean {
   if (rule.freq === 'weekly' && rule.byDay?.length) return rule.byDay.includes(isoWeekday(rule.start));
+  if (rule.freq === 'monthly' && rule.byNth) {
+    const s = parts(rule.start);
+    return nthWeekday(s.y, s.m, rule.byNth.n, rule.byNth.day) === rule.start;
+  }
   if (rule.freq === 'monthly' && rule.byMonthDay !== undefined) {
     const s = parts(rule.start);
     return dayInMonth(s.y, s.m, rule.byMonthDay) === rule.start;
   }
   return true;
+}
+
+/** The nth ISO weekday of a month (n 1–4, or -1 for the last). */
+function nthWeekday(year: number, month0: number, n: number, day: number): string {
+  if (n === -1) {
+    const last = dayInMonth(year, month0, -1);
+    return plusDays(last, -((isoWeekday(last) - day + 7) % 7));
+  }
+  const first = fromMs(Date.UTC(year, month0, 1));
+  return plusDays(first, ((day - isoWeekday(first) + 7) % 7) + (n - 1) * 7);
+}
+
+/** Where a day sits in its month as "the nth weekday": its n (1–4, or -1 when it is the last one) and ISO day. */
+export function nthOf(day: string, preferLast = false): { n: number; day: number } {
+  const p = parts(day);
+  const weekday = isoWeekday(day);
+  const isLast = p.d + 7 > daysInMonth(p.y, p.m);
+  const n = Math.ceil(p.d / 7);
+  return { n: isLast && (preferLast || n > 4) ? -1 : n, day: weekday };
 }
 
 /** The day `n` rule units after `day` (month ends clamp: 31 Jan + 1 month = 28/29 Feb). */
@@ -323,6 +364,13 @@ export function nextDue(rule: RepeatRule, { due, today, completedOn, from }: Nex
 /** The first occurrence on or after `day` (the due date to set when a repeat is chosen). */
 export function firstOnOrAfter(rule: RepeatRule, day: string): string | null {
   return nextAfter(rule, plusDays(day, -1));
+}
+
+/** The day of the series' `count`th occurrence (counting from its anchor), for "ends after N times". */
+export function nthOccurrence(rule: RepeatRule, count: number): string | null {
+  let day = firstOnOrAfter({ ...rule, until: undefined }, rule.start);
+  for (let i = 1; day !== null && i < Math.max(1, Math.floor(count)); i++) day = nextAfter({ ...rule, until: undefined }, day);
+  return day;
 }
 
 /** Occurrences from `fromDay` to `toDay` (inclusive), at most `limit` of them. */
@@ -388,6 +436,7 @@ export function sameDraft(a: RepeatDraft | null, b: RepeatDraft | null): boolean
     a.interval === b.interval &&
     (a.byDay ?? []).join() === (b.byDay ?? []).join() &&
     a.byMonthDay === b.byMonthDay &&
+    (a.byNth ? `${a.byNth.n}:${a.byNth.day}` : '') === (b.byNth ? `${b.byNth.n}:${b.byNth.day}` : '') &&
     a.until === b.until
   );
 }

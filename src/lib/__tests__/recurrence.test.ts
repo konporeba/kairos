@@ -1,5 +1,7 @@
 import {
   describeRepeat,
+  nthOccurrence,
+  nthOf,
   draftOf,
   kindOf,
   presetDraft,
@@ -48,7 +50,7 @@ describe('parseRepeat / formatRepeat', () => {
       'DTSTART:20261221\nRRULE:FREQ=DAILY;COUNT=5',
       'DTSTART:20261221\nRRULE:FREQ=DAILY;BYDAY=MO',
       'DTSTART:20261221\nRRULE:FREQ=WEEKLY;BYMONTHDAY=3',
-      'DTSTART:20261221\nRRULE:FREQ=MONTHLY;BYDAY=1MO',
+      'DTSTART:20261221\nRRULE:FREQ=MONTHLY;BYDAY=1MO,2TU',
       'DTSTART:20261221\nRRULE:FREQ=MONTHLY;BYMONTHDAY=32',
       'DTSTART:20261221\nRRULE:FREQ=DAILY;INTERVAL=0',
       'DTSTART:20261221\nRRULE:FREQ=DAILY;UNTIL=20261201',
@@ -211,5 +213,45 @@ describe('editor drafts', () => {
     expect(sameDraft(draftOf(rule), { freq: 'weekly', interval: 2, byDay: [1, 4] })).toBe(false);
     expect(sameDraft(null, null)).toBe(true);
     expect(sameDraft(draftOf(rule), null)).toBe(false);
+  });
+});
+
+describe('the nth weekday of the month', () => {
+  const second = parseRepeat('DTSTART:20261209\nRRULE:FREQ=MONTHLY;INTERVAL=1;BYDAY=2WE') as RepeatRule;
+  const last = parseRepeat('DTSTART:20261228\nRRULE:FREQ=MONTHLY;INTERVAL=1;BYDAY=-1MO') as RepeatRule;
+
+  it('reads and writes it', () => {
+    expect(second).toEqual({ start: '2026-12-09', freq: 'monthly', interval: 1, byNth: { n: 2, day: 3 } });
+    expect(formatRepeat(last)).toBe('DTSTART:20261228\nRRULE:FREQ=MONTHLY;INTERVAL=1;BYDAY=-1MO');
+    expect(parseRepeat('DTSTART:20261209\nRRULE:FREQ=MONTHLY;INTERVAL=1;BYDAY=5WE')).toBeNull();
+    expect(parseRepeat('DTSTART:20261209\nRRULE:FREQ=MONTHLY;INTERVAL=1;BYDAY=2WE;BYMONTHDAY=9')).toBeNull();
+  });
+
+  it('steps month to month', () => {
+    expect(occurrences(second, '2026-12-01', '2027-03-31')).toEqual(['2026-12-09', '2027-01-13', '2027-02-10', '2027-03-10']);
+    expect(occurrences(last, '2026-12-01', '2027-03-31')).toEqual(['2026-12-28', '2027-01-25', '2027-02-22', '2027-03-29']);
+    const every6 = parseRepeat('DTSTART:20261215\nRRULE:FREQ=MONTHLY;INTERVAL=6;BYDAY=3TU') as RepeatRule;
+    expect(nextAfter(every6, '2026-12-15')).toBe('2027-06-15');
+  });
+
+  it('is not plain, and says which weekday', () => {
+    expect(describeRepeat(second)).toBe('Monthly on the 2nd Wed');
+    expect(describeRepeat(last)).toBe('Monthly on the last Mon');
+    expect(nextDue(second, { due: '2026-12-09', today: '2026-12-09', completedOn: '2026-12-09', from: 'completion' })).toBe('2027-01-13');
+  });
+
+  it('finds where a day sits in its month', () => {
+    expect(nthOf('2026-12-09')).toEqual({ n: 2, day: 3 });
+    expect(nthOf('2026-12-28')).toEqual({ n: 4, day: 1 });
+    expect(nthOf('2026-12-28', true)).toEqual({ n: -1, day: 1 });
+    expect(nthOf('2026-12-31')).toEqual({ n: -1, day: 4 });
+  });
+});
+
+describe('ends after a number of times', () => {
+  it('gives the day of the last one', () => {
+    const weekly = parseRepeat('DTSTART:20261228\nRRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH') as RepeatRule;
+    expect(nthOccurrence(weekly, 1)).toBe('2026-12-28');
+    expect(nthOccurrence(weekly, 4)).toBe('2027-01-07');
   });
 });
