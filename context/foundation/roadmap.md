@@ -45,7 +45,7 @@ A long-time power user of a conventional task app spends too much effort capturi
 | F-03 | job-heartbeat-and-backup     | (foundation) scheduled jobs report a heartbeat; nightly backup is the first one | F-02 | Guardrails (no task lost), NFR (export) | done        |
 | S-01 | instant-quick-capture        | capture a task in one line, offline too, and see it in Today and List  | F-01, F-02     | FR-001, FR-020                   | done        |
 | S-02 | organise-tasks               | organise tasks in folders, lists, tags, subtasks, checklists and dates | S-01           | FR-011                           | done        |
-| S-03 | import-active-tasks          | import lists, tags and active tasks from the current task app          | S-02, F-03     | FR-019                           | proposed |
+| S-03 | import-active-tasks          | import lists, tags and active tasks from the current task app          | S-02, F-03     | FR-019                           | built    |
 | S-04 | ai-auto-sort                 | have new tasks sorted automatically, confirm unsure ones, undo any AI change | S-02     | FR-007, FR-008                   | done |
 | S-05 | ai-day-plan                  | approve an AI-built, re-flowing day plan around meetings read from a calendar screenshot | S-04, F-03 | US-01, FR-021, FR-035 | done |
 | S-06 | overdue-replan-and-postpones | see overdue tasks re-placed with a reason and each task's postpone count | S-05         | FR-024, FR-028                   | done |
@@ -177,7 +177,8 @@ What was in place when the roadmap was written, `2026-12-13` (auto-researched + 
 - **Risk:** Brings in years of real commitments, so it waits for backups (F-03); completed history is deliberately not imported. Free plan: the larger task count makes full refetches costly against the 5 GB/month egress, so sync moves to incremental fetch (changes since the last sync) before or with this slice.
 - **Deferred (owner, 2026-12-15):** import last, once the rest of the app is built (recurrence, notes, AI sorting), so TickTick data lands in its final shape. Decided already: task notes are kept as notes text with `- [ ]` lines as checklists; TickTick "note" items (some hold credentials) and the 💼WORK MEETINGS list (calendar copies; meetings come from screenshots, FR-035) are not imported. Still open when planned: the import source (backup file vs API vs one-off). Sizing on 2026-12-15: ~135 open items in 4 lists, 10 tags, no folders; ~40% recurring. Sync is ready for it: incremental keyset fetch and batched sends (review fixes F2/F4).
 - **Re-check after import (S-25 review F3):** Today recomputes every project's health each minute, at about open tasks × project tasks, and the project's Add tasks filter re-normalises every title on each keystroke. With the imported tasks, check that Today and Add tasks stay smooth. If not, work out each task's quadrant once per forecast context and memoise the filter.
-- **Status:** proposed
+- **Built (2026-12-25, change `ticktick-style-rework`):** the owner asked for the import now, to see the real workload in Kairos. Source: the TickTick backup file (.csv), picked in Settings → Import from TickTick, with a per-list preview, re-import that adds only new tasks, and Undo import. See `context/changes/ticktick-style-rework/change.md`.
+- **Status:** built
 
 ### S-04: AI auto-sort with confidence
 
