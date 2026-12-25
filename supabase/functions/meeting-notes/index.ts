@@ -81,6 +81,11 @@ function deps(db: SupabaseClient): SweepDeps {
       const { data } = await db.from('owner_settings').select('time_zone').eq('owner_id', owner).maybeSingle();
       return (data as { time_zone?: string } | null)?.time_zone ?? undefined;
     },
+    async ownerNames(owner) {
+      const { data } = await db.from('owner_settings').select('owner_names').eq('owner_id', owner).maybeSingle();
+      const names = (data as { owner_names?: unknown } | null)?.owner_names;
+      return Array.isArray(names) ? names.filter((n): n is string => typeof n === 'string') : [];
+    },
     extract: (input) =>
       extractItems({
         client: () => (claude ??= createClaude(Deno.env.get('ANTHROPIC_API_KEY'))),
@@ -126,6 +131,7 @@ function rereadDeps(db: SupabaseClient, sweep: SweepDeps): RereadDeps {
     },
     knownPeople: sweep.knownPeople,
     timeZone: sweep.timeZone,
+    ownerNames: sweep.ownerNames,
     extract: (input, existing) =>
       rereadItems({ client: () => (claude ??= createClaude(Deno.env.get('ANTHROPIC_API_KEY'))) }, input, existing),
   };

@@ -4,7 +4,7 @@ import type Anthropic from 'npm:@anthropic-ai/sdk@1.20.0';
 import { ProviderError } from '../_shared/jev.ts';
 import { meetingOf } from '../_shared/wispr.ts';
 import meetingFixture from './fixtures/get_meeting.json' with { type: 'json' };
-import { cleanItems, type ExtractInput, extractItems, normaliseName, type Owner, prompt } from './extract.ts';
+import { cleanItems, type ExtractInput, extractItems, isOwner, normaliseName, type Owner, prompt } from './extract.ts';
 
 const meeting = meetingOf(meetingFixture, meetingFixture.id);
 
@@ -95,6 +95,46 @@ Deno.test('"other" needs exactly one person; several or none mean unclear', () =
     ['C', 'other', ['Ola']],
     ['D', 'me', []],
   ]);
+});
+
+Deno.test('the owner is never someone the owner waits for (any case or diacritics)', () => {
+  const mine: ExtractInput = { ...input, ownerName: 'Konrad Poręba', ownerNames: ['KP'], attendees: [...input.attendees, { name: 'Konrad Kowalski', relationship: 'colleague' }] };
+  const items = cleanItems(
+    [
+      item({ title: 'A', owner: 'other', people: ['Konrad Poreba'] }),
+      item({ title: 'B', owner: 'other', people: ['konrad poręba'] }),
+      item({ title: 'C', owner: 'unclear', people: ['Konrad Poreba', 'Anna'] }),
+      item({ title: 'D', owner: 'other', people: ['KP'] }),
+      item({ title: 'E', owner: 'other', people: ['Konrad P.'] }),
+      item({ title: 'F', owner: 'other', people: ['Konrad'] }),
+      item({ title: 'G', owner: 'other', people: ['Tom'] }),
+    ],
+    mine,
+  );
+  assert.deepEqual(items.map((i) => [i.title, i.owner, i.people]), [
+    ['A', 'me', []],
+    ['B', 'me', []],
+    ['C', 'unclear', ['Anna']],
+    ['D', 'me', []],
+    ['E', 'me', []],
+    // Another Konrad was in the meeting: a first name alone stays theirs.
+    ['F', 'other', ['Konrad']],
+    ['G', 'other', ['Tom Nowak']],
+  ]);
+});
+
+Deno.test('isOwner: a first name alone is the owner when nobody else has it', () => {
+  assert.equal(isOwner('Konrad', ['Konrad Poręba'], ['Tom Nowak']), true);
+  assert.equal(isOwner('Konrad', ['Konrad Poręba'], ['Konrad Kowalski']), false);
+  assert.equal(isOwner('Łukasz', ['Lukasz Nowak'], []), true);
+  assert.equal(isOwner('Konrad Nowak', ['Konrad Poręba'], []), false);
+  assert.equal(isOwner('', ['Konrad Poręba'], []), false);
+});
+
+Deno.test('the prompt names every name of the owner', () => {
+  const text = prompt({ ...input, ownerName: 'Konrad Poręba', ownerNames: ['Konrad', 'KP'] });
+  assert.match(text, /The owner is Konrad Poręba \(also written Konrad, KP, Owner\)/);
+  assert.match(text, /never "other"/);
 });
 
 Deno.test('dates: real days from the meeting day to a year later; anything else is dropped', () => {

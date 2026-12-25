@@ -76,6 +76,8 @@ export type RereadDeps = {
   liveTasks(owner: string, noteId: string): Promise<ExistingTask[]>;
   knownPeople(owner: string): Promise<string[]>;
   timeZone(owner: string): Promise<string | undefined>;
+  /** Names the owner set as theirs for meeting notes (Settings); none when not set. */
+  ownerNames?(owner: string): Promise<string[]>;
   extract(input: ExtractInput, existing: ExistingTask[]): Promise<{ model: string; items: RereadItem[] }>;
 };
 
@@ -105,7 +107,12 @@ export async function reread(deps: RereadDeps, owner: string, id: string): Promi
     }
   }
 
-  const [existing, known, timeZone] = await Promise.all([deps.liveTasks(owner, note.id), deps.knownPeople(owner), deps.timeZone(owner)]);
+  const [existing, known, timeZone, ownerNames] = await Promise.all([
+    deps.liveTasks(owner, note.id),
+    deps.knownPeople(owner),
+    deps.timeZone(owner),
+    deps.ownerNames?.(owner) ?? [],
+  ]);
   const attendees = (note.attendees ?? []).filter((a) => a && typeof a.name === 'string');
   try {
     const { items } = await deps.extract(
@@ -117,6 +124,7 @@ export async function reread(deps: RereadDeps, owner: string, id: string): Promi
         notes,
         knownPeople: [...known, ...attendees.filter((a) => a.relationship !== 'self').map((a) => a.name)],
         ownerName: conn?.ownerName ?? null,
+        ownerNames,
         shared: note.shared,
       },
       existing,

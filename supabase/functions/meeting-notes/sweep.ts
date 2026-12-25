@@ -91,6 +91,8 @@ export type SweepDeps = {
   claim(owner: string, limit: number, ids?: string[]): Promise<NoteRow[]>;
   knownPeople(owner: string): Promise<string[]>;
   timeZone(owner: string): Promise<string | undefined>;
+  /** Names the owner set as theirs for meeting notes (Settings); none when not set. */
+  ownerNames?(owner: string): Promise<string[]>;
   extract(input: ExtractInput): Promise<ExtractResult>;
   importTasks(owner: string, noteId: string, items: ImportItem[], model: string): Promise<number>;
   /** Records a failed read; true when the fallback task was created (third failure). */
@@ -264,7 +266,7 @@ export async function processNotes(
   const result: ProcessResult = { notes: 0, tasks: 0, fallbacks: [], failed: 0 };
   const notes = await deps.claim(owner, opts.limit, opts.ids);
   if (notes.length === 0) return result;
-  const [known, timeZone] = await Promise.all([deps.knownPeople(owner), deps.timeZone(owner)]);
+  const [known, timeZone, ownerNames] = await Promise.all([deps.knownPeople(owner), deps.timeZone(owner), deps.ownerNames?.(owner) ?? []]);
   for (const note of notes) {
     // Out of time: the claim lapses after 3 minutes and the next run takes the note.
     if (deps.now().getTime() - opts.startedAt > BUDGET_MS) break;
@@ -279,6 +281,7 @@ export async function processNotes(
         notes: note.notes,
         knownPeople: [...known, ...attendees.filter((a) => a.relationship !== 'self').map((a) => a.name)],
         ownerName: opts.ownerName,
+        ownerNames,
         shared: note.shared,
       });
       result.tasks += await deps.importTasks(owner, note.id, items.map(importItem), model);
