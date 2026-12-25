@@ -25,8 +25,11 @@
          starts the app below it. iOS reads these tags only when the icon is added, so a change
          here reaches the Home Screen app after it is removed and added again. -->
     <meta name="apple-mobile-web-app-title" content="Kairos" />
-    <link rel="apple-touch-icon" href="/icon-180.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />
+    <!-- Icons: design/identity/horizon (README). favicon.ico is ours, so the export adds no
+         second icon link; sizes="32x32" keeps Chrome on the SVG. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 
     <!-- Single-owner app: nothing to index. -->
     <meta name="robots" content="noindex, nofollow" />
