@@ -182,24 +182,22 @@ describe('buildWeekPlan', () => {
     expect(r.proposals).toEqual([{ taskId: tomorrowQ1.id, day: THU }]);
   });
 
-  it('orders Q1, Q2, Q3, Q4; ties by due date, due time, older capture, then id', () => {
+  it('orders Q1, Q2, Q3, Q4; ties by due date, older capture, then id', () => {
     const settings = { ...SETTINGS, bestStart: '16:00', bestEnd: '17:00' };
     const tasks = [
       q4({ title: 'q4', dueDate: FRI }),
       q3({ title: 'q3', dueDate: FRI }),
       q2({ title: 'q2', dueDate: FRI }),
       q1({ title: 'q1-fri', dueDate: FRI }),
-      q1({ title: 'q1-thu-none', dueDate: THU }),
-      q1({ title: 'q1-thu-noon', dueDate: THU, dueTime: '12:00' }),
-      q1({ title: 'q1-thu-noon-old', dueDate: THU, dueTime: '12:00', capturedAt: new Date(2026, 11, 1).toISOString() }),
+      q1({ title: 'q1-thu', dueDate: THU }),
+      q1({ title: 'q1-thu-old', dueDate: THU, capturedAt: new Date(2026, 11, 1).toISOString() }),
     ];
     expect(where(week(tasks, { settings }))).toEqual([
-      'q1-thu-noon-old 2026-12-24 08:00-08:30',
-      'q1-thu-noon 2026-12-24 08:30-09:00',
-      'q1-thu-none 2026-12-24 09:00-09:30',
-      'q1-fri 2026-12-24 09:30-10:00',
-      'q3 2026-12-24 10:00-10:30',
-      'q4 2026-12-24 10:30-11:00',
+      'q1-thu-old 2026-12-24 08:00-08:30',
+      'q1-thu 2026-12-24 08:30-09:00',
+      'q1-fri 2026-12-24 09:00-09:30',
+      'q3 2026-12-24 09:30-10:00',
+      'q4 2026-12-24 10:00-10:30',
       'q2 2026-12-24 16:00-16:30',
     ]);
   });
@@ -224,18 +222,14 @@ describe('buildWeekPlan', () => {
     expect(taskSlots(r)[0].reason).toBe('Due Fri 25');
   });
 
-  it('a task due Thursday at 11:00 placed on Thursday ends by 11:00', () => {
-    const r = week([q1({ title: 'report', dueDate: THU, dueTime: '11:00', durationMinutes: 60 })], {
+  it('keeps a task due Thursday at 11:00 at that time, never proposing another day', () => {
+    const report = q1({ title: 'report', dueDate: THU, dueTime: '11:00', durationMinutes: 60 });
+    const r = week([report, q1({ title: 'other', dueDate: THU, durationMinutes: 60 })], {
       meetings: [meeting(THU, '08:00', '10:30')],
     });
-    // 10:30–11:30 would miss the deadline, and there is no earlier gap.
-    expect(where(r)).toEqual([]);
-    expect(r.doesntFit.map((t) => t.title)).toEqual(['report']);
-    const r2 = week([q1({ title: 'report', dueDate: THU, dueTime: '11:00', durationMinutes: 60 })], {
-      meetings: [meeting(THU, '08:00', '09:30')],
-    });
-    expect(where(r2)).toEqual(['report 2026-12-24 09:30-10:30']);
-    expect(taskSlots(r2)[0].reason).toBe('Due Thu 24 by 11:00');
+    expect(where(r)).toEqual(['report 2026-12-24 11:00-12:00', 'other 2026-12-24 12:00-13:00']);
+    expect(slotOf(r, report)).toMatchObject({ kind: 'kept', fixed: true, reason: 'At 11:00' });
+    expect(r.candidateIds).not.toContain(report.id);
   });
 
   it("a dated task too big for any gap by its deadline doesn't fit; an undated Q2 is just absent", () => {
